@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>CoffeePort</title>
+  <defs>
+    <linearGradient id="navy" x1="0" y1="0" x2="0.76" y2="1">
+      <stop stop-color="#193764"/>
+      <stop offset="0.62" stop-color="#0B1C3B"/>
+      <stop offset="1" stop-color="#07142F"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="0.62" y1="0.01" x2="0.28" y2="1">
+      <stop stop-color="#59F9EA"/>
+      <stop offset="0.4" stop-color="#16C9FF"/>
+      <stop offset="1" stop-color="#4260FF"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0.5" y1="0.4" x2="0.9" y2="1">
+      <stop stop-color="#FCFFFF"/>
+      <stop offset="1" stop-color="#97EBFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#navy)"/>
+  <path fill="url(#sweep)" d="M192 60
+    A96 96 0 1 0 192 196 L155 175
+    A56 56 0 1 1 155 81 Z"/>
+  <path fill="url(#play)" d="M108 94 Q108 83 118 88
+    L213 122 Q225 128 213 134 L118 168 Q108 173 108 162
+    L108 146 L149 128 L108 110 Z"/>
+</svg>

@@ -1,0 +1,76 @@
+CoffeePort · Componentes y procedencia técnica
+
+OunceWakerHD, a11127f
+https://github.com/PalindromicBreadLoaf/OunceWakerHD
+La traducción, las cabeceras PowerPC y el lector de discos proceden de esa referencia. El lector WUA se adaptó al uso con varios títulos. La tabla de nombres HLE se generó a partir de declaraciones de sus fuentes. Las fuentes y la licencia MPL 2.0 correspondientes se conservan en _internal/vendor.
+
+Cemu y ZArchive
+https://github.com/cemu-project/Cemu
+https://github.com/Exzap/ZArchive
+Referencias de los formatos de disco y WUA. Se conservan las atribuciones en los archivos pertinentes.
+El traductor de shaders de CoffeePort usa el descompilador Latte de Cemu
+incluido en OunceWakerHD y la biblioteca fmt. Las licencias se encuentran
+en _internal/tools/shaders. El programa solo procesa los datos locales del juego.
+
+CDecrypt 4.8, VitaSmith y colaboradores
+https://github.com/VitaSmith/cdecrypt/releases/tag/v4.8
+Ejecutable de conversión independiente. Licencia y documentación en _internal/tools/cdecrypt.
+
+7-Zip, Igor Pavlov
+https://www.7-zip.org/
+Herramienta de descompresión. Licencia y avisos en _internal/tools/7zip.
+
+Python, PySide6, Qt, Shiboken, Pillow, PyInstaller, PyCryptodome y python-zstandard
+https://www.python.org/
+https://www.qt.io/qt-for-python
+https://python-pillow.org/
+https://pyinstaller.org/
+https://www.pycryptodome.org/
+https://github.com/indygreg/python-zstandard
+
+La aplicación para Windows incluye devkitA64, libounce y las utilidades de compilación. Se conservan avisos y licencias en _internal/portable/licenses y _internal/licenses. La herramienta no incorpora los paquetes de código fuente del compilador y todas sus dependencias.
+
+Componentes del motor integrado
+El motor adapta OunceWakerHD a11127f y código de NSMBU-Recomp d35573d.
+https://github.com/nsmbu-recomp/nsmbu-recomp
+También utiliza Cemu, glslang y SPIR-V, Dear ImGui, Zstandard y uam.
+https://github.com/KhronosGroup/glslang
+https://github.com/ocornut/imgui
+https://github.com/facebook/zstd
+https://github.com/devkitPro/uam
+
+Cisco OpenH264 2.7.0
+https://github.com/cisco/openh264
+Decodificador de vídeo del motor automático. La licencia BSD de dos cláusulas se incluye en OpenH264-LICENSE.txt, junto al motor, y en los paquetes generados.
+
+Interfaz de CoffeePort
+
+Nunito, The Nunito Project Authors
+https://github.com/googlefonts/nunito
+Tipografía de la marca. Licencia SIL Open Font License 1.1 en _internal/coffee_assets/nunito/OFL.txt.
+
+Lucide Contributors y Cole Bemis
+https://lucide.dev/
+Iconos Lucide con componentes de Feather. Avisos y licencias ISC y MIT en _internal/coffee_assets/lucide/LICENSE.txt.
+
+Wii U reference index · devkitPro/wut v1.9.2
+https://github.com/devkitPro/wut/tree/0e216c360a305f2fa9ff7eca948132204bfc13ae
+Derived symbol and declaration index, reformatted for offline lookup by CoffeePort.
+
+Copyright (c) 2015-present devkitPro, wut Authors
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.

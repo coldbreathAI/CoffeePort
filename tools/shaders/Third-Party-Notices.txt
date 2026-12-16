@@ -1,0 +1,36 @@
+Third-party notices for CoffeePort's Windows shader tools
+=========================================================
+
+This directory contains notices for coffee-shaders and coffee-dksh.
+The upstream collections also describe some optional components, other
+targets and build dependencies. Listing a component here does not imply
+that every part of it is present in the Windows executables.
+
+Shader translation
+------------------
+
+* Cemu. See Cemu-LICENSE.txt and Cemu-MPL-2.0.txt.
+* fmt. See fmt-LICENSE.txt.
+* Khronos glslang 16.0.0, including SPIR-V generation. See
+  glslang-LICENSE.txt and glslang-NOTICES.txt.
+
+Native shader compilation
+-------------------------
+
+* UAM2 0.1.0 by PalindromicBreadLoaf, derived from UAM by fincs.
+  See UAM2-LICENSE.txt.
+* Mesa 26.3.0, including the NAK compiler, NIR, SPIR-V and supporting
+  libraries. See Mesa-LICENSES.txt and Mesa-Rust-NOTICES.txt.
+* Mesa includes a modified copy of BLAKE3 1.8.2 from the BLAKE3 team.
+  See Apache-2.0.txt.
+* zlib 1.3.1. The source header credits Jean-loup Gailly and Mark Adler,
+  copyright 1995-2024. The upstream license is in zlib-LICENSE.txt.
+
+Runtime and toolchain notices
+-----------------------------
+
+* LLVM-MinGW UCRT. See LLVM-LICENSE.txt for LLVM and its exceptions,
+  and MinGW-w64-LICENSES.txt for the MinGW-w64 runtime and winpthreads.
+* Rust 1.100.0 standard library. See Rust-Standard-Library-NOTICES.txt
+  for the upstream library and dependency notices and Apache-2.0.txt
+  for the Apache License, Version 2.0.

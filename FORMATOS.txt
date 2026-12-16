@@ -1,0 +1,244 @@
+CoffeePort 0.4.23  ·  Wii U inputs
+English   ·   Español a continuación
+
+
+START WITH YOUR COPY
+
+These are inputs for CoffeePort on Windows. The Switch 2 launcher reads
+installed ports. To install one, extract the Full ZIP and merge its
+switch folder into the microSD root. Keep each complete port under
+switch/CoffeePort/games/ and press R3 in the launcher to rescan.
+
+In New port, drop a game folder, disc image or first archive volume into
+the window. Keep all parts together. Choose an output folder outside the
+game folder, then select Create port. Settings lets you change the workspace
+for conversions and intermediate files separately.
+Selecting a later volume also works for the naming schemes below.
+If you select several parts together, CoffeePort processes the set once.
+If a file is hidden by the picker, switch to All files or drop it
+directly on the window.
+
+CoffeePort checks the contents to choose a reader. It identifies the edition
+and checks which Wii U functions the game uses. A readable copy can still
+depend on functions that CoffeePort cannot provide yet. If this prevents a
+build, CoffeePort keeps the intermediate files and lists the missing functions
+in the project report. Every generated package needs testing on Switch 2.
+
+
+GAME DATA
+
+Extracted game
+    Select the folder containing code, content and meta. You can also
+    select code/app.xml, code/cos.xml or meta/meta.xml. CoffeePort reads UTF-8
+    and UTF-16 metadata. If there are several RPX files, CoffeePort uses the
+    one named unambiguously by cos.xml. Opening that RPX also selects
+    the game. If no match is possible, inspect an individual RPX.
+
+WUP / NUS installation folder
+    Keep title.tmd, title.tik, the .app files and all required .h3 files
+    together. Select the folder or one of its components. CoffeePort checks
+    metadata, sizes and required H3 tables before local conversion.
+    A .wup or .nus file works if its contents use a supported container.
+
+WUA / ZArchive v1
+    Select a .wua, .zar or .zarchive file. CoffeePort verifies its SHA-256 checksum
+    and extracts the titles it contains. The base game, updates and
+    downloadable content are kept separate. An update or DLC alone
+    cannot start the game.
+
+WUD / WUX
+    The local reader can import the game partition if the disc and the
+    reader configuration are compatible. No disc keys are included.
+    If the reader cannot open your image, use the extracted game folder.
+    To create a disc image only, open Settings and find Advanced tasks.
+    Choose Expand WUX to WUD, then Select input. Select a WUX image or
+    one of its numbered parts.
+    This creates a new image. Reserve space for the entire expanded disc.
+    An .iso, .img, .bin or .rom name alone cannot identify a Wii U game.
+    The file must contain one of the supported formats.
+
+RPX / RPL
+    A standalone executable or library is useful for inspection. Only
+    RPX starts translation. A complete build also needs the game data.
+
+WUHB / Wii U homebrew
+    Choose a .wuhb bundle in New port and select Create port for analysis.
+    CoffeePort extracts the files and inspects code/root.rpx. It reads the
+    application name from meta/meta.ini if present. Content is optional.
+    WUHB analysis does not generate a Switch 2 NRO.
+
+    The reader supports the standard wuhbtool layout. It checks the
+    header, tables, name indexes, folder tree, data ranges and RPX.
+    These checks cannot authenticate the author or verify the contents
+    against a publisher checksum. The index must fit in 32 MiB, with
+    at most 100,000 records per table and 64 directory and file levels.
+    The combined paths must fit in 16 MiB. RPX size is limited to 512 MiB.
+
+
+ARCHIVES AND VOLUMES
+
+    ZIP, 7z, RAR, TAR (including V7), GZip, BZip2, XZ, LZMA and Zstandard
+    can wrap game data, including combinations such as .tar.gz, .tar.xz
+    or .tar.lzma. CoffeePort also checks .gzip, .bzip2, .zstd, .tgz, .tbz,
+    .tbz2, .txz, .tlz and .tzst. LZMA accepts a single LZMA-alone stream
+    with a standard dictionary size from 4 KiB to 256 MiB.
+
+    The included 7-Zip reader handles additional ZIP codecs such as
+    Deflate64. CoffeePort checks up to five nested layers. Leave room for
+    extracted files and intermediate copies.
+
+    Examples of supported naming schemes
+
+      Game.7z.001, Game.7z.002, ...
+      Game.zip.001, Game.zip.002, ...
+      Game.z01, Game.z02, ..., Game.zip
+      Game.part1.rar, Game.part2.rar, ...
+      Game.rar, Game.r00, Game.r01, ...
+      Game.wua.001, Game.wua.002, ...
+      Game.wux.0, Game.wux.1, ...
+      Game_part1.wud, Game_part2.wud, ...
+      Game_part_1.wua, Game_part_2.wua, ...
+      Game.wua.zstd.0, Game.wua.zstd.1, ...
+
+    CoffeePort reads raw WUD, WUX and WUA parts as a single stream without
+    first creating another joined image. Numbering must be continuous.
+    Missing, duplicate or empty parts can prevent a complete import.
+    If the archive is password protected, extract it first. Links,
+    special files, ambiguous names and invalid Windows paths can stop
+    extraction. Use an intact copy in a short, writable folder.
+
+    Unknown formats, data from another platform, incomplete packages
+    and unsupported archive variants may require another original export.
+    Keep the original and the generated files private.
+
+
+──────────────────────────────────────────────────────────────────────────
+
+
+CoffeePort 0.4.23  ·  Formatos de Wii U
+
+
+CÓMO EMPEZAR
+
+Estos formatos se abren con CoffeePort para Windows. El launcher de
+Switch 2 lee los ports instalados. Descomprime el ZIP Full y combina su
+carpeta switch con la de la raíz de la microSD. Conserva cada port
+completo dentro de switch/CoffeePort/games/ y pulsa R3 en el launcher
+para actualizar la biblioteca.
+
+En Nuevo port, arrastra a la ventana la carpeta del juego, la imagen de
+disco o el primer volumen del archivo. Deja todas las partes juntas.
+Elige una carpeta de salida fuera del juego y pulsa Crear port. En Ajustes
+puedes elegir por separado el espacio de trabajo para las conversiones
+y los archivos intermedios. También puedes abrir un volumen posterior
+si su nombre sigue uno de los patrones indicados abajo.
+Si seleccionas varias partes juntas, CoffeePort procesa el conjunto una vez.
+Si el selector oculta algún archivo, elige Todos los archivos o arrástralo
+directamente a la ventana.
+
+CoffeePort examina el contenido para elegir el lector. Identifica la edición y
+comprueba qué funciones de Wii U utiliza el juego. Una copia legible puede
+necesitar funciones que CoffeePort aún no incluye. Si esto impide la compilación,
+CoffeePort conserva los archivos intermedios y enumera las funciones pendientes
+en el informe del proyecto. Cada paquete generado requiere una prueba
+en Switch 2.
+
+
+DATOS DEL JUEGO
+
+Juego extraído
+    Selecciona la carpeta que contiene code, content y meta. También
+    puedes abrir code/app.xml, code/cos.xml o meta/meta.xml. CoffeePort lee
+    metadatos UTF-8 y UTF-16. Si hay varios RPX, CoffeePort selecciona el que
+    indique cos.xml cuando hay una única coincidencia válida. Abrir ese
+    RPX también selecciona el juego. Si hay dudas, abre un RPX por
+    separado para examinarlo.
+
+Carpeta de instalación WUP / NUS
+    Conserva juntos title.tmd, title.tik, los archivos .app y todas las
+    tablas .h3 necesarias. Selecciona la carpeta o uno de sus componentes.
+    CoffeePort comprueba la estructura, los tamaños y las tablas H3 antes de la
+    conversión local. Un archivo .wup o .nus se admite si su contenido
+    utiliza un contenedor compatible.
+
+WUA / ZArchive v1
+    Abre el archivo .wua, .zar o .zarchive. CoffeePort verifica la suma
+    SHA-256 y extrae los títulos. El juego base, las actualizaciones y los contenidos
+    descargables se conservan por separado. Una actualización o un DLC
+    necesitan el juego base.
+
+WUD / WUX
+    El lector local puede importar la partición de juego si el disco y
+    la configuración del lector son compatibles. No se incluyen claves
+    de disco. Si el lector no puede abrir la imagen, utiliza la carpeta
+    del juego ya extraída. Para crear solo la imagen de disco, abre Ajustes
+    y busca Tareas avanzadas. Selecciona Convertir WUX a WUD y pulsa Elegir
+    entrada. Indica una imagen WUX o una de sus partes numeradas. Reserva
+    espacio para todo el disco. Las extensiones .iso, .img, .bin y .rom
+    por sí solas no identifican un juego de Wii U. El archivo debe
+    contener alguno de los formatos admitidos.
+
+RPX / RPL
+    Puedes inspeccionar un ejecutable o una biblioteca sueltos. Solo un
+    RPX inicia la traducción. Para generar una instalación completa hacen
+    falta también los datos del juego.
+
+WUHB / Aplicaciones homebrew de Wii U
+    En Nuevo port, elige un archivo .wuhb y pulsa Crear port para analizarlo.
+    CoffeePort extrae los archivos y analiza code/root.rpx. Lee el nombre de la
+    aplicación en meta/meta.ini si existe. La carpeta content es opcional.
+    El análisis de un WUHB no genera un NRO para Switch 2.
+
+    El lector admite la estructura estándar de wuhbtool. Comprueba la
+    cabecera, las tablas, los índices de nombres, las carpetas, los límites
+    de los datos y el RPX. Estas comprobaciones no autentican al autor ni
+    contrastan los archivos con una suma de verificación del editor.
+    Se admiten índices de hasta 32 MiB, 100 000 entradas por tabla, 64
+    niveles de carpetas y archivos, 16 MiB de rutas en total y un RPX de
+    hasta 512 MiB.
+
+
+ARCHIVOS COMPRIMIDOS Y VOLÚMENES
+
+    Puedes abrir ZIP, 7z, RAR, TAR (incluido V7), GZip, BZip2, XZ, LZMA
+    y Zstandard, además de combinaciones como .tar.gz, .tar.xz o .tar.lzma.
+    CoffeePort también examina .gzip, .bzip2, .zstd, .tgz, .tbz, .tbz2, .txz,
+    .tlz y .tzst. Para LZMA se admite un único flujo LZMA-alone con un
+    tamaño de diccionario estándar de entre 4 KiB y 256 MiB.
+
+    Las variantes de ZIP como Deflate64 utilizan el lector 7-Zip incluido.
+    CoffeePort examina hasta cinco capas de archivos anidados. Reserva espacio
+    para la extracción y los archivos intermedios.
+
+    Ejemplos de nombres compatibles
+
+      Juego.7z.001, Juego.7z.002, ...
+      Juego.zip.001, Juego.zip.002, ...
+      Juego.z01, Juego.z02, ..., Juego.zip
+      Juego.part1.rar, Juego.part2.rar, ...
+      Juego.rar, Juego.r00, Juego.r01, ...
+      Juego.wua.001, Juego.wua.002, ...
+      Juego.wux.0, Juego.wux.1, ...
+      Juego_part1.wud, Juego_part2.wud, ...
+      Juego_parte_1.wua, Juego_parte_2.wua, ...
+      Juego.wua.zstd.0, Juego.wua.zstd.1, ...
+
+    CoffeePort lee las partes de WUD, WUX y WUA directamente, sin crear antes
+    otra imagen unida. La numeración debe ser consecutiva. Una parte
+    ausente, duplicada o vacía puede impedir la importación.
+    Extrae primero los archivos protegidos con contraseña. Los enlaces,
+    archivos especiales, nombres ambiguos y rutas no válidas para Windows
+    pueden interrumpir la extracción. Utiliza una copia íntegra en una
+    ruta corta con permisos de escritura en el destino.
+
+    Si el formato es desconocido, procede de otra plataforma, está
+    incompleto o usa una variante no admitida, puede hacer falta volver
+    a exportar el original. Conserva en privado la copia y los archivos
+    generados.
+
+
+WUHB format references / Referencias del formato WUHB
+    devkitPro · wut-tools · wuhbtool
+    https://github.com/devkitPro/wut-tools/blob/master/src/wuhbtool/main.cpp
+    https://github.com/devkitPro/wut-tools/blob/master/src/wuhbtool/services/RomFSStructs.h
+    https://github.com/devkitPro/wut-tools/blob/master/src/wuhbtool/services/RomFSService.cpp

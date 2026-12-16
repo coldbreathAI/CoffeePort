@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eo pipefail
+name=$1
+obj=${name//\//_}.o
+[ -e "$obj" ] && [ "$obj" -nt "src/$name.cpp" ] && exit 0
+g++ -D_GNU_SOURCE -std=gnu++20 -ffunction-sections -fdata-sections -fno-strict-aliasing -O0 -g1  -Igen -I"$ORIG/generated" -Iinclude -Isrc -Isrc/gx2 -I"$WW/runtime/third_party/fmt/include" -I"$WW/runtime/third_party/imgui" -I"$WW/runtime/third_party/cemu" -I"$WW/runtime/third_party/cemu/Cafe" -c src/$name.cpp -o "$obj" >"$obj.log" 2>&1 || { echo "$name"; grep 'error:' "$obj.log"|head -2; exit 1; }

@@ -1,0 +1,202 @@
+CoffeePort 0.4.23  ·  Windows x64
+For English instructions, see README.txt.
+
+CREAR TU PRIMER PORT
+
+Abre CoffeePort-Setup-0.4.23.exe, pulsa ES y elige Instalar. El programa
+incluye el compilador y los lectores de archivos. Un espacio de trabajo
+nuevo empieza vacío. No se incluyen juegos, proyectos ni registros.
+La aplicación se abre en inglés. En Settings, pulsa el botón de Language
+y elige Español.
+
+1. En Nuevo port, pulsa Elegir archivo o Elegir carpeta. También puedes
+   arrastrar tu copia de Wii U a la ventana. Si ya está extraída, elige
+   la carpeta que contiene code, content y meta. Deja juntas las partes
+   de cada archivo. Consulta FORMATOS.txt para otros formatos y opciones.
+2. Revisa Carpeta de salida. Pulsa Cambiar para elegir dónde guardar los
+   ZIP. Mantén la salida y el espacio de trabajo fuera del juego original.
+3. Si quieres, rellena Autor y Versión del port para el menú de la consola.
+   Si los dejas en blanco, se usarán CoffeePort y la versión del motor
+   elegido. Para la versión usa hasta 15 caracteres. Empieza por una letra
+   de la A a la Z o un número. Se admiten puntos, guiones y guiones bajos.
+   El autor admite hasta 255 bytes en UTF-8 en una sola línea.
+4. Pulsa Crear port. CoffeePort identifica la edición, selecciona el motor
+   y comprueba las funciones de Wii U necesarias. Pulsa Ver informe para
+   consultar el resultado. En Biblioteca puedes buscar por nombre o ID.
+
+INSTALAR EN SWITCH 2
+
+Si aparece Paquete generado, abre Carpeta de salida en la barra lateral.
+Entra en la carpeta con el nombre del juego y elige el ZIP que necesitas.
+
+  <Título> - Full - <versión>.zip     Primera instalación con datos del juego
+  <Título> - Update - <versión>.zip   Solo para actualizar la misma edición
+
+Si varias compilaciones comparten versión, un sufijo distingue los ZIP.
+Pulsa Abrir carpeta en la pantalla de resultados para localizar la entrega.
+Antes de actualizar, guarda una copia de la carpeta completa del juego.
+Descomprime el ZIP en el PC y combina su carpeta switch con la de la raíz
+de la microSD. Conserva las demás aplicaciones. Si dos ediciones comparten
+el mismo nombre de carpeta, mantenlas separadas.
+
+CoffeePort Launcher 1.3.0 se descarga aparte y viene con la biblioteca
+vacía. Descomprímelo y combina su carpeta switch con la de la microSD.
+
+  switch/CoffeePort/CoffeePort.nro
+  switch/CoffeePort/games/<Título>/<Título>.nro
+  switch/CoffeePort/games/<Título>/game/code/
+  switch/CoffeePort/games/<Título>/game/content/
+  switch/CoffeePort/games/<Título>/game/meta/
+
+Abre CoffeePort desde homebrew. Pulsa R3 para actualizar la biblioteca
+y A para jugar. Si NextLoad no está disponible, abre el NRO del juego
+en modo aplicación. Si la lista aparece vacía, comprueba si hay otra
+carpeta switch dentro de games, un ZIP sin extraer, un NRO suelto o
+una copia de Wii U sin convertir.
+
+«Necesita actualización» indica que el ejecutable antiguo usa otra ruta.
+Genera una actualización de la misma edición en el PC. Tras hacer una
+copia de seguridad, mueve la carpeta completa a switch/CoffeePort/games/.
+Ponle el nombre de la carpeta del ZIP nuevo y aplica la actualización.
+Conserva game, save, logs y las cachés. Guarda el ejecutable antiguo con
+la copia de seguridad fuera de la biblioteca.
+«Revisar carpeta» indica que el launcher encontró el port con otro nombre.
+Comprueba la edición y usa el nombre de carpeta que muestra el launcher.
+
+Prueba el arranque, la imagen, el sonido, los controles y
+el guardado en Switch 2. La verificación en el PC no garantiza que el
+juego funcione en la consola.
+
+PRECARGA Y SHADERS
+
+El arranque es automático. La primera vez se leen los archivos del juego
+y se comprueban sus huellas. Mantén insertada la microSD. Si la carpeta
+content cabe en la memoria reservada para la precarga, se guarda completa
+en RAM. En juegos grandes se empieza por los archivos pequeños y se prioriza
+lo que se usó en sesiones anteriores. Al salir normalmente se registra el
+uso por índice en coffee-usage.bin. El resto se lee desde la microSD.
+
+En un port compatible, elige el perfil de portátil o base con L/R en el
+launcher. Entra en Inicio y pulsa X. En la fila de carga, pulsa una vez
+a la derecha desde el ajuste equilibrado para elegir la precarga máxima.
+Pulsa A para guardar. El motor comprueba la memoria disponible después
+de preparar los shaders y reserva espacio para la partida. El arranque
+puede tardar más. Para recuperar el ajuste habitual, vuelve al modo
+equilibrado. En un port antiguo también necesitas actualizar el ejecutable.
+
+CoffeePort puede extraer fuentes de shaders de archivos GFD, bancos
+internos y paquetes LZO compatibles. Con el motor automático, el PC
+compila para Switch 2 hasta 4.096 fuentes disponibles y guarda los
+resultados en el NRO. El informe indica cuántas se han compilado.
+La consola reutiliza primero su caché y puede compilar las que falten.
+El contador de registros GFD incluye duplicados y programas parciales.
+No indica qué porcentaje del juego se ha compilado.
+
+Los siguientes arranques reutilizan la caché de shaders y precargan recursos
+seleccionados. Mantén X al abrir para repetir la comprobación completa.
+Pulsa B para omitir la preparación restante. Algunos efectos se compilan
+al jugar. Conserva la caché de shaders.
+
+CARPETAS E IMÁGENES
+
+En Ajustes puedes cambiar la carpeta de salida y el espacio de trabajo
+por separado. Al cambiar de espacio, verás su biblioteca. Los archivos
+anteriores permanecen en su sitio.
+
+  %USERPROFILE%\CoffeePort\Ports        Paquetes ZIP terminados
+  %USERPROFILE%\CoffeePort\Workspace    Proyectos, conversiones e informes
+  %LOCALAPPDATA%\CoffeePort             Preferencias y caché de imágenes
+
+En la misma unidad NTFS, el ZIP exportado y el del proyecto pueden
+compartir datos mediante un enlace físico. Evita editar los ZIP directamente.
+Si necesitas modificar uno, haz primero una copia independiente. Mantén
+en privado los datos de juego, los paquetes, los proyectos y los registros.
+
+Puedes compilar sin conexión. CoffeePort busca primero las imágenes del
+juego y las que ya están en caché. En modo Automático consulta el código de
+producto en el catálogo europeo de Nintendo para descargar las imágenes
+que falten. No envía rutas ni archivos del juego. La disponibilidad varía
+según el título y la región. Para desactivar las descargas, abre Ajustes
+y cambia Imágenes del juego a Solo local.
+
+SI EL JUEGO NO SE COMPILA O NO ARRANCA
+
+Faltan funciones indica que el motor necesita servicios que aún no ofrece.
+El informe los enumera. Biblioteca ARM64 es un resultado intermedio.
+Un módulo suelto, una actualización o un DLC necesitan el juego base.
+Conserva tu copia original completa. En Biblioteca, abre el proyecto y
+pulsa Recompilar para crear otra revisión. Si se solicita, selecciona
+de nuevo el archivo o la carpeta original.
+
+En Diagnóstico, abre un archivo .log de la consola o la carpeta
+switch/CoffeePort/games/<juego>/logs de la microSD.
+Solo analizar genera un informe. Si
+reconoce el fallo, CoffeePort puede ofrecer una actualización verificada
+o recompilar a partir de los datos guardados del juego o de un ZIP
+completo verificado. La versión anterior se conserva. Prueba el resultado
+en la consola y revisa el nuevo registro. Los fallos desconocidos quedan
+recogidos en el informe.
+
+MEMORIA DE CORRECCIONES
+
+Abre Diagnóstico y pulsa Memoria de correcciones. En Mis informes se
+comparan las sesiones guardadas y las funciones pendientes de los proyectos
+con los motores instalados. Si vuelves a importar un registro con otro
+nombre, cuenta una sola vez. Si el mismo fallo reaparece en una versión
+que ya incluye su corrección, CoffeePort evita repetir la reparación.
+
+En Reparaciones puedes consultar los fallos que se reconocen de forma
+automática. Todos los cambios incluye también las mejoras del programa
+y de los motores. En la ficha de cada port nuevo, Detalles muestra los
+cambios incluidos en su motor. Una mejora incluida puede no afectar a
+todos los juegos.
+
+Los informes se guardan por espacio de trabajo. Mantén su carpeta Sesiones
+para conservar las comparaciones al actualizar. Las soluciones nuevas se
+distribuyen con las actualizaciones de CoffeePort. Los registros no instalan
+código. Ningún juego de la microSD cambia hasta que instales su paquete.
+
+GAMEPAD Y LIMITACIONES
+
+En GamePad, elige un juego compatible y una vista entre Solo TV, Solo
+GamePad, Superpuesta o Lado a lado. Pulsa Exportar vista. Descomprime
+ese ZIP y combina su carpeta switch con la de la raíz de la microSD.
+Aplica una sola vista cada vez. Si se detectan ambas entradas, puedes
+elegir Pro Controller. Algunos juegos siguen necesitando el GamePad.
+
+Pulsa L3 y R3 a la vez para ampliar el GamePad y volver. Usa la pantalla
+táctil en portátil o mueve el cursor con el stick derecho y pulsa R3
+para tocar. Mantén R3 para arrastrar. En las vistas dobles, mantén L3
+para usar el stick derecho en el juego. En TV, el juego lo recibe
+directamente. La disponibilidad depende del título.
+
+En modo GamePad el motor automático lee el sensor de movimiento de un
+mando compatible. En la vista TV el stick derecho sigue libre para jugar.
+El motor dedicado conserva la inclinación simulada mediante el stick.
+
+El motor automático admite un jugador sin conexión. Puede proporcionar
+un visor de errores y un teclado compatibles. Si el juego requiere otras
+funciones o módulos ejecutables adicionales, podría quedar sin compilar.
+Los efectos de audio son aproximados. No admite servicios de red de
+Nintendo, cámara, teselación activa ni seguimiento
+por infrarrojos del mando de Wii.
+
+El ejecutable interno se llama CoffeePort.exe. Conserva _internal junto a él.
+Consulta TERCEROS.txt y las licencias de _internal para ver los componentes
+de terceros.
+
+COMPATIBILIDAD DE WII U
+
+En Diagnóstico, selecciona Toda la biblioteca o elige un proyecto y pulsa
+Analizar. Puedes abrir el informe en español o en inglés y guardar el JSON
+desde la misma página. Las tres copias quedan en Diagnostics, dentro del
+espacio de trabajo. Se leen RPX, RPL y registros importados. Los juegos,
+las preferencias y las compilaciones guardadas se conservan.
+
+El análisis agrupa los símbolos por módulo, nombre y tipo. Da prioridad a
+los bloqueos confirmados aunque solo afecten a un título. Una búsqueda
+dinámica resuelta no demuestra que se haya llamado a la función. Para
+actualizar la evidencia, abre un registro de la consola en Diagnóstico
+con Solo analizar y repite el análisis. El motor automático 0.4.23 recoge
+hasta 256 consultas resueltas y 128 fallidas diferentes por ejecución.
+Los ports antiguos conservan el registro de su motor original.

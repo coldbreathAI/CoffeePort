@@ -1,0 +1,2 @@
+#!/bin/bash
+g++ -no-pie -Wl,--gc-sections -Wl,--start-group *.o host.a -Wl,--end-group -lz -pthread -ldl -o run/test > link.log 2>&1 || { grep 'undefined reference' link.log | sed -E "s/^.*undefined reference to .//;s/.$//" | sort -u > missing; grep -v '^imp_gx2_' missing|head -60; wc -l missing; }
