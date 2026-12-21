@@ -8,17 +8,9 @@ El primer directorio contiene manifest.json y Codigo. El segundo contiene code y
 
 La prueba exige órdenes de dibujo y el número solicitado de intercambios de imagen, en múltiplos de 60. Si hay un cierre temprano, una textura rechazada o un fallo al crear hilos, devuelve un error. La entrada es simulada y el destino gráfico solo cuenta órdenes. Un resultado positivo no verifica la imagen, el sonido, el rendimiento, la progresión ni la estabilidad en consola. Las comparaciones entre dos cambios deben usar el mismo juego, los mismos datos, el mismo límite y guardados nuevos.
 
-# Pruebas privadas de Mario y Luigi U
+## Archivo histórico de Mario y Luigi U
 
-El ejecutable de Switch 2 se genera desde native con el intérprete de la .venv del proyecto. La conversión de datos y la traducción ya se realizaron. port.py prep verifica el SHA-256 del RPX y de la biblioteca de esta versión, genera las seis unidades con enganches y conserva intactos los originales. Para repetir un enlace desde el estado actual se usa port.py compile link. Si se edita una cabecera, recompilar también los consumidores, pues la compilación incremental solo compara las fechas de los .cpp y del script. Conservar los símbolos de la versión distribuida.
-
-El script bundle.py crea la imagen para el menú con nacptool y elf2nro mediante la acción nro. Usa el JPEG convertido del icono de esta misma copia, ya presente en local/native. La acción content prepara un ZIP64 temporal con los archivos del juego. La acción finish incorpora el NRO y las instrucciones y solo mueve el paquete al escritorio después de verificar todas las entradas. El empaquetado evita sobrescribir la entrega existente. Cambiar el número de versión para una entrega nueva.
-
-La acción patch crea un ZIP de actualización con el NRO bajo switch/Nexo-Mario y ACTUALIZAR.txt en la raíz. El verificador rechaza cualquier otra entrada en ese ZIP. Para comprobar solo esta entrega se puede usar --patch-only.
-
-Desde native se puede ejecutar el control de esta versión con el siguiente comando de PowerShell.
-
-    & ../.venv/Scripts/python.exe test/check_release.py --full --traces
+Las notas siguientes describen el prototipo Nexo y dependen de material local que quedó fuera de Git. El antiguo empaquetador `bundle.py` que requiere `check_release.py` no está en esta versión. Para el árbol actual, usa la [guía de compilación](../../docs/BUILD.md) y el [protocolo en consola](../../docs/TESTING.md).
 
 ## Cierre en Dehesa Bellotera-1, versión 0.1.0
 

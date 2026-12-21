@@ -30,4 +30,8 @@ The Mozilla Public License 2.0 text for covered sources is retained in [native/L
 - [7-Zip](https://www.7-zip.org/) by Igor Pavlov and [CDecrypt 4.8](https://github.com/VitaSmith/cdecrypt/releases/tag/v4.8) by VitaSmith and contributors are independent conversion tools.
 - CoffeePort uses its own vector logo on Windows and Switch 2. [Nunito](https://github.com/googlefonts/nunito) is by The Nunito Project Authors. [Lucide](https://lucide.dev/) includes work by Lucide Contributors and Cole Bemis. The launcher uses DejaVu Sans.
 
+## Distribution review
+
+The repository contains component-specific notices. A project-wide license for original work has yet to be declared. Keep the scope of each notice explicit and review the exact binaries, source obligations and Qt notices before any public release.
+
 The Windows distribution keeps component notices alongside its tools and libraries. The launcher ZIP includes the DejaVu license. Keep these notices with the corresponding files. A source checkout excludes the prepared compiler binaries, runtime archives and generated games.

@@ -1,70 +1,33 @@
-<img src="coffee_assets/marca/CoffeePort.svg" alt="CoffeePort" width="72">
+<img align="right" width="82" alt="" src="coffee_assets/marca/CoffeePort.svg">
 
 # CoffeePort
 
-CoffeePort builds Switch 2 homebrew ports from a Wii U game you supply. The Windows app translates the game's PowerPC code to ARM64, links it with a runtime that provides Wii U services, and checks the resulting files. The Switch 2 launcher finds installed ports on your microSD and lets you manage their settings.
+Build a Switch 2 homebrew application from a Wii U game on Windows. CoffeePort translates PowerPC code to ARM64 and links it with a runtime for graphics, audio, input and saves. The optional launcher organizes the resulting ports on your microSD.
 
-**Start with a complete base game.** CoffeePort checks each edition separately. A successful build confirms that the package passed the PC checks. [See the hardware reports and known limitations](docs/COMPATIBILITY.md) before choosing a title.
+[Español](docs/ES.md) · [Installation](docs/START.md) · [Game reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md) · [Changelog](CHANGELOG.md)
 
-| Component | Version | Runs on |
-| --- | --- | --- |
-| CoffeePort Desktop | 0.4.23 | Windows x64 |
-| CoffeePort Launcher | 1.3.0 | Switch 2 |
-| Automatic runtime | 0.4.23 | Included in compatible ports |
-| Dedicated runtime | 0.1.10 | Included for one matching game edition |
+| Desktop 0.4.23 · Windows x64 | Launcher 1.3.0 · Switch 2 |
+|:---|:---|
+| [![Desktop showing the drop area, output folder and build fields](docs/images/desktop.png)](docs/images/desktop.png) | [![Launcher showing the Max preload setting for a sample title](docs/images/launcher.png)](docs/images/launcher.png) |
 
-This repository contains source code and documentation. Games, keys, generated ports and personal libraries stay outside the repository. [Building from source](docs/BUILD.md) requires additional development files.
+*The desktop capture uses an empty workspace. The launcher was rendered on a PC with a sample title.*
 
-## Create your first port
+## What you can do with this checkout
 
-You need a Windows x64 PC, a Switch 2 set up to run homebrew in application mode, and a microSD with room for the extracted game. The packaged Windows app includes its compiler. The interface opens in English. Choose **Settings → Language** for Spanish.
+**This is a source snapshot.** The Windows installer, prepared runtime kits and console SDK are separate. A fresh checkout supports [29 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer requires the [maintainer environment](docs/BUILD.md#release-inputs).
 
-1. In **New port**, select the folder containing `code`, `content` and `meta`, or choose a [supported input](docs/COMPATIBILITY.md#input-formats). Keep multipart archives together.
-2. Choose an **Output folder** outside the source game. Author and port version are optional labels for the console menu. CoffeePort selects the runtime automatically.
-3. Select **Create port**. If the result stops at **Missing functions** or **ARM64 library**, open **View report** to see what prevented packaging.
-4. When you see **Package built**, open the output folder. For a first installation, extract the **Full** ZIP on your PC. It already contains the executable and game data. Use **Update** only for an existing installation of the same edition.
-5. Extract the launcher ZIP separately. Merge the `switch` folder from each extracted package into the **root of the microSD**. Keep the existing contents of the card.
+- **Already have the installer?** [Build a first port](docs/START.md#first-installation) with a complete base game. Keep Full and Update packages private.
+- **Updating an existing port?** [Check the edition and back up the title folder](docs/START.md#updating-a-port). The launcher and the game executable update separately.
+- **Investigating a failure?** [Read the log without starting a repair](docs/START.md#diagnostics) or [report a reproducible issue](CONTRIBUTING.md).
 
-The launcher ships with an empty `games` directory. After one installation, the layout should look like this.
+## Compatibility
 
-```text
-switch/
-└── CoffeePort/
-    ├── CoffeePort.nro
-    └── games/
-        └── Example Title/
-            ├── Example Title.nro
-            └── game/
-                ├── code/
-                ├── content/
-                └── meta/
-```
+The automatic runtime is **0.4.23**. A dedicated runtime, **0.1.10**, matches one edition of New Super Mario Bros. U + New Super Luigi U. Compatibility depends on the executable and the services it calls. A successful build still needs a hardware test.
 
-Open **CoffeePort** from homebrew. The library scans `switch/CoffeePort/games/` on startup. Press **R3** to rescan, then **A** to play. If your homebrew host lacks NextLoad support, open the game's own NRO directly. The first launch can take longer while the runtime checks files and prepares shaders.
+Earlier runs reached gameplay in five titles. Two have reports of major slowdowns, and one has an unresolved crash during an area change. [See the observations by title and engine](docs/COMPATIBILITY.md#hardware-reports) before choosing a test case. Comparable measurements for the current runtimes are pending.
 
-## Manage games and saves
+## Development
 
-Keep the title folder name chosen by CoffeePort. Each executable expects its own directory. Back up the entire folder before updating, especially `save/`. Keep different editions separate even if their folder names match.
+[Architecture](docs/ARCHITECTURE.md) · [Testing on hardware](docs/TESTING.md) · [Credits and third-party notices](docs/CREDITS.md)
 
-- **Update needed** means an older executable still expects a different SD location. Generate an update for the same edition on Windows, move the complete installation into `games/`, match the folder name inside the new ZIP, then apply the update. Keep the previous NRO with your backup outside the library.
-- **Check folder** shows the name the executable expects. Check the edition before renaming the whole folder.
-- **Empty library** usually means a ZIP, an extra enclosing directory or a loose NRO was copied into `games/`. Check the example above. Each title needs its executable and the `game/` directory together.
-
-For compatible games, use **L/R** to select a handheld or docked profile, **X** to edit it, **ZL/ZR** to change tabs and **A** to save. The runtime reads the profile for the console's physical mode at launch. Press **−** to switch the launcher's language.
-
-**Balanced** is the default loading option. To try keeping more game data in RAM, open **Startup**, press **X**, move **Load** one step right to **Max preload** and press **A**. This option needs a compatible runtime in the game itself. It may increase startup time.
-
-## What changed in this build
-
-- The launcher now shows loading choices and hides controls that older dedicated builds cannot use. The Windows application, installer and homebrew menu share one original icon.
-- The automatic runtime spaces out failed worker creation attempts to prevent a busy retry loop. Both runtimes check the shader compiler before starting its helpers.
-- The FPS display samples presented frames twice a second. Session reporting and the counter can be switched on separately.
-- The local catalog tracks tested changes by runtime and version. A new log can identify a known issue. Adding an implementation still requires code, a regression test and a verified build.
-
-## Where to go next
-
-- [Compatibility and troubleshooting](docs/COMPATIBILITY.md) covers supported formats, GamePad controls, preload settings and how to interpret a log.
-- [Build and test guide](docs/BUILD.md) explains what you can run from a source checkout and which steps need a prepared build environment.
-- [Credits and third-party components](docs/CREDITS.md) traces the compiler, renderer, platform libraries and interface assets.
-
-Keep both Full and Update packages private. Even an update can contain translated game code and artwork from your copy.
+CoffeePort builds on OunceWakerHD, NSMBU-Recomp, Cemu and the devkitPro and homebrew communities. The repository excludes games, keys, saves and generated ports.
