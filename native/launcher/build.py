@@ -38,9 +38,23 @@ with (out/"font.inc").open("w") as f:
     for pos in range(0,len(bitmap),96):
         f.write(",".join(map(str,bitmap[pos:pos+96]))+",\n")
     f.write("};\n")
-maps = ["-ffile-prefix-map="+variant+"=." for root in (port.WW,port.ROOT,port.DK,port.HOME)
-        for variant in sorted({str(root),root.as_posix()})]
-run(port.PFX+"g++.exe",*maps,"-std=c++20","-O2","-mcpu=cortex-a78c+crypto","-mtp=soft","-fPIE","-D__SWITCH__","-D__SWITCH2__","-isystem",str(port.WW/"runtime/third_party/stb"),"-I"+str(sdk/"include"),"-I"+str(out),"-L"+str(sdk/"lib"),"-specs="+str(sdk/"switch.specs"),"-Wall","-Wextra","-Wno-missing-field-initializers",src/"main.cpp","-o","CoffeePort.elf","-lounce","-lm")
+# GCC applies the last matching prefix first. Strip the home directory only
+# as a fallback, and cover mixed separators in Windows header paths.
+stb = port.WW / "runtime/third_party/stb"
+prefixes = {
+    variant
+    for root in (port.HOME, port.ROOT, port.DK, port.WW, stb)
+    for variant in (str(root), root.as_posix())
+}
+prefixes.update({
+    str(port.WW) + "/runtime/third_party/stb",
+    port.WW.as_posix() + r"\runtime\third_party\stb",
+})
+maps = [
+    f"-ffile-prefix-map={prefix}=."
+    for prefix in sorted(prefixes, key=lambda value: (len(value), value))
+]
+run(port.PFX+"g++.exe",*maps,"-std=c++20","-O2","-mcpu=cortex-a78c+crypto","-mtp=soft","-fPIE","-D__SWITCH__","-D__SWITCH2__","-isystem",str(stb),"-I"+str(sdk/"include"),"-I"+str(out),"-L"+str(sdk/"lib"),"-specs="+str(sdk/"switch.specs"),"-Wall","-Wextra","-Wno-missing-field-initializers",src/"main.cpp","-o","CoffeePort.elf","-lounce","-lm")
 run(tools/"nacptool.exe","--create","CoffeePort Launcher","CoffeePort","1.3.1","CoffeePort.nacp")
 run("pwsh.exe","-NoProfile","-NonInteractive","-File",src/"package_icon.ps1",out/"CoffeePort.jpg")
 run(tools/"elf2nro.exe","CoffeePort.elf","CoffeePort.nro","--icon="+str(out/"CoffeePort.jpg"),"--nacp=CoffeePort.nacp")

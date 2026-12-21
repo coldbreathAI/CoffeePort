@@ -1,7 +1,7 @@
 """Make an empty, verifiable launcher distribution after build.py and check_ui.py."""
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
-import hashlib,struct,shutil,tempfile
+import hashlib,re,struct,shutil,tempfile
 project=Path(__file__).resolve().parents[2]
 qa=project/'local/qa64'
 out=project.parent/'outputs/CoffeePort-Launcher-1.3.1'
@@ -16,8 +16,12 @@ def field(i,n):return data[base+meta+i:base+meta+i+n].split(b'\0')[0].decode()
 assert field(0,512)=='CoffeePort Launcher' and field(0x200,256)=='CoffeePort' and field(0x3060,16)=='1.3.1'
 # Only the old on-disk prefix and build marker are needed to identify moved ports.
 assert b'nexo' not in data.lower().replace(b'sdmc:/switch/nexo-',b'').replace(b', nexo ',b'')
-for forbidden in [b'sample title',b'c:/users/']:
-    assert forbidden not in data.lower().replace(b'\\',b'/'),forbidden
+normalized = data.lower().replace(b'\\', b'/')
+for forbidden in (b'sample title', b'/users/', b'documents/', b'/appdata/'):
+    if forbidden in normalized:
+        raise ValueError(f'Unexpected local reference in launcher: {forbidden!r}')
+if re.search(rb'/[.][a-z0-9_-]+/', normalized):
+    raise ValueError('Unexpected hidden directory in launcher')
 assert b'sdmc:/switch/CoffeePort/games' in data
 nro='switch/CoffeePort/CoffeePort.nro'
 games='switch/CoffeePort/games/'
