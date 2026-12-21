@@ -1,6 +1,4 @@
-<img align="right" width="86" alt="" src="docs/images/icon.png">
-
-# CoffeePort
+# <img src="docs/images/icon.png" width="48" height="48" align="middle" alt=""> CoffeePort
 
 Build Switch 2 homebrew ports of Wii U games on Windows. CoffeePort translates PowerPC code to ARM64 and links it with a runtime for graphics, audio, input and saves. The optional launcher manages your library on the microSD card.
 
@@ -33,3 +31,5 @@ A fresh checkout supports [32 checks with Python 3.13](docs/BUILD.md#source-chec
 [Architecture](docs/ARCHITECTURE.md) · [Hardware testing](docs/TESTING.md) · [Contributing](CONTRIBUTING.md) · [Credits](docs/CREDITS.md) · [Third-party notices](resources/THIRD_PARTY_NOTICES.txt)
 
 Keep game data, keys, saves and generated ports private.
+
+[<img src="docs/images/ko-fi.svg" width="223" height="30" alt="Support me on Ko-fi">](https://ko-fi.com/marcos21769)
