@@ -6,7 +6,7 @@ You need the Windows x64 installer, a complete base game you supply, a Switch 2 
 
 ## First installation
 
-1. Install **CoffeePort Desktop**. Windows needs .NET Framework 4.8 for setup. The packaged application includes its compiler. Select your preferred language in **Settings → Language**.
+1. Run the **CoffeePort Desktop** installer. Windows needs .NET Framework 4.8. Keep the default folder, use **Browse…** or type a full path such as `D:\Apps\CoffeePort`. Choose an empty folder for a new copy or select the existing folder to repair it. The compiler is included. Select your preferred language in **Settings → Language**.
 2. If you want to work entirely offline, select **Settings → Game artwork → Local only** before importing. Automatic artwork is enabled by default. It can look up the product code in Nintendo's catalog when local images are missing.
 3. In **New port**, select the directory containing `code/`, `content/` and `meta/` or a [supported input](COMPATIBILITY.md#input-formats). Keep multipart archives together. Select an output directory separate from the source and workspace.
 4. Choose **Create port**. Author and port version are optional menu labels. CoffeePort selects a runtime. If the result is **Missing functions** or **ARM64 library**, open **View report** to find the blocker.

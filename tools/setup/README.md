@@ -46,16 +46,25 @@ Neither test makes changes to the user's Installed apps or desktop.
 
 ## Install or repair
 
-The installer opens in English. Select **ES** for Spanish. It installs version 0.4.24 in
-`%LOCALAPPDATA%\Programs\CoffeePort\0.4.24`, registers it in the current user's Installed apps,
-and offers a CoffeePort 0.4.24 desktop shortcut. Other versions and projects stay in place.
-Running the same installer again restores missing files. If application files have changed,
-setup stops before replacing them. Move changed files somewhere safe before retrying.
+The installer opens in English. Select **ES** for Spanish. Under **Application folder**,
+use **Browse…** or enter the full path of a new or empty local folder. **Default**
+restores `%LOCALAPPDATA%\Programs\CoffeePort\0.4.24`. Windows resolves that path for the
+current account. Selecting a drive root in the picker adds `CoffeePort\0.4.24`.
+
+Setup needs write access to the folder and its parent. It rejects network paths, links,
+paths too long for the bundled tools and folders containing unrelated files.
+Each installation has its own entry in Windows **Installed apps** and can have its own
+desktop shortcut. Custom copies include the drive letter in the display name.
+
+To repair a copy, select its installation folder again. Missing files are restored.
+If application files have changed, setup stops before replacing them. The original
+0.4.24 uninstaller remains valid when repairing that release in its default folder.
+Choosing another folder creates a separate copy. Existing projects and settings stay in place.
 
 ### Unattended installation
 
-For an unattended install, run the installer with `--install`. It performs
-the same file checks and registration, creates a desktop shortcut, and leaves
+Use `--install` for the default location or `--install "D:\Apps\CoffeePort"`
+for a custom folder. Both perform the same checks and registration, create a desktop shortcut and leave
 the app closed. Use `--verify` to validate the payload in a temporary directory
 without installing. Both commands return 0 on success and 1 on failure. An
 unsupported argument combination returns 2.
@@ -68,7 +77,7 @@ if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }
 
 ## Uninstall
 
-To remove this version, use Windows **Installed apps** or the installed `Uninstall.exe`.
+To remove one copy, use its entry in Windows **Installed apps** or run `Uninstall.exe` in that folder.
 The uninstaller checks the compiled inventory and keeps changed or additional files.
 It runs a disposable copy from the Windows temporary folder so the installed executable
 can be removed. The installer and uninstaller are unsigned. The checksums verify

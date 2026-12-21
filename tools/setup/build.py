@@ -274,7 +274,7 @@ def compile_exe(work, name, index, env, payload=None, *, smoke=False):
             encoding="ascii",
         )
         args.extend(["/resource:" + str(payload) + ",coffeeport.package", str(digest)])
-    args.extend(str(HERE / item) for item in ["Engine.cs", "Shell.cs", "Setup.cs"])
+    args.extend(str(HERE / item) for item in ["Engine.cs", "Shell.cs", "Setup.cs", "FolderPicker.cs"])
     args.append(str(PROJECT / "resources/es/SetupStrings.cs"))
     result = subprocess.run(
         args,

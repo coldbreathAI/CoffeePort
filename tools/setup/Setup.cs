@@ -25,9 +25,15 @@ namespace CoffeePortSetup
 #if !SMOKE
             // Same verified, current-user installation as the interactive path.
             // Never install a fixture, launch the app, or change another version.
-            if (args.Length == 1 && args[0] == "--install")
+            if ((args.Length == 1 || args.Length == 2) && args[0] == "--install")
             {
-                try { new Engine().Install(true); return 0; }
+                try
+                {
+                    var engine = new Engine();
+                    if (args.Length == 2) engine.ChooseFolder(args[1]);
+                    engine.Install(true);
+                    return 0;
+                }
                 catch (Exception ex) { Console.Error.WriteLine(ex.ToString()); return 1; }
             }
 #endif
@@ -49,13 +55,17 @@ namespace CoffeePortSetup
             {
 #if REMOVE
                 if (args.Length == 0) { Engine.ConfirmInTemporaryCopy(); return 0; }
-                if (args.Length != 1 || args[0] != "--confirm") return 2;
+                if (args.Length != 2 || args[0] != "--confirm") return 2;
 #else
                 if (args.Length != 0) return 2;
 #endif
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                using (var window = new SetupWindow(new Engine())) Application.Run(window);
+                var service = new Engine();
+#if REMOVE
+                service.ChooseFolder(args[1]);
+#endif
+                using (var window = new SetupWindow(service)) Application.Run(window);
                 return 0;
             }
             catch (Exception)
@@ -113,9 +123,9 @@ namespace CoffeePortSetup
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Theme.Ink);
+            g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color fill = Primary ? (Destructive ? Theme.Red : Theme.Accent) : Selected ? Color.FromArgb(0x18,0x3d,0x4c) : Theme.Card;
+            Color fill = Primary ? (Destructive ? Theme.Red : Theme.Accent) : Selected ? Color.FromArgb(0x18,0x3d,0x4c) : BackColor == Theme.Card ? Theme.Ink : Theme.Card;
             if (Enabled && hot) fill = ControlPaint.Light(fill, .15f);
             if (!Enabled) fill = Theme.Card;
             Theme.Box(g, fill, ClientRectangle, Height / 5);
@@ -138,6 +148,10 @@ namespace CoffeePortSetup
         private readonly Engine engine;
         private readonly ActionButton en, es, go, cancel;
         private readonly CheckBox shortcut;
+#if !REMOVE
+        private readonly TextBox folder;
+        private readonly ActionButton browse, reset;
+#endif
         private readonly ToolTip hint = new ToolTip();
         private readonly Font small, label, body, heading;
         private readonly Bitmap wordmark;
@@ -183,9 +197,24 @@ namespace CoffeePortSetup
             es.AccessibleName = SetupStrings.LanguageName;
             hint.SetToolTip(en, "English");
             hint.SetToolTip(es, SetupStrings.LanguageName);
+#if !REMOVE
+            folder = new TextBox {
+                Text = engine.DisplayRoot, BorderStyle = BorderStyle.None, BackColor = Theme.Ink,
+                ForeColor = Theme.White, Font = body, Bounds = R(60,234,337,26),
+                AutoCompleteMode = AutoCompleteMode.None
+            };
+            folder.GotFocus += delegate { Invalidate(); };
+            folder.LostFocus += delegate { Invalidate(); };
+            Controls.Add(folder);
+            browse = Action("", R(415,225,101,36), delegate { Browse(); });
+            browse.BackColor = Theme.Card;
+            browse.Selected = true;
+            reset = Action("", R(522,225,81,36), delegate { SetFolder(Engine.DefaultLabel); });
+            reset.BackColor = Theme.Card;
+#endif
             shortcut = new CheckBox {
                 Text = "", Checked = true, ForeColor = Theme.White, BackColor = Theme.Ink,
-                Bounds = R(35,283,570,34), Font = body, Cursor = Cursors.Hand, FlatStyle = FlatStyle.Standard
+                Bounds = R(35,294,570,34), Font = body, Cursor = Cursors.Hand, FlatStyle = FlatStyle.Standard
             };
             Controls.Add(shortcut);
             cancel = Action("", R(337,375,116,42), delegate { Close(); });
@@ -206,6 +235,36 @@ namespace CoffeePortSetup
             };
             RefreshState();
         }
+
+#if !REMOVE
+        private void SetFolder(string selected)
+        {
+            if (string.IsNullOrEmpty(selected)) return;
+            if (selected == Path.GetPathRoot(selected))
+                selected = Path.Combine(selected, Engine.Name, Engine.Version);
+            folder.Text = selected;
+            folder.SelectionStart = 0;
+            if (state == State.Failed) state = State.Ready;
+            RefreshState();
+            folder.Focus();
+        }
+
+        private void Browse()
+        {
+            try
+            {
+                SetFolder(FolderPicker.Pick(this, folder.Text,
+                    T("Choose the CoffeePort installation folder", SetupStrings.PickTitle),
+                    T("Select folder", SetupStrings.PickAccept)));
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(this, T("Enter the installation folder in the text box.", SetupStrings.TypePath),
+                                Engine.Product, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                folder.Focus();
+            }
+        }
+#endif
 
         protected override void OnHandleCreated(EventArgs e)
         {
@@ -244,6 +303,17 @@ namespace CoffeePortSetup
             {
                 spanish = useSpanish;
                 RefreshState();
+                string sample = Path.Combine(Path.GetTempPath(), "New folder Ω");
+                SetFolder(sample);
+                SetFolder(null);
+                if (folder.Text != sample || browse.Text != (useSpanish ? SetupStrings.Browse : "Browse…"))
+                    throw new InvalidDataException("Folder controls did not retain the chosen path");
+                engine.ChooseFolder(folder.Text);
+                if (engine.Root != sample) throw new InvalidDataException("Folder selection was ignored");
+                SetFolder(Engine.DefaultLabel);
+                engine.ChooseFolder(folder.Text);
+                if (engine.Root != Engine.DefaultRoot || folder.Text != Engine.DefaultLabel)
+                    throw new InvalidDataException("Reset did not restore the per-user default");
                 if (!Text.Contains(useSpanish ? SetupStrings.InstallTitle : "Install CoffeePort"))
                     throw new InvalidDataException("Unexpected installer title");
                 using (var bitmap = new Bitmap(Width, Height))
@@ -272,7 +342,8 @@ namespace CoffeePortSetup
                     case Issue.Running: return T("Close CoffeePort before trying again.", SetupStrings.CloseRunning);
                     case Issue.Space: return T("Free up space on the installation drive and try again.", SetupStrings.FreeSpace);
                     case Issue.Damaged: return T("Verification failed. Use an intact copy of the installer.", SetupStrings.DamagedPackage);
-                    case Issue.Path: return T("Check for links or unusually long file paths in the installation folder.", SetupStrings.UnavailablePath);
+                    case Issue.Path: return T("Use a short, absolute path on a local drive without links.", SetupStrings.UnavailablePath);
+                    case Issue.Occupied: return T("This folder is in use. Choose an empty folder or create a new one.", SetupStrings.Occupied);
                     case Issue.Changed: return T("A different copy exists here. Move it to a backup folder first.", SetupStrings.ChangedFiles);
                     case Issue.Shortcut: return T("The desktop shortcut is unavailable. Try again without it.", SetupStrings.ShortcutUnavailable);
                     default: return T("Check folder permissions and close programs using these files.", SetupStrings.Permissions);
@@ -286,7 +357,7 @@ namespace CoffeePortSetup
                 return T("All application files passed verification.", SetupStrings.VerificationPassed);
             }
             if (Remove) return T("Only this version will be removed. Your projects will be kept.", SetupStrings.RemovalDescription);
-            return T("Install CoffeePort and its tools offline for this Windows account.", SetupStrings.InstallDescription);
+            return T("Choose an empty folder, or select an existing installation to repair it.", SetupStrings.InstallDescription);
         }
 
         private string Status()
@@ -312,6 +383,13 @@ namespace CoffeePortSetup
             es.Invalidate();
             shortcut.Text = T("  Create a desktop shortcut", SetupStrings.DesktopShortcut);
             shortcut.Visible = !Remove && !busy && !done;
+#if !REMOVE
+            folder.Visible = browse.Visible = reset.Visible = !busy && !done;
+            folder.AccessibleName = T("Application folder", SetupStrings.ApplicationFolder);
+            browse.Text = T("Browse…", SetupStrings.Browse);
+            reset.Text = T("Default", SetupStrings.Reset);
+            hint.SetToolTip(reset, T("Restore the default folder", SetupStrings.ResetHint));
+#endif
             cancel.Visible = !(Remove && done);
             cancel.Enabled = !busy || (!committed && !engine.Stop);
             cancel.Text = done || state == State.Failed ? T("Close", SetupStrings.Close) : T("Cancel", SetupStrings.Cancel);
@@ -334,8 +412,8 @@ namespace CoffeePortSetup
                 if (!Remove)
                 {
                     try {
-                        Process.Start(new ProcessStartInfo(Path.Combine(Engine.Root, Engine.Executable)) {
-                            WorkingDirectory = Engine.Root, UseShellExecute = false
+                        Process.Start(new ProcessStartInfo(Path.Combine(engine.Root, Engine.Executable)) {
+                            WorkingDirectory = engine.Root, UseShellExecute = false
                         });
                     }
                     catch (Exception)
@@ -347,7 +425,10 @@ namespace CoffeePortSetup
                 Close();
                 return;
             }
+#if !REMOVE
             bool link = shortcut.Checked;
+            string selected = folder.Text;
+#endif
             state = State.Running;
             phase = Phase.Check;
             progress = 0;
@@ -362,6 +443,7 @@ namespace CoffeePortSetup
 #if REMOVE
                     engine.Uninstall();
 #else
+                    engine.ChooseFolder(selected);
                     engine.Install(link);
 #endif
                 }
@@ -369,6 +451,8 @@ namespace CoffeePortSetup
                 catch (SetupError ex) { result = State.Failed; failed = ex.Kind; }
                 catch (InvalidDataException) { result = State.Failed; failed = Issue.Damaged; }
                 catch (PathTooLongException) { result = State.Failed; failed = Issue.Path; }
+                catch (ArgumentException) { result = State.Failed; failed = Issue.Path; }
+                catch (NotSupportedException) { result = State.Failed; failed = Issue.Path; }
                 catch (Exception) { result = State.Failed; }
                 BeginInvoke((Action)delegate
                 {
@@ -416,14 +500,23 @@ namespace CoffeePortSetup
             }
             Write(g, TitleLine(), heading, R(34,93,582,47), state == State.Failed ? Theme.Red : Theme.White);
             Write(g, Description(), body, R(34,141,582,32), Theme.Gray);
-            Theme.Box(g, Theme.Card, R(34,191,582,78), Px(11));
-            Write(g, T("Application folder", SetupStrings.ApplicationFolder), label, R(50,201,316,26), Theme.Accent);
+            Theme.Box(g, Theme.Card, R(34,185,582,91), Px(11));
+            Write(g, T("Application folder", SetupStrings.ApplicationFolder), label, R(50,194,316,26), Theme.Accent);
             var culture = CultureInfo.GetCultureInfo(spanish ? "es-ES" : "en-US");
-            Write(g, (engine.Size / 1048576d).ToString("N1", culture) + " MiB", small, R(370,201,229,26), Theme.Gray, true);
-            Write(g, Engine.Root, body, R(50,229,549,28), Theme.White, false, true);
+            Write(g, (engine.Size / 1048576d).ToString("N1", culture) + " MiB", small, R(370,194,229,26), Theme.Gray, true);
+#if !REMOVE
+            if (state == State.Ready || state == State.Failed)
+            {
+                var field = R(49,225,358,36);
+                Theme.Box(g, folder.Focused ? Theme.Accent : Theme.Line, field, Px(6));
+                Theme.Box(g, Theme.Ink, Rectangle.Inflate(field, -Px(1), -Px(1)), Px(5));
+            }
+            else
+#endif
+                Write(g, engine.DisplayRoot, body, R(50,226,549,32), Theme.White, false, true);
             if (state == State.Running)
             {
-                Write(g, Status(), label, R(35,275,572,32), Theme.Gray);
+                Write(g, Status(), label, R(35,279,572,32), Theme.Gray);
                 Theme.Box(g, Theme.Line, R(35,314,580,6), Px(3));
                 Theme.Box(g, Theme.Accent, R(35,314,580 * progress / 100,6), Px(3));
             }

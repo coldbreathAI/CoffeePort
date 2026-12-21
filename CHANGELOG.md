@@ -4,6 +4,7 @@
 
 ## [Desktop 0.4.24 and Launcher 1.3.1](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.24) · 21 December 2026
 
+- Windows setup now accepts a custom installation folder. Each copy can be repaired or removed independently. The application files are unchanged.
 - Windows and Switch 2 now share a new [application icon](resources/artwork/NOTICE.txt). Desktop installs alongside 0.4.23.
 - Windows checkouts preserve the catalog and shell scripts. The portable toolchain builder now finds the runtime manifests and generates the header GCC needs to resolve dependencies.
 - The launcher icon exporter now selects a single Python interpreter when there is no local virtual environment.

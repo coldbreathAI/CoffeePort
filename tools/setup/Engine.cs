@@ -12,7 +12,7 @@ using System.Threading;
 namespace CoffeePortSetup
 {
     internal enum Phase { Check, Extract, Verify, Finish, Remove }
-    internal enum Issue { Changed, Running, Space, Damaged, Path, Shortcut, Access }
+    internal enum Issue { Changed, Running, Space, Damaged, Path, Occupied, Shortcut, Access }
 
     internal sealed class SetupError : Exception
     {
@@ -33,9 +33,15 @@ namespace CoffeePortSetup
         internal const string Name = "CoffeePort";
         internal const string Executable = Name + ".exe";
         internal const string Product = Name + " " + Version;
-        internal static readonly string Root = Path.Combine(
+        internal static readonly string DefaultRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Name, Version);
         internal static readonly string Running = Assembly.GetExecutingAssembly().Location;
+        internal string Root { get; private set; }
+        internal const string DefaultLabel = @"%LOCALAPPDATA%\Programs\" + Name + @"\" + Version;
+        internal string DisplayRoot
+        {
+            get { return Root.Equals(DefaultRoot, StringComparison.OrdinalIgnoreCase) ? DefaultLabel : Root; }
+        }
         internal readonly List<Item> Files = new List<Item>();
         internal readonly long Size;
         internal Action<Phase, int> Progress = delegate { };
@@ -45,6 +51,7 @@ namespace CoffeePortSetup
 
         internal Engine()
         {
+            Root = DefaultRoot;
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var stream = Resource("coffeeport.contents"))
             using (var reader = new StreamReader(stream, new UTF8Encoding(false, true)))
@@ -68,6 +75,43 @@ namespace CoffeePortSetup
                 }
             }
             if (Size <= 0 || !names.Contains(Executable)) throw new SetupError(Issue.Damaged);
+        }
+
+        // A path is always absolute and local. Reject ambiguous Windows names
+        // before normalization so that a displayed folder cannot resolve elsewhere.
+        internal static string ResolveFolder(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) throw new SetupError(Issue.Path);
+            string path = value.Replace('/', '\\').TrimEnd('\\');
+            const string local = @"%LOCALAPPDATA%\";
+            if (path.StartsWith(local, StringComparison.OrdinalIgnoreCase))
+            {
+                string tail = path.Substring(local.Length);
+                if (Path.IsPathRooted(tail)) throw new SetupError(Issue.Path);
+                path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), tail);
+            }
+            if (path.Length < 4 || path.Length >= 249 || path[1] != ':' || path[2] != '\\' ||
+                !((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')))
+                throw new SetupError(Issue.Path);
+            foreach (string part in path.Substring(3).Split('\\'))
+            {
+                if (part.Length == 0 || part.EndsWith(".") || part.EndsWith(" ") ||
+                    part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                    System.Text.RegularExpressions.Regex.IsMatch(part,
+                        @"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(?:\.|$)",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                        System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                    throw new SetupError(Issue.Path);
+            }
+            return Path.GetFullPath(path);
+        }
+
+        internal void ChooseFolder(string value)
+        {
+            string root = ResolveFolder(value);
+            foreach (var item in Files)
+                if (root.Length + 1 + item.Name.Length >= 259) throw new SetupError(Issue.Path);
+            Root = root;
         }
 
         private static Stream Resource(string name)
@@ -226,6 +270,24 @@ namespace CoffeePortSetup
             }
         }
 
+        // The first 0.4.24 installer shipped the same application with a
+        // fixed-location uninstaller. Keep that verified copy during a repair.
+        private bool MatchesInstalled(string root, string path, Item item)
+        {
+            if (Same(path, item)) return true;
+            if (item.Name != "Uninstall.exe" ||
+                !root.Equals(DefaultRoot, StringComparison.OrdinalIgnoreCase) ||
+                Hash(path) != "9af501892c735c79044f8167c4619860b67b34722a7adad1357d58917ac3387e")
+                return false;
+            var manifest = new StringBuilder();
+            foreach (var entry in Files)
+                if (entry != item)
+                    manifest.Append(entry.Digest).Append('\t').Append(entry.Length.ToString(CultureInfo.InvariantCulture))
+                            .Append('\t').Append(entry.Name).Append('\n');
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(manifest.ToString())))
+                return Hash(stream) == "30e703516d10e5ca50a9a1f59d0d5ca75e4bddd07eb4e1f08c9fc32021b7b4a3";
+        }
+
         private void Verify(string root, int start, int span, bool cancellable)
         {
             Report(Phase.Verify, start);
@@ -233,17 +295,29 @@ namespace CoffeePortSetup
             foreach (Item item in Files)
             {
                 if (cancellable) CheckStop();
-                if (!Same(Target(root, item), item)) throw new SetupError(Issue.Damaged);
+                if (!MatchesInstalled(root, Target(root, item), item)) throw new SetupError(Issue.Damaged);
                 bytes += item.Length;
                 Report(Phase.Verify, start + (int)(bytes * span / Size));
             }
         }
 
-        private void Deliver(string root, bool integrate, bool shortcut)
+        private static void CheckDestination(string root, bool registered)
         {
             CheckRoot(root);
+            if (File.Exists(root)) throw new SetupError(Issue.Path);
+            if (!registered && Directory.Exists(root))
+                using (var entries = Directory.EnumerateFileSystemEntries(root).GetEnumerator())
+                    if (entries.MoveNext()) throw new SetupError(Issue.Occupied);
+        }
+
+        private void Deliver(string root, bool integrate, bool shortcut)
+        {
             string parent = Path.GetDirectoryName(root);
             var drive = new DriveInfo(Path.GetPathRoot(root));
+            if (integrate && drive.DriveType != DriveType.Fixed && drive.DriveType != DriveType.Removable)
+                throw new SetupError(Issue.Path);
+            bool registered = !integrate || Shell.IsRegistered(root);
+            CheckDestination(root, registered);
             if (drive.AvailableFreeSpace < Size + (16L << 20)) throw new SetupError(Issue.Space);
             if (integrate) CheckApplication(root);
             var copied = new List<string>();
@@ -256,13 +330,14 @@ namespace CoffeePortSetup
                 CheckRoot(stage);
                 Extract(stage, staged);
                 Verify(stage, 52, 21, true);
+                CheckDestination(root, registered);
                 // Same build may be installed again to recover missing files.
                 // Changed program files and user-created files are never replaced.
                 foreach (Item item in Files)
                 {
                     CheckStop();
                     string path = Target(root, item);
-                    if (Directory.Exists(path) || (File.Exists(path) && !Same(path, item)))
+                    if (Directory.Exists(path) || (File.Exists(path) && !MatchesInstalled(root, path, item)))
                         throw new SetupError(Issue.Changed);
                 }
                 CheckStop();
@@ -304,6 +379,19 @@ namespace CoffeePortSetup
             if (Path.GetFileName(Path.GetDirectoryName(Root)) != "CoffeePort" ||
                 Path.GetFileName(Root) != Version || Executable != "CoffeePort.exe")
                 throw new InvalidDataException("Unexpected install identity");
+            Shell.TestLocations(root);
+            ChooseFolder(DefaultLabel);
+            if (Root != DefaultRoot || DisplayRoot != DefaultLabel) throw new InvalidDataException("Default path");
+            foreach (string bad in new[] { "", ".", "relative", @"D:\", @"D:\..\game", @"D:\NUL.txt",
+                                          @"C:folder", @"C:\foo:bar", @"\\host\share", @"C:\folder. ",
+                                          @"C:\" + new string('a', 250) })
+            {
+                try { ChooseFolder(bad); throw new InvalidDataException("Unsafe target accepted"); }
+                catch (SetupError e) { if (e.Kind != Issue.Path) throw; }
+            }
+            ChooseFolder(root + Path.DirectorySeparatorChar);
+            if (Root != root || DisplayRoot != root) throw new InvalidDataException("Custom path");
+            CheckDestination(root, false);
             string sibling = Path.Combine(folder, "Other version");
             string siblingApp = Path.Combine(sibling, Executable);
             string siblingLink = sibling + ".lnk";
@@ -317,6 +405,9 @@ namespace CoffeePortSetup
                 Deliver(root, false, false);
                 Verify(root, 0, 100, false);
 #if SMOKE
+                try { CheckDestination(root, false); throw new InvalidDataException("Occupied folder accepted"); }
+                catch (SetupError e) { if (e.Kind != Issue.Occupied) throw; }
+                CheckDestination(root, true);
                 TestRemoval(root);
                 if (File.ReadAllText(siblingApp) != "independent version" ||
                     Hash(siblingLink) != linkHash || !Shell.Matches(siblingLink, siblingApp))
@@ -372,7 +463,7 @@ namespace CoffeePortSetup
             {
                 string original = Path.Combine(root, "Uninstall.exe");
                 NoLink(original);
-                if (Hash(original) != Hash(Running)) throw new SetupError(Issue.Changed);
+                if (!Shell.IsRegistered(root) || Hash(original) != Hash(Running)) throw new SetupError(Issue.Changed);
                 Shell.Remove(root);
                 File.Delete(original);
             }
@@ -389,7 +480,7 @@ namespace CoffeePortSetup
             string official = Path.Combine(Root, "Uninstall.exe");
             CheckRoot(Root);
             NoLink(official);
-            if (Hash(official) != Hash(Running)) throw new SetupError(Issue.Changed);
+            if (!Shell.IsRegistered(Root) || Hash(official) != Hash(Running)) throw new SetupError(Issue.Changed);
             RemoveFiles(Root, true);
         }
 
@@ -397,13 +488,16 @@ namespace CoffeePortSetup
         {
             // Windows locks the running image. Use a disposable copy so the
             // entire managed version, including Uninstall.exe, can be removed.
-            CheckRoot(Root);
-            string official = Path.Combine(Root, "Uninstall.exe");
-            if (!Running.Equals(official, StringComparison.OrdinalIgnoreCase)) throw new SetupError(Issue.Path);
+            string root = ResolveFolder(Path.GetDirectoryName(Running));
+            CheckRoot(root);
+            string official = Path.Combine(root, "Uninstall.exe");
+            NoLink(official);
+            if (!Running.Equals(official, StringComparison.OrdinalIgnoreCase) || !Shell.IsRegistered(root))
+                throw new SetupError(Issue.Path);
             string copy = Path.Combine(Path.GetTempPath(), "CoffeePort-" + Guid.NewGuid().ToString("N") + ".exe");
             File.Copy(Running, copy, false);
             if (Hash(copy) != Hash(Running)) throw new SetupError(Issue.Damaged);
-            Process.Start(new ProcessStartInfo(copy, "--confirm") {
+            Process.Start(new ProcessStartInfo(copy, "--confirm \"" + root + "\"") {
                 WorkingDirectory = Path.GetTempPath(), UseShellExecute = false
             });
         }
