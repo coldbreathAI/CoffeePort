@@ -1,4 +1,4 @@
-# CoffeePort development history
+# Changelog
 
 [Project](README.md) · [Compatibility reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md)
 
@@ -12,14 +12,14 @@
 
 The automatic and dedicated runtimes remain at 0.4.23 and 0.1.10. Existing ports need no rebuild for this release.
 
-Earlier entries are based on private build notes and the [change catalog](core/knowledge_catalog.json).
+See [Compatibility](docs/COMPATIBILITY.md#tested-games) for current game status.
 
 ## 0.4.23 · Launcher 1.3.0 · 16 December 2026
 
 - Added Max preload for automatic 0.4.23 and dedicated 0.1.10. The latter gained launcher profiles. Older dedicated ports show which update they need.
 - Spaced out failed attempts to create workers and checked shader compiler startup before launching helpers.
 - Separated the on-screen FPS counter from the session report and refreshed the counter twice a second.
-- Aligned the desktop, installer and launcher icons. [Hardware comparisons](docs/TESTING.md) are still pending.
+- Aligned the desktop, installer and launcher icons.
 
 ## 0.4.20–0.4.22 · Launcher 1.0.0–1.2.1
 
@@ -31,18 +31,18 @@ Earlier entries are based on private build notes and the [change catalog](core/k
 
 - Expanded the common services for audio, files, threads, profile, video and offline use.
 - Added preflight checks, library-wide dependency analysis and reports for dynamic lookups.
-- Registered 87 additional functions covering atomics, GX2 state and zlib. The automatic runtime reached 1,010 exports.
+- Added support for more atomics, GX2 state and zlib services.
 
 ## 0.4.11–0.4.16
 
 - Improved ARM64 code generation, partial texture uploads, worker reuse, video startup, audio processing and shader preparation.
-- Reduced redundant work in index conversion, GX2 submission and PowerPC translation. CPU measurements from development hosts do not establish console frame rates.
+- Reduced redundant work in index conversion, GX2 submission and PowerPC translation.
 
 ## 0.4.4–0.4.10
 
 - Refined the bilingual desktop, optional artwork, output selection and port metadata.
 - Added local diagnostic history, GPU reports, file verification and a cache informed by past reads.
-- Addressed missing scenery in a specific edition of Disney Epic Mickey 2. A later area-transition crash remains open.
+- Addressed missing scenery in a specific edition of Disney Epic Mickey 2.
 
 ## Earlier work
 

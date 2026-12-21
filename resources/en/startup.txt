@@ -1,4 +1,4 @@
-CoffeePort Launcher 1.3.0
+CoffeePort Launcher 1.3.1
 In Startup > Load press X, move right from Balanced to Max preload and
 press A to save. This keeps as many complete content files as fit in the
 RAM budget, reserving memory for play. Startup can take longer.

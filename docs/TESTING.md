@@ -1,29 +1,44 @@
-# Hardware test protocol
+# Testing on Switch 2
 
-[CoffeePort](../README.md) · [Existing observations](COMPATIBILITY.md#hardware-reports) · [Issue reports](../CONTRIBUTING.md)
+[CoffeePort](../README.md) · [Compatibility](COMPATIBILITY.md#tested-games) · [Reporting issues](../CONTRIBUTING.md)
 
-A result belongs to one game edition, one executable and one scene. Preserve the previous installation and use separate backups for data and saves. Never merge two identically named editions.
+For checks that run on a PC, see the [build guide](BUILD.md#source-checks) and [native test harness](../native/test/README.md).
 
-## Compare one change
+## Gameplay checks
 
-1. Record the title, region, revision, runtime version, launcher version, physical mode, active profile, output settings and test route. Check the actual runtime in the game. A custom menu version can be misleading.
-2. Run the same route at least three times per configuration. Keep the scene, save point, console mode, duration and FPS overlay setting constant. Alternate configurations. Report first starts separately from runs with caches already populated.
-3. Start with **Balanced**. To evaluate loading, change only **Load** to **Max preload**. To measure overlay cost, make a separate pair of runs with identical loading settings.
-4. Enable **Session report** for both sides. Exit normally and verify the new `logs/metrics-*.json` file. Record missing reports and failed starts. A forced exit can leave only a text log.
-5. Compare time to play, presentation intervals, p95 and p99 in milliseconds, spikes above 50 ms, bytes read from SD and RAM, shader work and whether a previous save reloads. Report how many runs finished. Keep the individual values.
+Use a separate copy of the title folder when comparing builds, and back up your saves. Note the game edition, runtime version, launcher version and handheld or docked mode. The port's custom menu label is separate from its runtime version.
 
-| Title | Most useful next check |
-| --- | --- |
-| Mario + Luigi U | Test profiles on 0.1.10. Enter a level, cross a checkpoint and reload a save. |
-| DuckTales Remastered | Test 0.4.23 through a level change, a normal exit and a restart. |
-| Batman: Arkham Origins | Repeat the same route. Compare presentation spikes and failed worker creation attempts. |
-| Deus Ex: Human Revolution | Separate a cold first start from subsequent starts. Count compiler failures even before the first frame. |
-| Disney Epic Mickey 2 | Repeat the reported area transition. Record missing scenery and crashes as separate outcomes. |
+1. Start the game and reach gameplay. Record any failed starts or unusually long loading screens.
+2. Check graphics, sound, controls and the GamePad view where the game uses it.
+3. Change areas or levels and try the action affected by the change being tested.
+4. Save, exit normally, restart and load the save.
 
-## Read the evidence correctly
+Report the route and result, including where a problem occurs and whether it happens every time.
 
-The text line beginning with `[dk]` reports a periodic GX2 frame rate. A median of these rates is different from mean presented FPS. Frames held back by the presentation policy can affect the two counters differently. A missing JSON report leaves presentation percentiles unknown.
+## Performance comparisons
 
-The launcher considers up to 64 recent report candidates, each at most 32 KiB. If a rescan shows stale data, reopen the launcher and confirm the file on the card. The displayed profile may differ from the profile used for an earlier report.
+Keep the scene, save point, console mode and output settings the same. Change one option at a time and repeat the route for each configuration. Record the first launch separately from runs with populated caches.
 
-Share the settings, route and redacted measurements only. [Report an issue](../CONTRIBUTING.md) with the smallest reproducible case.
+Enable **Session report** and exit normally to write `logs/metrics-*.json`. A forced close may leave only the text log. For a loading comparison, start with **Balanced**, then repeat with **Max preload**. Test the FPS overlay separately if you are measuring its cost.
+
+Useful measurements include:
+
+- Time to gameplay and the number of failed starts.
+- Presentation frame times, p95/p99 values and spikes above 50 ms.
+- Reads from the microSD and RAM cache, and shader preparation time.
+
+Keep the individual runs so a change can be checked against the same scene later.
+
+## Logs and measurements
+
+The `[dk]` text counter reports a periodic GX2 frame rate. It does not measure the same thing as average presented FPS. Use the session JSON for presentation frame times and state which counter you are reporting.
+
+If **Last run** shows an older result after a rescan, reopen the launcher and check the report on the card. Settings in an existing report describe that session, even if the current profile has changed.
+
+Include the relevant excerpt when [reporting an issue](../CONTRIBUTING.md). Remove personal paths and keep game files and saves out of the report.
+
+## Preload regression case
+
+The [preload reselection check](../native/tests/check_preload_reselection.cpp) reproduces a cache-selection issue on the host: after the memory budget shrinks, the second pass can ignore a smaller file discarded by the first. The cache may then be empty even though that file would fit.
+
+To investigate its effect on the console, compare **Balanced** and **Max preload** using the same scene and save. Record startup time, memory use and microSD reads.

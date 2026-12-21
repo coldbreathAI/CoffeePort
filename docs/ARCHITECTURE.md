@@ -1,33 +1,56 @@
-# How a port is built
+# Architecture
 
-[CoffeePort](../README.md) · [Build guide](BUILD.md) · [Compatibility](COMPATIBILITY.md)
+[CoffeePort](../README.md) · [Build guide](BUILD.md) · [Contributing](../CONTRIBUTING.md)
 
-CoffeePort does most of the work on a Windows PC. The launcher selects an application. The runtime inside each game executable provides the services that application uses.
+CoffeePort builds ports on Windows and runs them as separate applications on Switch 2. The desktop translates game code and packages it with a runtime. The optional launcher provides a library and per-game settings on the console.
 
-## Desktop pipeline
+## Code map
 
-| Stage | Key sources | Result |
-| --- | --- | --- |
-| Identify a title | [catalog](../core/catalog.py), [pipeline](../core/pipeline.py), [artwork](../core/artwork.py) | A base title, edition and executable. Images are optional. |
-| Select a runtime | [ports](../core/ports.py), [automatic](../core/automatic.py), [edition](../core/edition.py) | A verified kit. The dedicated path matches title ID, version, module name and digest. |
-| Check services | [census](../core/census.py), [wut reference](../core/wut_reference.py) | Dependencies and unresolved symbols. A declaration gives the signature, while the implementation lives in the runtime. |
-| Translate and build | [translate](../core/translate.py), [codegen](../core/codegen.py), [portable](../core/portable.py) | PowerPC translation, ARM64 objects and a linked application when dependencies are satisfied. |
-| Prepare and export | [shaders](../core/shader_prep.py), [layout](../core/sd_layout.py), [delivery](../core/delivery.py) | A verified package or a report explaining the first blocker. |
-| Investigate a session | [review](../core/review.py), [memory](../core/memory.py), [knowledge](../core/knowledge.py) | A local report and, when supported, a specific repair. |
+| Location | Responsibility |
+| --- | --- |
+| [nexo.py](../nexo.py) | Desktop and command-line entry point |
+| [gui.py](../gui.py), `coffee_*.py`, [studio.py](../studio.py) | PySide6 interface, widgets and theme |
+| [core/](../core/) | Title discovery, build pipeline, packaging and diagnostics |
+| [vendor/recomp/](../vendor/recomp/) | PowerPC-to-C translator and analysis passes |
+| [native/src/](../native/src/) | Runtime linked into each port |
+| [native/launcher/](../native/launcher/) | Console library, settings and launcher UI |
+| [native/shader_host/](../native/shader_host/) | Windows shader helpers |
+| [resources/](../resources/) | Translations, packaged guides and notices |
+| [tools/](../tools/) | Desktop packaging, installer and development utilities |
+| [tests/](../tests/), [native/tests/](../native/tests/) | Python tests and C++ runtime checks |
 
-The desktop is implemented in [PySide6](../gui.py). The historical name in [nexo.py](../nexo.py) and `NEXO_REFERENCE` remains part of the development interface. A port's editable menu version is independent of the runtime release.
+## From game files to a port
 
-## What runs on the console
+Both the desktop and command line dispatch work through [core/tasks.py](../core/tasks.py). [core/pipeline.py](../core/pipeline.py) coordinates the build:
 
-- The [library scanner](../native/launcher/library.h) checks the NRO and expected path. [main.cpp](../native/launcher/main.cpp) handles navigation, settings and the request to launch.
-- The [runtime profile](../native/src/coffee_launch.h) selects handheld or docked settings at startup. [Input](../native/src/platform/input_switch.cpp) reads the screen configuration and applies an explicit profile override.
-- [Boot code](../native/src/gfx/deko/coffee_boot.inc) verifies the inventory. [Memory policy](../native/src/coffee_usage.h) sets a budget and the [file cache](../native/src/coffee_files.h) chooses whole files. Uncached reads still use the microSD.
-- The [graphics backend](../native/src/gfx/deko/backend.cpp) records periodic GX2 statistics. [Session metrics](../native/src/coffee_metrics.h) track presentation intervals. The [launcher reader](../native/launcher/reports.h) displays the latest eligible JSON report.
+1. **Identify the title.** [catalog.py](../core/catalog.py) reads metadata and executable modules. The pipeline creates or reuses the project for that game edition.
+2. **Choose a runtime and check dependencies.** [ports.py](../core/ports.py) selects a runtime kit and checks the services the game needs. The automatic path handles different titles; the dedicated path matches a specific edition.
+3. **Translate and compile.** [build.py](../core/build.py) and [translate.py](../core/translate.py) run the PowerPC translator, then compile the generated C into ARM64 objects using the portable tools.
+4. **Link and package.** [ports.py](../core/ports.py) prepares shaders through [shader_prep.py](../core/shader_prep.py), links the game and runtime, and creates the NRO and Full/Update packages. [sd_layout.py](../core/sd_layout.py) defines the destination paths.
 
-## What a diagnosis means
+The accepted runtime manifests are listed in [core/edition.py](../core/edition.py). Their contents describe the files, libraries and services available to the build. The [compatibility census](../core/census.py) provides a separate project or library scan using those implementations and the [Wii U reference index](../core/wut_reference.py).
 
-The catalog contains 139 entries in this snapshot. **102 improvements** describe changes already incorporated, **31 diagnostics** help classify an observation and **6 repairs** describe known repair paths. Rules may depend on the precise edition and engine. A new log cannot implement a missing service.
+## Runtime
 
-The automatic engine registers 1,010 function exports. This count includes limited implementations and explicit unavailable responses. It measures the size of the interface. Runtime behavior needs separate tests.
+Each port contains its translated game code and a runtime for system services, graphics, audio, input and file access. Useful starting points are:
 
-See [how to record a change](../CONTRIBUTING.md) and [what a hardware result establishes](TESTING.md).
+| Area | Sources |
+| --- | --- |
+| Wii U system services | [native/src/hle/](../native/src/hle/) |
+| GX2 and rendering | [native/src/gx2/](../native/src/gx2/), [native/src/gfx/deko/](../native/src/gfx/deko/) |
+| Console integration and input | [native/src/platform/](../native/src/platform/), [input_switch.cpp](../native/src/platform/input_switch.cpp) |
+| Startup settings | [coffee_launch.h](../native/src/coffee_launch.h) |
+| File caching and memory budget | [coffee_files.h](../native/src/coffee_files.h), [coffee_usage.h](../native/src/coffee_usage.h) |
+| Session measurements | [coffee_metrics.h](../native/src/coffee_metrics.h) |
+
+A runtime change takes effect when the affected kit and port are rebuilt. Updating the desktop or launcher alone leaves existing game executables unchanged.
+
+## Launcher
+
+[main.cpp](../native/launcher/main.cpp) handles navigation and launches the selected application. [library.h](../native/launcher/library.h) discovers ports and reads their metadata; [reports.h](../native/launcher/reports.h) reads recent session reports. The launcher and runtime share profile settings through [coffee_launch.h](../native/src/coffee_launch.h), with separate handheld and docked configurations.
+
+## Diagnostics and compatibility
+
+[review.py](../core/review.py) and the report modules in `core/` turn build and session information into diagnostic reports. [knowledge.py](../core/knowledge.py) loads the [catalog](../core/knowledge_catalog.json), whose entries describe an incorporated `improvement`, a `diagnostic` or an available `repair`. Repair rules can be tied to a game edition or runtime version.
+
+Keep catalog IDs aligned with [resources/es/catalog.json](../resources/es/catalog.json). Other Spanish interface and report strings live under `resources/es/`; application guides have matching `resources/en/` and `resources/es/` files. Existing project filenames and log markers are part of the stored format and remain literal across translations.

@@ -1,27 +1,35 @@
-# Working on CoffeePort
+# Contributing
 
-[Project overview](README.md) · [Source checks](docs/BUILD.md#source-checks) · [Hardware testing](docs/TESTING.md)
+[CoffeePort](README.md) · [Build guide](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md)
 
-## Report a problem
+Contributions to the desktop app, runtime, launcher, documentation and translations are welcome. Bug reports and game testing are useful too.
 
-Describe one reproducible issue at a time. Include the following details where relevant.
+## Where to start
 
-- Desktop version, **runtime version inside the game**, launcher version and physical console mode.
-- Title, region and edition, or the smallest synthetic input that reproduces the problem.
-- Last successful stage, reproducible steps, expected behavior, observed result and frequency.
-- For performance, include the scene, settings, cache state, sample count and measurement source.
-- For a failed build, include the first unresolved service or first error and a short redacted excerpt.
+| Area | Start here |
+| --- | --- |
+| Desktop interface | [gui.py](gui.py), [coffee_home.py](coffee_home.py), [coffee_views.py](coffee_views.py) and [coffee_theme.py](coffee_theme.py) |
+| Importing, building and diagnostics | [core/](core/) |
+| Runtime and game compatibility | [native/src/](native/src/) |
+| Console launcher | [native/launcher/](native/launcher/) |
+| Documentation and translations | [docs/](docs/) and [resources/](resources/) |
 
-Remove user names, paths and device identifiers. Keep game data, executable code, keys, saves, raw logs, SDKs and generated packages out of reports. Even an Update ZIP can contain translated code.
+The [build guide](docs/BUILD.md) covers running the desktop and the Python source checks. Native work also needs the prepared SDK and runtime kits described there.
 
-## Make a change
+## Proposing a change
 
-Write repository documentation and commit messages in English. Keep translated application guides in the matching language directory under `resources/`.
+Open an issue to describe a bug or suggest a feature. For a larger change, outline the approach so we can discuss how it fits the project before you spend time implementing it.
 
-1. Reproduce the issue with a synthetic fixture where possible. Identify whether the change belongs in the desktop, the launcher, the automatic runtime, the dedicated runtime or both runtimes.
-2. Fix the source that produces the behavior. Preserve existing project files, imports and save locations. Include a migration plan for any layout change.
-3. For an engine change, rebuild the affected kit and inspect its manifest before updating [edition pins](core/edition.py). Match a repair rule to specific evidence. A generic GPU failure or pause alone cannot establish a cause.
-4. For a tracked fix, retain prior IDs, state the affected version and scope, and pair the [English entry](core/knowledge_catalog.json) with its [Spanish translation](resources/es/catalog.json) using the same ID. Add a regression test. Use `repair`, `diagnostic` or `improvement` to reflect what the code does.
-5. Follow the [build guide](docs/BUILD.md). Resealing is a release operation for reviewed changes. Never reseal just to hide a checkout mismatch. Report which checks ran in a source checkout, a prepared environment and on hardware.
+Keep pull requests focused and explain the problem, the change and how you checked it. Follow the surrounding code and add a regression test when changing behavior. Run the tests relevant to your change; mention any console testing separately. The [hardware guide](docs/TESTING.md) is available for performance comparisons and game testing.
 
-Do not commit local build directories, personal diagnostics or media from a game. Use a sample workspace for screenshots and retain third-party notices.
+Write documentation and commit messages in English. Application translations live under `resources/`; keep their existing IDs and update the matching language entries together. If you change project or save locations, include a migration for existing installations.
+
+Keep local builds, game data and personal logs out of commits, and preserve third-party notices.
+
+## Reporting a bug
+
+Include the CoffeePort version, the steps to reproduce the problem and what you expected to happen. A short error excerpt or screenshot often helps more than a full log.
+
+For a game issue, include the title and edition, the runtime version inside the port, and whether you were playing handheld or docked. For a failed build, include the first error and any missing function names. For a performance problem, describe the scene and settings used.
+
+Remove personal paths from logs and screenshots. Please keep game files, keys, saves and generated ports out of issue attachments.

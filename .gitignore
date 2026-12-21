@@ -1,8 +1,22 @@
+# Python environments and caches
 .venv/
-local/
 __pycache__/
 *.pyc
 .ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local workspaces and reference sources
+local/
+Datos/
+Proyectos/
+ESTADO.md
+native/upstream/
+
+# Game inputs, ports and generated packages
 *.rpx
 *.rpl
 *.wua
@@ -18,12 +32,6 @@ __pycache__/
 *.nro
 *.a
 *.o
-Datos/
-Proyectos/
-ESTADO.md
-
-# Local sessions and generated packages
-*.log
 *.zip
 *.7z
 *.vpk
@@ -31,6 +39,12 @@ ESTADO.md
 *.exe
 *.elf
 *.bin
+**/Codigo/
+**/game/
+**/switch/
+
+# Local sessions, saves and captures
+*.log
 *.cfg
 *.bak
 *.sav
@@ -40,18 +54,22 @@ ESTADO.md
 *.jpeg
 *.jpg
 *.png
+**/logs/
+**/save/
 !docs/images/desktop.png
 !docs/images/launcher.jpg
 !docs/images/icon.png
-.env*
-**/logs/
-**/save/
-**/Codigo/
-**/game/
-**/switch/
-native/upstream/
+
+# Editor and operating-system leftovers
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
 
 # Local credentials and signing material
+.env*
 *.pem
 *.pfx
 *.p12
