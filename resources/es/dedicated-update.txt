@@ -1,0 +1,20 @@
+ACTUALIZACIÓN    /    EUROPA v0
+
+Para una instalación anterior de New Super Mario Bros. U + New Super Luigi U con Mario + Luigi U.
+Cierra el juego. Descomprime el ZIP en el PC y combina switch con la
+carpeta de la raíz de la microSD. Solo tienes que sustituir
+switch/CoffeePort/games/New Super Mario Bros. U + New Super Luigi U/New Super Mario Bros. U + New Super Luigi U.nro. Conserva game, save, logs, la caché y
+la configuración de pantalla. Usa el modo aplicación de la consola.
+El juego está en español. El arranque es automático. La primera vez se leen los archivos del juego
+y se comprueban sus huellas. Mantén insertada la microSD. Si la carpeta
+content cabe en la memoria reservada para la precarga, se guarda completa
+en RAM. En juegos grandes se empieza por los archivos pequeños y se prioriza
+lo que se usó en sesiones anteriores. Al salir normalmente se registra el
+uso por índice en coffee-usage.bin. El resto se lee desde la microSD.
+Los siguientes arranques reutilizan la caché de shaders y precargan recursos
+seleccionados. Mantén X al abrir para repetir la comprobación completa.
+Pulsa B para omitir la preparación restante. Algunos efectos se compilan
+al jugar. Conserva la caché de shaders.
+Pulsa ambos sticks para cambiar al GamePad y volver. Desde el apartado
+GamePad de CoffeePort puedes exportar otra vista opcional.
+Esta versión privada está pendiente de prueba en consola. No la redistribuyas.

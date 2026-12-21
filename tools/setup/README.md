@@ -1,29 +1,32 @@
-# CoffeePort offline setup
+# CoffeePort offline installer
 
-Use Windows x64, Python 3.13 and the local .NET Framework compiler to build the installer.
-The person installing CoffeePort needs Windows x64 with .NET Framework 4.8 available.
-No elevated privileges or network requests are needed by setup.
+CoffeePort installs for the current user on Windows x64 with .NET Framework 4.8.
+Setup runs offline without administrator privileges.
 
-From the project directory, with the two verified engines, portable toolchain and
-Python dependencies available locally, build the full application and installer.
+## Build the installer
+
+Use Windows x64, Python 3.13 and the .NET Framework compiler. Prepare both
+verified engines, the portable toolchain and the Python dependencies as described
+in the [build guide](../../docs/BUILD.md). Run this command from the project root.
 
 ~~~powershell
 .\.venv\Scripts\python.exe -B tools\pack.py --installer
 ~~~
 
-The single installer is `local\candidateCoffee\CoffeePort-Setup-0.4.23.exe`.
-The command refuses to overwrite an existing installer. It stages CoffeePort.exe
-and its complete `_internal` folder in `local\candidateCoffee\dist\CoffeePort`.
-Windows shows the CoffeePort name and symbol. The local vector source is
-`coffee_assets/marca/CoffeePort.svg`. The app, installer and uninstaller share
+The command stages `CoffeePort.exe` and its complete `_internal` folder in
+`local\candidateCoffee\dist\CoffeePort`. It writes one installer to
+`local\candidateCoffee\CoffeePort-Setup-0.4.23.exe` and refuses to overwrite an existing installer.
+
+The icon source is `coffee_assets/marca/CoffeePort.svg`. The app, installer and uninstaller share
 the 16–256 px variants. Run `tools/pack.py --icon-only` to refresh the ICO
 and `tools/brand.py --header` to refresh the launcher header after a change.
-The brand files include
-the supplied SVG wordmarks, Lucide icons, Nunito fonts, UI palette and both
+The brand files include SVG wordmarks, Lucide icons, Nunito fonts, the UI palette and both
 license files. Artwork samples and design references stay out of the build.
 
-The only optional files at the root are README.txt, LEEME.txt, TERCEROS.txt,
-FORMATOS.txt and Fuentes.zip. The builder rejects unexpected root files, known
+## Check the package
+
+The [installer builder](build.py) lists the optional guides, notices and source archive
+allowed at the distribution root. It rejects unexpected root files, known
 data formats, log files and session directories. For each bundled engine,
 the builder checks that the directory under `_internal/engines` matches
 the lowercase SHA-256 digest of `runtime.json`. The only other files in
@@ -41,11 +44,15 @@ Neither test makes changes to the user's Installed apps or desktop.
 .\.venv\Scripts\python.exe -B tools\setup\smoke.py
 ~~~
 
-The installer opens in English. Use ES for Spanish. It installs version 0.4.23 in
+## Install or repair
+
+The installer opens in English. Select **ES** for Spanish. It installs version 0.4.23 in
 `%LOCALAPPDATA%\Programs\CoffeePort\0.4.23`, registers it in the current user's Installed apps,
 and offers a CoffeePort 0.4.23 desktop shortcut. Other versions and projects stay in place.
 Running the same installer again restores missing files. If application files have changed,
 setup stops before replacing them. Move changed files somewhere safe before retrying.
+
+### Unattended installation
 
 For an unattended install, run the installer with `--install`. It performs
 the same file checks and registration, creates a desktop shortcut, and leaves
@@ -59,7 +66,9 @@ $process = Start-Process -FilePath $setup -ArgumentList '--install' -WindowStyle
 if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }
 ~~~
 
-To remove this version, use Windows Installed apps or the installed Uninstall.exe.
+## Uninstall
+
+To remove this version, use Windows **Installed apps** or the installed `Uninstall.exe`.
 The uninstaller checks the compiled inventory and keeps changed or additional files.
 It runs a disposable copy from the Windows temporary folder so the installed executable
 can be removed. The installer and uninstaller are unsigned. The checksums verify

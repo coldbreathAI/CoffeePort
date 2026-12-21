@@ -1,0 +1,12 @@
+CoffeePort Launcher 1.3.0
+In Startup > Load press X, move right from Balanced to Max preload and
+press A to save. This keeps as many complete content files as fit in the
+RAM budget, reserving memory for play. Startup can take longer.
+The launcher scans switch/CoffeePort/games/ on the microSD. Merge the switch
+folder into the SD root. Keep the port folder intact, with its original
+name, executable and game subfolder. Install the launcher separately.
+When upgrading an older installation, back up your saves and move the
+entire port folder into switch/CoffeePort/games/. Rename it to match
+the folder inside the new update ZIP before copying the new executable.
+Keep game, save, logs and caches. Do not merge different sets of saves.
+Do not start old executables from the new location.

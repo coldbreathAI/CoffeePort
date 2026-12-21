@@ -1,0 +1,29 @@
+INSTALACIÓN COMPLETA    /    EUROPA v0
+
+Este paquete privado incluye tu juego. No lo redistribuyas.
+Descomprime el ZIP en el PC. Combina switch con la carpeta de la raíz de
+la microSD. Reserva 16 GB para el juego, la caché y las partidas. Inicia
+New Super Mario Bros. U + New Super Luigi U en modo aplicación. El juego
+está en español. Si ya lo tienes, usa solo el ZIP de actualización.
+
+El arranque es automático. La primera vez se leen los archivos del juego
+y se comprueban sus huellas. Mantén insertada la microSD. Si la carpeta
+content cabe en la memoria reservada para la precarga, se guarda completa
+en RAM. En juegos grandes se empieza por los archivos pequeños y se prioriza
+lo que se usó en sesiones anteriores. Al salir normalmente se registra el
+uso por índice en coffee-usage.bin. El resto se lee desde la microSD.
+Los siguientes arranques reutilizan la caché de shaders y precargan recursos
+seleccionados. Mantén X al abrir para repetir la comprobación completa.
+Pulsa B para omitir la preparación restante. Algunos efectos se compilan
+al jugar. Conserva la caché de shaders.
+Pulsa A en la pantalla de título. Se muestra la TV por defecto.
+Pulsa ambos sticks a la vez para pasar al GamePad y volver.
+En TV, inclina con el stick derecho. En GamePad,
+toca la pantalla o mueve el stick derecho y pulsa R3 para tocar. Mantén
+R3 para arrastrar. Para ver ambas pantallas exporta una vista desde el
+apartado GamePad de CoffeePort. Conserva switch/CoffeePort/games/New Super Mario Bros. U + New Super Luigi U/logs para el análisis.
+Solo un jugador local. Miiverse, los vídeos H.264 y los recursos de Mii
+del sistema de Wii U no están disponibles. Pendiente de prueba en consola.
+
+https://github.com/nsmbu-recomp/nsmbu-recomp
+https://github.com/PalindromicBreadLoaf/OunceWakerHD

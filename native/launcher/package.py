@@ -21,7 +21,8 @@ for forbidden in [b'sample title',b'c:/users/']:
 assert b'sdmc:/switch/CoffeePort/games' in data
 nro='switch/CoffeePort/CoffeePort.nro'
 games='switch/CoffeePort/games/'
-guide=(project/'native/launcher/README.txt').read_text(encoding='utf-8')
+guides=project/'resources'
+guide='\n'.join((guides/lang/'launcher.txt').read_text(encoding='utf-8') for lang in ('en','es'))
 assert 'nexo' not in guide.lower()
 z=out/'CoffeePort-Launcher-1.3.0.zip'
 with ZipFile(z,'w',ZIP_DEFLATED,compresslevel=7) as f:

@@ -4,19 +4,19 @@
 
 CoffeePort checks three different things. The importer must be able to read a complete game, the compiler must resolve its dependencies, and the resulting port must run correctly on the console. The desktop report covers the first two. Hardware testing covers the third.
 
-## What has run on Switch 2
+## Hardware reports
 
-These are observations from individual sessions reported by the project tester. The measured sessions used the **0.4.22 automatic runtime** or **0.1.9 dedicated runtime**. The figures describe samples collected during those runs. Different scenes, startup work and settings can change them substantially. The new 0.4.23 and 0.1.10 runtimes still need comparable hardware runs.
+**Evidence boundary.** The measurements below are from earlier engines. The current automatic 0.4.23 and dedicated 0.1.10 still need comparable runs on a Switch 2. None of these reports establishes full completion.
 
-| Title | Observations | What still needs checking |
+| Title | Engine and observed behavior | Next check |
 | --- | --- | --- |
-| New Super Mario Bros. U + New Super Luigi U | Median of the recorded FPS samples was 59.9 on the dedicated runtime. | More levels, transitions and checkpoints. |
-| DuckTales Remastered | The tester reported successful play. Median of the recorded FPS samples was 59.9. | Longer sessions, saving and returning to the game. |
-| Batman: Arkham Origins | Two sessions had median FPS samples of 20.15 and 21.0. The first also recorded worker exhaustion. | Frame pacing and whether the worker issue recurs during longer play. |
-| Deus Ex: Human Revolution – Director's Cut | One launch dipped to 4.5 FPS in an early sample. A separate launch stopped during shader compiler startup. The latest reported run settled near 30 FPS. | Repeat startup from a cold cache and compare the same gameplay section. |
-| Disney Epic Mickey 2 | Earlier builds reached gameplay. A tester reported that scenery stopped disappearing after a fix, then reported a crash during an area change. | Confirm the affected transition on a current build. |
+| New Super Mario Bros. U + New Super Luigi U | Dedicated 0.1.9. Gameplay reported. Median 59.9 across 35 samples. | Profiles, transitions and checkpoints on 0.1.10 |
+| DuckTales Remastered | Automatic 0.4.22. Gameplay reported. Median 59.9 across 47 samples. | Save, exit, reload and play a longer section |
+| Batman: Arkham Origins | Automatic 0.4.22. Medians 20.15 and 21.0 across 82 and 73 samples. One run recorded repeated worker creation failures. | Repeat one route and compare frame pacing and worker counts |
+| Deus Ex: Human Revolution – Director's Cut | Automatic 0.4.22. An early sample fell to 4.5. A separate start failed before the first frame. The final run had a median of 27.95 across 78 samples. | Count cold-start failures and compare the same scene |
+| Disney Epic Mickey 2 | Earlier builds reached gameplay. Missing scenery improved in the tested edition. A later area transition crashed. | Reproduce the same transition on a current build |
 
-These reports cover parts of each game. No row establishes full completion or equivalent performance on another edition.
+Values are periodic text-log rates in frames per second from the GX2 counter. They are medians of intervals, not average displayed FPS. The sessions had different settings and scenes. No final presentation JSON was available for these runs. Use the [hardware test protocol](TESTING.md) to compare builds.
 
 ## Input formats
 
@@ -39,7 +39,7 @@ In **Diagnostics**, scan one project or the entire library. Check the first conf
 
 ## Controls and display
 
-In the desktop **GamePad** page, select a supported title and choose TV, GamePad, picture in picture or side by side. Export the layout and merge its `switch` folder into the SD root. Compatible launcher profiles also offer screen layout settings.
+In the desktop **GamePad** page, select a supported title and choose TV, GamePad, picture in picture or side by side. Export the layout and merge its `switch` folder into the SD root. A specific launcher layout takes precedence. Choose **Game default** to use the desktop export.
 
 | During gameplay | Action |
 | --- | --- |
@@ -58,12 +58,14 @@ To try **Max preload** on a compatible port, select the game, choose handheld or
 
 Max preload considers all content files for preloading and checks the available memory again after preparing shaders. If the planned cache would be too large, the runtime reduces it. Only complete files are cached. If the available heap is at most 2.5 GiB, maximum mode skips the content cache. On larger heaps, the reserve grows to 4.5 GiB. If allocation fails, the runtime retries with a smaller selection. Remaining data streams from the microSD. This can trade a longer startup for fewer reads during play. Choose **Balanced** to return to the default.
 
-To compare settings, use the same scene in the same console mode and change one option at a time. Enable **Session report** and exit normally. **Last run** shows the most recent valid report. A forced close can prevent the final report from being written.
+**Known limitation.** When shader preparation reduces the available memory, the second selection only considers files retained in the first pass. An earlier discarded file could still fit. A synthetic [C++ example](https://github.com/coldbreathAI/CoffeePort/blob/review/coffeeport-0.4.23/native/tests/check_preload_reselection.cpp) reproduces a zero-byte reservation in both cold and warm plans. This is a host observation. Its effect on console performance is unknown.
+
+To compare settings, use the same scene in the same console mode and change one option at a time. Enable **Session report** and exit normally. **Last run** shows a recent valid report. Reopen the launcher if a rescan still shows an older result. A forced close can prevent the final report from being written.
 
 ## Diagnose a problem
 
 1. Note the title, edition, runtime version, console mode and the last action before the issue. The custom port version can differ from the runtime version.
-2. On Windows, open **Diagnostics** and select the latest `.log` from `switch/CoffeePort/games/<title>/logs/`. Use **Read only** to inspect it first.
+2. On Windows, open **Diagnostics** and select the latest `.log` from `switch/CoffeePort/games/<title>/logs/`. Choose **Read only** before selecting the log to avoid starting a repair. This can still write a diagnostic report to the workspace.
 3. If CoffeePort recognizes a known issue, review the offered repair. It can use an existing verified update or rebuild from saved game data or a verified Full ZIP. Keep your previous version until you confirm the result.
 4. For an unknown issue, save a short reproduction and a redacted excerpt. Remove personal paths and identifying details. Keep complete logs, saves, executable files, keys and game data private.
 

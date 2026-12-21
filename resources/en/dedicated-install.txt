@@ -1,0 +1,25 @@
+COFFEEPORT 0.1.10    /    FULL INSTALLATION    /    EUROPE v0
+
+Keep this private package on your own devices. It includes your game.
+Extract the ZIP on your PC. Merge switch into the root of your microSD.
+Allow 16 GB for the game, saves and cache. Use application mode and start
+New Super Mario Bros. U + New Super Luigi U. The game is in Spanish.
+Existing installation? Use just the update ZIP to preserve your saves.
+
+Startup runs automatically. On the first launch, the console reads the game
+files and checks their hashes. Keep the microSD inserted. The console keeps
+the content folder in RAM when it fits the preload budget. For larger games
+it starts with small files and favors resources used in earlier sessions.
+After a normal exit, coffee-usage.bin stores local file usage by index.
+The remaining content streams from the card while you play.
+Later launches reuse the shader cache and preload selected assets. Hold X
+at launch for a full check. Press B to skip the remaining preparation.
+New effects can still compile as you play. Keep your shader cache.
+Press A on the title screen.
+TV is the default view. Press both sticks to switch to GamePad and back.
+In TV view, tilt with the right stick. In GamePad view, touch the screen
+or move the right stick and press R3 to touch. Hold R3 to drag.
+To display both screens, export a layout from CoffeePort's GamePad page.
+Keep switch/CoffeePort/games/New Super Mario Bros. U + New Super Luigi U/logs for local diagnosis. One local player only.
+Miiverse, H.264 video and Wii U system Mii resources are unavailable.
+This build has not yet been validated on the console.

@@ -2345,10 +2345,10 @@ class Studio(QMainWindow):
             True,
         )
         doc = (
-            Path(sys.executable).parent
+            Path(sys.executable).parent / "FORMATOS.txt"
             if getattr(sys, "frozen", False)
-            else Path(__file__).parent
-        ) / "FORMATOS.txt"
+            else Path(__file__).parent / "resources" / self.lang / "formats.txt"
+        )
         if doc.is_file():
             button(
                 self.area,

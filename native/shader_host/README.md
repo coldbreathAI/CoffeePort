@@ -1,9 +1,10 @@
 # CoffeePort shader translator
 
-This Windows x64 helper uses the same Latte decompiler and OpenGL renderer
-as the console runtime. It emits candidate pixel and vertex sources. The console
-still compiles them for its GPU. A different texture layout, vertex program,
-render target or other draw state can require another shader during play.
+This Windows x64 helper uses the Latte decompiler to generate candidate
+pixel and vertex shaders in GLSL. The [desktop compiler](../../core/shader_native.py)
+can turn supported candidates into DKSH programs for the automatic runtime.
+The console can compile additional variants during play when a texture layout,
+vertex program, render target or other draw state changes.
 Vertex candidates use the same default viewport transform as GX2 at startup.
 Games that later request window-space positions still compile their own variants.
 

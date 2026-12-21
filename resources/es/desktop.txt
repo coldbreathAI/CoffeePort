@@ -1,5 +1,4 @@
 CoffeePort 0.4.23  ·  Windows x64
-For English instructions, see README.txt.
 
 CREAR TU PRIMER PORT
 

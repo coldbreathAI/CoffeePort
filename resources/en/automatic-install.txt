@@ -1,0 +1,18 @@
+CoffeePort  |  Full installation
+
+This archive includes your personal game files. Keep it private.
+Extract it on a PC. Merge the switch folder into the root of your microSD.
+Keep the folder name and launch the .nro in application mode.
+Use the update package if the same edition is already installed.
+Startup runs automatically. On the first launch, the console reads the game
+files and checks their hashes. Keep the microSD inserted. The console keeps
+the content folder in RAM when it fits the preload budget. For larger games
+it starts with small files and favors resources used in earlier sessions.
+After a normal exit, coffee-usage.bin stores local file usage by index.
+The remaining content streams from the card while you play.
+Later launches reuse the shader cache and preload selected assets. Hold X
+at launch for a full check. Press B to skip the remaining preparation.
+New effects can still compile as you play. Keep your shader cache.
+Each game has its own save, cache and logs folders. Back up saves before updates.
+Online services are unavailable. A verified build does not certify gameplay.
+To review a problem, open the latest file in logs with CoffeePort on your PC.
