@@ -26,7 +26,6 @@ ESTADO.md
 *.log
 *.zip
 *.7z
-*.wux
 *.vpk
 *.dll
 *.exe
@@ -41,6 +40,8 @@ ESTADO.md
 *.jpeg
 *.jpg
 *.png
+!docs/images/desktop.png
+!docs/images/launcher.png
 .env*
 **/logs/
 **/save/

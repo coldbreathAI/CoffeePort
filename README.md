@@ -14,7 +14,7 @@ CoffeePort turns a Wii U game you supply into a Switch 2 homebrew application on
 
 ## What you can do with this checkout
 
-**This is a source snapshot.** The Windows installer, prepared runtime kits and console SDK are separate. A fresh checkout supports [27 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer requires the [maintainer environment](docs/BUILD.md#release-inputs).
+**This is a source snapshot.** The Windows installer, prepared runtime kits and console SDK are separate. A fresh checkout supports [32 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer requires the [maintainer environment](docs/BUILD.md#release-inputs).
 
 - **Already have the installer?** [Build a first port](docs/START.md#first-installation) with a complete base game. Keep Full and Update packages private.
 - **Updating an existing port?** [Check the edition and back up the title folder](docs/START.md#updating-a-port). The launcher and the game executable update separately.

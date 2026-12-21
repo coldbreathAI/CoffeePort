@@ -1,0 +1,8 @@
+# The release verifies the exact bytes of this generated file.
+core/knowledge_catalog.json text eol=lf
+
+# These scripts are read by Bash, including on Windows hosts using WSL.
+native/test/*.sh text eol=lf
+native/test/cc text eol=lf
+native/test/ccgx text eol=lf
+native/test/lnk text eol=lf

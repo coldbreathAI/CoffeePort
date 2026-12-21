@@ -9,12 +9,12 @@ The Windows installer includes a portable compiler for people creating ports. Bu
 Run this from the repository root on Windows x64 with Python 3.13. It uses only the standard library. No SDK, console, game, engine kit or network connection is needed.
 
 ```powershell
-py -3.13 -B -S -m unittest tests.test_wua tests.test_sd_layout tests.test_report tests.test_packaged_guides
+py -3.13 -B -S -m unittest tests.test_wua tests.test_sd_layout tests.test_report tests.test_source_checkout tests.test_packaged_guides
 ```
 
-The 27 checks cover synthetic archives, SD layout, reporting and packaged guides. Do this before installing the development packages.
+The 32 checks cover synthetic archives, SD layout, reporting, packaged guides, the catalog seal, Python logic and portable kit inventory. Do this before installing the development packages.
 
-On Windows, run `git ls-files --eol core/knowledge_catalog.json`. Both the index and the working file should show LF. If they differ, preserve your edits and use a clean checkout with automatic line-ending conversion disabled. Never regenerate the seal just to accept an altered checkout.
+If a Windows checkout predates the line-ending fix, run `git ls-files --eol core/knowledge_catalog.json`. Both the index and the working file should show LF. If they differ, preserve your edits and test in a fresh clone. Never regenerate the seal just to accept an altered checkout.
 
 ## Desktop environment
 
@@ -85,7 +85,14 @@ The following inputs are required for a release build. Obtain them through the m
 - **Windows helpers.** Stage the archive reader, standalone converter and shader helpers listed in [the packager](../tools/pack.py) in the corresponding `tools/` subdirectories with their notices. The shader helpers need the matching Cemu sources, LLVM-MinGW, glslang and prepared UAM2 and Mesa host dependencies. The automatic runtime also uses an OpenH264 decoder built for the target.
 - **Installer.** The Windows setup builder uses the .NET Framework x64 C# compiler, PyInstaller and the original UI assets. Setup targets .NET Framework 4.8.
 
-To build from this branch, use the prepared portable toolchain. Generating a new one can fail when GCC looks for a generated header. The [build fixes under review](https://github.com/coldbreathAI/CoffeePort/tree/review/coffeeport-0.4.23) address header generation, runtime discovery and the launcher icon script.
+To assemble a **new** portable toolchain, first stage both release kits and the license texts named in [portable_kit.py](../tools/portable_kit.py). The SDK layout also needs the associated source notices under `Switch2-SDK/src/`. Use an explicit SDK path to avoid a legacy local setting. The default destination `local/portable/` must be absent. To test alongside an existing kit, pass a fresh directory with `--output` and validate that candidate separately.
+
+```powershell
+.\.venv\Scripts\python.exe -B tools\portable_kit.py --sdk '..\Switch2-SDK\msys64\opt\devkitpro'
+.\.venv\Scripts\python.exe -B -c "from core import portable; print(portable.verify())"
+```
+
+The verification command checks the default kit. A matching inventory does not imply byte-identical builds. Compare archive contents and build inputs when hashes differ.
 
 When modifying a runtime, rebuild the affected kit with `native/auto_engine.py` or `native/dedicated_engine.py`. Review the manifest and its input hashes before updating `core/edition.py`. Add a regression test and a matching English and Spanish catalog entry. Use `tools/learn.py --seal` only after a deliberate, reviewed catalog or runtime change.
 

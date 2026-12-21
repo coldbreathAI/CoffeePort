@@ -18,19 +18,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from core.ports import CFLAGS
+from core import codegen
+from core.ports import CFLAGS, engines
 
 TRIPLE = "aarch64-none-elf"
 PREFIX = f"devkitA64/bin/{TRIPLE}-"
 LICENSES = ROOT / "local/portable-notices"
 
-NOTES = """Nexo · Offline Windows build tools
+NOTES = """CoffeePort · Offline Windows build tools
 Private build, Windows x64, AArch64 target
 
 This is a reduced developer toolchain for the application. It compiles the
 generated C units and links the bundled runtime. It does not contain a game.
 No online installer, administrator access, MSYS or WSL is required at runtime.
-Keep this folder next to the other Nexo runtime components.
+Keep this folder next to the other CoffeePort runtime components.
 
 devkitPro devkitA64 r30 (GCC 16.1.0, GNU binutils 2.46, newlib 4.6.0.20260123)
 https://devkitpro.org/  https://github.com/devkitPro/buildscripts
@@ -79,9 +80,15 @@ def dependency_headers(sdk):
         "float",
     ]
     content = "".join(f"#include <{h}.h>\n" for h in headers)
-    deps = run(
-        sdk / (PREFIX + "gcc.exe"), *CFLAGS, "-M", "-xc", "-", input=content.encode()
-    )
+    # CFLAGS force-include a project header. Generate it in the scratch
+    # directory, just as a real build does, without touching the SDK.
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        codegen.prepare(work)
+        deps = run(
+            sdk / (PREFIX + "gcc.exe"), *CFLAGS, "-M", "-xc", "-",
+            input=content.encode(), cwd=work,
+        )
     deps = deps.decode("mbcs" if os.name == "nt" else "utf-8").replace("\\ ", " ")
     selected = set()
     for name in re.findall(r"(?im)([a-z]:/[^\r\n\\]+?\.h)(?=\s|$)", deps):
@@ -133,8 +140,9 @@ def tool_files(sdk):
             "tools/bin/elf2nro.exe",
         ]
     )
-    for meta in (ROOT / "local/kit").glob("*/runtime.json"):
-        for arg in json.loads(meta.read_text(encoding="utf-8"))["link"]:
+    # Use the same verified release manifests as the linker. Stop on a missing kit.
+    for _, spec in engines():
+        for arg in spec["link"]:
             if arg.startswith("@SDK@/") and arg.endswith(".a"):
                 name = arg.removeprefix("@SDK@/")
                 if not re.fullmatch(

@@ -9,6 +9,15 @@ These milestones describe private builds. The original source import was a singl
 - Use English throughout the repository guides and keep application translations in separate resource files.
 - Separate project credits from component notices and verify that the packaged guides retain their expected names and versions.
 
+## Under review
+
+- Preserve the exact bytes of the catalog on Windows. Keep Bash fixtures in LF format for WSL.
+- Assemble the portable SDK from the two verified engine manifests. Stage the generated C header before asking GCC for dependencies.
+- Use one Python interpreter when exporting the launcher icon without a local virtual environment.
+- Add five source checks and separate the installer guide, development prerequisites, hardware reports and test protocol.
+
+These changes do not replace the runtime or the installed applications.
+
 ## 0.4.23 · Launcher 1.3.0 · 16 December 2026
 
 - Added Max preload for automatic 0.4.23 and dedicated 0.1.10. The latter gained launcher profiles. Older dedicated ports show which update they need.
