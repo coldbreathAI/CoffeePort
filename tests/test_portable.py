@@ -11,10 +11,10 @@ from core import build, portable, ports
 
 class OfflineCompiler(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="Nexo sesión ñ ")
+        temp = tempfile.TemporaryDirectory(prefix="Nexo session Zoë Ω ")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.sdk = self.root / "entorno de prueba"
+        self.sdk = self.root / "test environment"
 
     def fake_sdk(self):
         files = {}

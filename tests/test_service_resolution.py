@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core import automatic, memory, pipeline, ports, presentation, rpx
+from tests.spanish import ES
 
 
 class ServiceResolution(unittest.TestCase):
@@ -121,7 +122,7 @@ class ServiceResolution(unittest.TestCase):
             self.assertTrue(saved["port"]["preflight"])
             self.assertEqual(saved["port"]["missing_imports"], ["imp_mic_MICInit"])
             self.assertFalse(memory.resumable(saved))
-            for lang, text in (("en", "before compiling"), ("es", "antes de compilar")):
+            for lang, text in (("en", "before compiling"), ("es", ES["before_build"])):
                 self.assertIn(
                     text, presentation.make_report(page, lang).read_text("utf8")
                 )
@@ -133,7 +134,7 @@ class ServiceResolution(unittest.TestCase):
             self.assertEqual(
                 presentation.project_state(saved, page.parent), "resume_port"
             )
-            for lang, text in (("en", "Resume port"), ("es", "Continuar port")):
+            for lang, text in (("en", "Resume port"), ("es", ES["continue_port"])):
                 self.assertIn(
                     text, presentation.make_report(page, lang).read_text("utf8")
                 )

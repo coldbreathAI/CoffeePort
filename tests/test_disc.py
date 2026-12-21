@@ -1,4 +1,4 @@
-"""Casos de disco sintéticos. No requieren imágenes ni un lector instalado."""
+"""Synthetic disc tests run without disc images or an installed reader."""
 
 import io
 import struct
@@ -10,6 +10,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from core.disc import expand_wux, unpack
+
+if __package__:
+    from .spanish import ES
+else:
+    from spanish import ES
 
 _SECTOR = 512
 _A, _B, _C = (bytes([x]) * _SECTOR for x in range(3))
@@ -34,7 +39,7 @@ class Cancelled(Exception):
 
 def _cancel(message):
     if "%" in message:
-        raise Cancelled("Cancelación solicitada")
+        raise Cancelled(ES["cancellation_requested"])
 
 
 class DiscTests(unittest.TestCase):
@@ -119,7 +124,7 @@ class DiscTests(unittest.TestCase):
             expand_wux(self.source, self.dest, _cancel)
         with (
             patch("core.disc.shutil.disk_usage", return_value=SimpleNamespace(free=0)),
-            self.assertRaisesRegex(RuntimeError, "espacio"),
+            self.assertRaisesRegex(RuntimeError, ES["space"]),
         ):
             expand_wux(self.source, self.dest, self.log)
         self.assertEqual(list(self.root.iterdir()), [self.source])
@@ -159,7 +164,7 @@ class DiscTests(unittest.TestCase):
     def test_missing_or_unconfigured_reader(self):
         for module in (None, SimpleNamespace(open_disc=Mock(side_effect=ValueError("private")))):
             with patch.dict(sys.modules, {"wudextract": module}):
-                with self.assertRaisesRegex(RuntimeError, "copia ya extraída") as exc:
+                with self.assertRaisesRegex(RuntimeError, ES["already_extracted"]) as exc:
                     unpack(self.source, self.folder, self.log)
                 self.assertNotIn("private", str(exc.exception))
         self.assertFalse(self.folder.exists())

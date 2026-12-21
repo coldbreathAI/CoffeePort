@@ -1,4 +1,4 @@
-"""Módulos ficticios fabricados en memoria, sin archivos de juegos."""
+"""Construct synthetic modules in memory without using game files."""
 
 import hashlib
 import json
@@ -9,6 +9,11 @@ import zlib
 from pathlib import Path
 
 from core.rpx import RPXError, compare_hle, inspect_rpx
+
+if __package__:
+    from .spanish import ES
+else:
+    from spanish import ES
 
 
 def module(compress=False, code=b"\0" * 8):
@@ -193,7 +198,7 @@ class TestRPX(unittest.TestCase):
         self.assertEqual(result["unmatched_count"], 1)
         self.assertEqual(result["unmatched"], {"lib_one": ["Zed"]})
         self.assertEqual(result["data_imports"], {"lib_one": ["Data"]})
-        self.assertIn("no garantizan", result["note"])
+        self.assertIn(ES["no_guarantee"], result["note"])
 
 
 if __name__ == "__main__":

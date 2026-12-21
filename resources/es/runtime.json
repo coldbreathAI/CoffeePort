@@ -1,0 +1,5 @@
+{
+  "preinit_completion": "Falta la inicialización del programa antes de completar una lectura",
+  "erreula_dynamic": "Cierre al iniciar el visor de errores de Wii U",
+  "vertex_commands": "Solapamiento de órdenes de búferes de vértices"
+}

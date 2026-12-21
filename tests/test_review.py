@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from core import pipeline, ports, review, tasks
 from core.build import digest, store
+from tests.spanish import ES
 
 PROFILE = "Demo EUR v0"
 LEGACY = "Dec 15 2026 02:59:21"
@@ -27,7 +28,7 @@ class CheckRepair(unittest.TestCase):
                 else:
                     manifest.write_text(bad, encoding="utf-8")
                 self.assertEqual(list(review.profiles()), [])
-                with self.assertRaisesRegex(ValueError, "motor"):
+                with self.assertRaisesRegex(ValueError, ES["engine"]):
                     tasks.run_task(None, self.out, "tools", print, lambda: False)
 
     def setUp(self):
@@ -155,7 +156,7 @@ class CheckRepair(unittest.TestCase):
         self.new.write_text(
             self.latest
             + "[dk] 60.0 fps; audio gaps 0 ms\n" * 4
-            + "[nexo] fin del hilo principal\n"
+            + ES["legacy_thread_end_line"]
         )
         self.assertEqual(self.runlog()["checks"][0]["status"], "observed")
 
@@ -183,7 +184,7 @@ class CheckRepair(unittest.TestCase):
     def test_missing_game_data_requires_full_not_update(self):
         full, _ = self.fake_zip()
         self.old.write_text(
-            self.latest + "FATAL: Nexo: falta game/code/red-pro2.rpx o game/content\n",
+            self.latest + ES["legacy_missing_game_data_line"],
             encoding="utf-8",
         )
         res = self.runlog()["checks"][0]
@@ -195,7 +196,7 @@ class CheckRepair(unittest.TestCase):
             patch.object(
                 pipeline,
                 "process",
-                side_effect=RuntimeError("La conversión guardada en test ha cambiado"),
+                side_effect=RuntimeError(ES["saved_conversion_changed"]),
             ) as p,
             self.assertRaises(RuntimeError),
         ):

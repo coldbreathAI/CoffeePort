@@ -143,6 +143,10 @@ def main():
             for name in ASSET_FILES
         ),
         ("core/knowledge_catalog.json", "core"),
+        *(
+            (f"resources/es/{name}.json", "resources/es")
+            for name in ("catalog", "desktop", "diagnostics", "reports")
+        ),
         ("tools/coffeeport.ico", "tools"),
         ("tools/build_a64.py", "tools"),
         ("tools/cdecrypt", "tools/cdecrypt"),
@@ -203,7 +207,7 @@ def main():
     for source in (
         ROOT / "resources/artwork/NOTICE.txt",
         ROOT / "resources/artwork/COPYING",
-        ROOT / "coffee_assets/marca/CoffeePort.svg",
+        ROOT / "coffee_assets/brand/CoffeePort.svg",
     ):
         target = artwork / source.name
         shutil.copyfile(source, target)

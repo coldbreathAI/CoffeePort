@@ -4,6 +4,8 @@ import itertools
 import os
 from pathlib import Path
 
+from core.locales import spanish
+
 from . import rpx
 
 _ALLOC, _EXEC = 2, 4
@@ -34,7 +36,9 @@ def plan(path: Path) -> int:
             length = section.size
             if section.kind != rpx._NOBITS and section.flags & rpx._ZLIB:
                 if length < 4:
-                    raise rpx.RPXError(f"Sección RPX {index} sin longitud zlib.")
+                    raise rpx.RPXError(
+                        spanish("diagnostics", "rpx_memory.section_size", index)
+                    )
                 stream.seek(section.offset)
                 length = int.from_bytes(rpx._read(stream, 4), "big")
             if not length:
@@ -49,18 +53,31 @@ def plan(path: Path) -> int:
                 has_mem2 = True
             else:
                 raise rpx.RPXError(
-                    f"Sección RPX {index} fuera de la memoria admitida "
-                    f"(0x{start:08X}–0x{end - 1:08X})."
+                    spanish(
+                        "diagnostics",
+                        "rpx_memory.section_range",
+                        index,
+                        f"{start:08X}",
+                        f"{end - 1:08X}",
+                    )
                 )
             ranges.append((start, end, index))
     ranges.sort()
     for (_, end, first), (start, _, second) in itertools.pairwise(ranges):
         if end > start:
             raise rpx.RPXError(
-                f"Las secciones RPX {first} y {second} se solapan en memoria (0x{start:08X})."
+                spanish(
+                    "diagnostics",
+                    "rpx_memory.overlapping_sections",
+                    first,
+                    second,
+                    f"{start:08X}",
+                )
             )
     if not has_entry or entry & 3:
-        raise rpx.RPXError(f"Entrada RPX fuera del código ejecutable (0x{entry:08X}).")
+        raise rpx.RPXError(
+            spanish("diagnostics", "rpx_memory.entry_point", f"{entry:08X}")
+        )
     if not has_mem2:
-        raise rpx.RPXError("El RPX no define el inicio de la memoria dinámica en MEM2.")
+        raise rpx.RPXError(spanish("diagnostics", "rpx_memory.no_code"))
     return (code_end + _GRANULE - 1) & -_GRANULE

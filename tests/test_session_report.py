@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core import session_report
+from tests.spanish import ES
 
 _HEADER = "[nexo] Demo EUR v0, build Dec 15 2026 10:00:00\n"
 _BRANCH = (
@@ -25,7 +26,7 @@ class SessionReportTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.logs = self.root / "logs"
         self.logs.mkdir()
-        self.output = self.root / "salida"
+        self.output = self.root / "output"
         self.messages = []
 
     def put(self, text, name="nexo.log"):
@@ -64,7 +65,7 @@ class SessionReportTest(unittest.TestCase):
         self.assertEqual(data["gx2_formats"], {"0x823": [1, 2]})
         self.assertEqual(html.count("0x823"), 1)
         self.assertEqual(html.count("02836388"), 1)
-        self.assertIn("Sesiones 1, 2", html)
+        self.assertIn(ES["first_two_sessions"], html)
 
     def test_group_only_same_profile_and_target(self):
         self.put(_HEADER + _BRANCH, "nexo_1.log")
@@ -88,8 +89,7 @@ class SessionReportTest(unittest.TestCase):
 
     def test_current_brand(self):
         title = "Demo EUR v0"
-        self.put(f"[coffeeport] {title}, CoffeePort 0.4.22, build Jun 14 2026 10:00:00\n"
-                 "[coffeeport] lanzando titulo\n[coffeeport] fin del hilo principal\n", "coffeeport_demo.log")
+        self.put(f"[coffeeport] {title}{ES['session_log_tail']}", "coffeeport_demo.log")
         html, data = self.read()
         result = data["sessions"][0]
         self.assertEqual(result["profile"], title)
@@ -129,13 +129,13 @@ class SessionReportTest(unittest.TestCase):
         self.assertEqual(
             session["hitches"], {"count": 302, "peak_ms": 610, "peak_frame": 14}
         )
-        for text in ("41,4", "59,0", "58,0", "610 ms", "103 ms", "Últimas 3 muestras"):
+        for text in ("41,4", "59,0", "58,0", "610 ms", "103 ms", ES["last_three_samples"]):
             self.assertIn(text, html)
 
     def test_no_invented_end_or_performance(self):
         for line, status in (
-            ("[nexo] lanzando titulo", "unknown"),
-            ("[nexo] fin del hilo principal", "exit"),
+            (ES["legacy_launch"], "unknown"),
+            (ES["legacy_thread_end"], "exit"),
             ("[game] exit(0)", "exit"),
             ("[game] _Exit(0)", "exit"),
             ("[game] exit(1)", "fatal"),
@@ -155,7 +155,7 @@ class SessionReportTest(unittest.TestCase):
                 self.assertIsNone(session["hitches"]["peak_ms"])
                 self.assertNotIn("0 ms", html)
                 if status == "unknown":
-                    self.assertIn("sin indicar cómo acabó", html)
+                    self.assertIn(ES["unknown_outcome"], html)
 
     def test_zero_and_missing_samples(self):
         _, data = self.read(
@@ -169,7 +169,7 @@ class SessionReportTest(unittest.TestCase):
         self.assertEqual(session["fps"]["mean"], 0.5)
 
     def test_source_integrity_and_fingerprint(self):
-        path = self.put("\ufeff" + _HEADER + _COPY, "copia ñ.LOG")
+        path = self.put("\ufeff" + _HEADER + _COPY, "Copy Ω.LOG")
         before = path.read_bytes()
         report = self.analyze()
         self.assertEqual(report.name, "Informe.html")
@@ -185,11 +185,11 @@ class SessionReportTest(unittest.TestCase):
         path = self.put(
             '[nexo] <script>&", build <img src=x>\n[crash] frames: private-stack\n'
             "FATAL: uncaught exception: private-dump\n",
-            "uno & dos.log",
+            "one & two.log",
         )
         html, data = self.read(path)
         self.assertIn("&lt;script&gt;&amp;&quot;", html)
-        self.assertIn("uno &amp; dos.log", html)
+        self.assertIn("one &amp; two.log", html)
         self.assertIn("default-src 'none'", html)
         for item in (
             "<script",
@@ -203,13 +203,13 @@ class SessionReportTest(unittest.TestCase):
         self.assertNotIn("private-", str(data))
 
     def test_only_direct_nexo_logs(self):
-        nested = self.logs / "otro"
+        nested = self.logs / "other"
         nested.mkdir()
         (nested / "nexo.log").write_text(_HEADER + _BRANCH, encoding="utf-8")
         self.put(_HEADER + _BRANCH, "nexo.txt")
-        self.put("noise [nexo] texto\n" + _BRANCH, "normal.log")
-        self.put("x" * 4200 + "\n" + _HEADER, "oculto.log")
-        self.put(_HEADER + "x" * 6000, "grande.log")
+        self.put(ES["legacy_noise_line"] + _BRANCH, "normal.log")
+        self.put("x" * 4200 + "\n" + _HEADER, "hidden.log")
+        self.put(_HEADER + "x" * 6000, "large.log")
         with patch.object(session_report, "_FILE_BYTES", 5000):
             with self.assertRaises(ValueError):
                 self.analyze()
@@ -251,7 +251,7 @@ class SessionReportTest(unittest.TestCase):
 
     def test_links_are_not_followed(self):
         real = self.put(_HEADER)
-        link = self.logs / "otro.log"
+        link = self.logs / "other.log"
         try:
             link.symlink_to(real)
         except OSError:
@@ -274,7 +274,7 @@ class SessionReportTest(unittest.TestCase):
             self.analyze(link)
         _, data = self.read()
         self.assertEqual(len(data["sessions"]), 1)
-        self.output = self.root / "salida-enlace"
+        self.output = self.root / "output-link"
         self.output.mkdir()
         (self.output / "Sesiones").symlink_to(self.logs, target_is_directory=True)
         with self.assertRaises(ValueError):

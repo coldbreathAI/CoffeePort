@@ -7,6 +7,8 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
+from core.locales import spanish
+
 from . import catalog, identity, knowledge, memory, pipeline, ports, report, sd_layout
 from .build import digest, read, store
 
@@ -50,7 +52,7 @@ def projects(output):
 
 
 def profiles(*, strict=False):
-    complaint = "El entorno de ejecución integrado está dañado o incompleto."
+    complaint = spanish("diagnostics", "review.runtime")
     for directory, spec in ports.engines(strict=strict):
         if spec.get("type") == "automatic":
             if strict:
@@ -282,7 +284,9 @@ def inspect_sessions(sessions, spec):
                 rule.get("branch")
                 and branch.get("target") == rule["branch"]
                 and branch.get("lr") == rule.get("lr")
-                and (not rule.get("require_guest_abort") or _same_guest_abort(s, branch))
+                and (
+                    not rule.get("require_guest_abort") or _same_guest_abort(s, branch)
+                )
             ):
                 fatal = False
             elif rule.get("format") and rule["format"] in events:
@@ -309,7 +313,9 @@ def inspect_sessions(sessions, spec):
             and target
             and current >= target
             and s.get("status") == "exit"
-            and not (incomplete or gpu_issue or prep_issue or file_issue or worker_issue)
+            and not (
+                incomplete or gpu_issue or prep_issue or file_issue or worker_issue
+            )
             and not s.get("gx2_formats")
             and not dynamic
             and not s.get("game_data_issue")
@@ -528,7 +534,9 @@ def saved_sources(output, spec, cancelled, log=lambda s: None):
             r = folder / "Switch2"
             if not catalog.linked(r) and not catalog.linked(r / "compilacion.json"):
                 rec = read(r / "compilacion.json")
-                if sd_layout.archive_name(rec["full"]) and rec["full"].endswith("-completo-privado.zip"):
+                if sd_layout.archive_name(rec["full"]) and rec["full"].endswith(
+                    "-completo-privado.zip"
+                ):
                     f = r / rec["full"]
                     if not catalog.linked(f) and f.is_file():
                         backups.append((f, rec["full_sha256"]))
@@ -633,7 +641,7 @@ def repair(session_report, output, log, cancelled, source=None, apply=True):
             seen.add(origin)
             ports.checkpoint(cancelled)
             try:
-                log("Revisión · " + spec["log_profile"])
+                log(spanish("diagnostics", "review.review") + spec["log_profile"])
                 rev = revision_id(spec)
                 if (
                     source
@@ -694,10 +702,10 @@ def screen_pack(output, folder, layout, controller="auto"):
         or controller not in ("auto", "pro", "gamepad")
         or (controller != "auto" and spec.get("controller") != 3)
     ):
-        raise ValueError("Configuración de pantalla no compatible.")
+        raise ValueError(spanish("diagnostics", "review.configuration"))
     dest = output / "GamePad"
     if catalog.linked(dest):
-        raise ValueError("El destino no puede ser un enlace.")
+        raise ValueError(spanish("diagnostics", "review.destination"))
     dest.mkdir(parents=True, exist_ok=True)
     name = sd_layout.prefix(spec) + "coffeeport-screen.ini"
     title = sd_layout.game_name(spec)
@@ -723,5 +731,5 @@ def screen_pack(output, folder, layout, controller="auto"):
         z.writestr(name, payload)
     with zipfile.ZipFile(path) as z:
         if z.read(name) != payload:
-            raise ValueError("No se pudo verificar el archivo.")
+            raise ValueError(spanish("diagnostics", "review.failed"))
     return path

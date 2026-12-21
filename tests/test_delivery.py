@@ -16,7 +16,7 @@ class TestDelivery(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
-        self.out = self.root / "Salida con ñ"
+        self.out = self.root / "Output with Ω"
         self.build = self.root / "cache" / "Project" / "Switch2"
         self.build.mkdir(parents=True)
         self.full = self.build / "sample-full.zip"

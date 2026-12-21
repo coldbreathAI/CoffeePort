@@ -7,9 +7,11 @@ from pathlib import Path
 
 from . import edition, visibility
 from .knowledge_stamp import CATALOG_SHA256, ENGINES
+from .locales import spanish
 
 CATALOG = Path(__file__).with_name("knowledge_catalog.json")
-ERR = "El catálogo de correcciones no coincide con esta versión de CoffeePort."
+SPANISH_CATALOG = CATALOG.parents[1] / "resources" / "es" / "catalog.json"
+ERR = spanish("diagnostics", "knowledge.invalid_catalog")
 
 
 def scope(spec):
@@ -40,21 +42,57 @@ def valid_vertex_rule(rule, engine):
     )
 
 
-def load(*, sealed=True):
+def read_catalog(path):
+    if path.is_symlink() or path.stat().st_size > 2 << 20:
+        raise ValueError(ERR)
+    return path.read_bytes()
+
+
+def catalog_hash(raw, translated):
+    """Seal both documents in order, separated by a byte forbidden in UTF-8 JSON."""
+    return hashlib.sha256(raw + b"\0" + translated).hexdigest()
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate JSON field.")
+    return fields
+
+
+def _text(value):
+    return isinstance(value, str) and value.strip() and len(value) <= 700
+
+
+def _document(raw):
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    if (
+        set(data) != {"schema", "labels", "entries"}
+        or data["schema"] != 2
+        or set(data["labels"]) != {"included", "matched", "repeated"}
+        or not all(_text(label) for label in data["labels"].values())
+    ):
+        raise ValueError(ERR)
+    return data
+
+
+def _load_catalog(*, sealed):
     try:
-        if CATALOG.stat().st_size > 2 << 20 or CATALOG.is_symlink():
-            raise ValueError(ERR)
-        raw = CATALOG.read_bytes()
+        raw = read_catalog(CATALOG)
+        translated = read_catalog(SPANISH_CATALOG)
         if sealed and (
-            hashlib.sha256(raw).hexdigest() != CATALOG_SHA256
+            catalog_hash(raw, translated) != CATALOG_SHA256
             or set(ENGINES.values()) != edition.ALLOWED
         ):
             raise ValueError(ERR)
-        data = json.loads(raw)
+        data = _document(raw)
+        es = _document(translated)
+        translations = es["entries"]
         if (
-            data["schema"] != 1
-            or not isinstance(data["entries"], list)
+            not isinstance(data["entries"], list)
             or not data["entries"]
+            or not isinstance(translations, dict)
+            or len(translations) != len(data["entries"])
         ):
             raise ValueError(ERR)
         entries = {}
@@ -74,18 +112,19 @@ def load(*, sealed=True):
                 )
             ):
                 raise ValueError(ERR)
+            text = translations[key]
+            if not isinstance(text, dict) or set(text) != {"title", "detail"}:
+                raise ValueError(ERR)
             for field in ("title", "detail"):
-                if set(e[field]) != {"en", "es"} or not all(
-                    isinstance(s, str) and s.strip() and len(s) <= 700
-                    for s in e[field].values()
-                ):
+                if not _text(e[field]) or not _text(text[field]):
                     raise ValueError(ERR)
+                e[field] = {"en": e[field], "es": text[field]}
             if e["scope"] == "all" and set(e["since"]) != {"mario", "auto"}:
                 raise ValueError(ERR)
             for engine in ("mario", "auto") if e["scope"] == "all" else [e["scope"]]:
                 version(since(e, engine))
             entries[key] = e
-        return entries
+        return entries, {"en": data["labels"], "es": es["labels"]}
     except (
         OSError,
         ValueError,
@@ -95,6 +134,12 @@ def load(*, sealed=True):
         RecursionError,
     ) as exc:
         raise ValueError(ERR) from exc
+
+
+def load(*, sealed=True):
+    """Return bilingual entries keyed by the original, language-independent IDs."""
+    entries, _ = _load_catalog(sealed=sealed)
+    return entries
 
 
 def validate_release(*, sealed=True):
@@ -213,37 +258,32 @@ def snapshot(spec, kit):
     }
 
 
-def titles(ids, lang):
-    try:
-        items = load()
-    except ValueError:
-        return []
+def _titles(items, ids, lang):
     if not isinstance(ids, list):
         return []
     return [items[k]["title"][lang] for k in ids if isinstance(k, str) and k in items]
+
+
+def titles(ids, lang):
+    try:
+        return _titles(load(), ids, lang)
+    except ValueError:
+        return []
 
 
 def describe(record, lang):
     """Only show the snapshot from this build, never today's whole catalog."""
     if not isinstance(record, dict) or not isinstance(record.get("included"), list):
         return []
-    names = titles(record["included"], lang)
-    if not names:
+    try:
+        items, labels = _load_catalog(sealed=True)
+    except ValueError:
         return []
-    result = [
-        ("Incluido en el motor" if lang == "es" else "Included in the engine")
-        + " · "
-        + ", ".join(names)
-    ]
-    for key, en, es in (
-        ("matched", "Matches in previous reports", "Coincidencias en informes previos"),
-        (
-            "repeated",
-            "Previously seen after the fix · needs review",
-            "Reapareció tras la corrección · requiere revisión",
-        ),
-    ):
-        selected = titles(record.get(key), lang)
-        if selected:
-            result.append((es if lang == "es" else en) + " · " + ", ".join(selected))
+    result = []
+    for key in ("included", "matched", "repeated"):
+        names = _titles(items, record.get(key), lang)
+        if names:
+            result.append(labels[lang][key] + " · " + ", ".join(names))
+        elif key == "included":
+            return []
     return result

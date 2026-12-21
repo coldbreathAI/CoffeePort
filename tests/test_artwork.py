@@ -14,6 +14,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from core import artwork
+from tests.spanish import ES
 
 
 def picture(fmt="TGA", size=(128, 128), color="orange"):
@@ -22,9 +23,9 @@ def picture(fmt="TGA", size=(128, 128), color="orange"):
     return data.getvalue()
 
 
-_META = """<menu>
+_META = f"""<menu>
   <product_code>WUP-P-A99P</product_code><title_id>00050000a9b9c9d9</title_id>
-  <longname_en>Sample  Test</longname_en><longname_es>Prueba básica</longname_es>
+  <longname_en>Sample  Test</longname_en><longname_es>{ES["artwork_title"]}</longname_es>
 </menu>"""
 _URL = "https://www.nintendo.com/eu/media/images/test/"
 _DOC = {
@@ -78,7 +79,7 @@ class Previews(unittest.TestCase):
             art = self.detect(path, lang="es")
             self.assertEqual(
                 (art.title, art.title_id, art.source),
-                ("Prueba básica", "00050000A9B9C9D9", "local"),
+                (ES["artwork_title"], "00050000A9B9C9D9", "local"),
             )
             self.assertTrue(art.icon.startswith(b"\x89PNG"))
             self.assertTrue(art.background.startswith(b"\xff\xd8"))
@@ -177,13 +178,13 @@ class Previews(unittest.TestCase):
         self.assertFalse(self.detect(online=False).source)
         self.mock.assert_not_called()
         a = self.detect(lang="es")
-        self.assertEqual(a.title, "Prueba básica")
+        self.assertEqual(a.title, ES["artwork_title"])
         self.assertEqual(a.source, "online")
         self.assertEqual(self.mock.call_count, 3)
         requests = [args[0][0] for args in self.mock.call_args_list]
         self.assertIn("A99P", requests[0])
         self.assertNotIn("User", requests[0])
-        self.assertNotIn("Prueba", requests[0])
+        self.assertNotIn(ES["artwork_title_keyword"], requests[0])
         self.assertNotIn("A9B9C9D9", requests[0])
         self.assertEqual(Image.open(io.BytesIO(a.icon)).size, (384, 384))
         self.assertEqual(Image.open(io.BytesIO(a.background)).size, (1280, 640))
@@ -201,7 +202,7 @@ class Previews(unittest.TestCase):
     def test_batch_project_reads_its_own_complete_archive_and_caches(self):
         project = self.root / "Proyectos/Test"
         (project / "Switch2").mkdir(parents=True)
-        name = "Prueba de Acción + Uno-Switch2-1.0.0-completo-privado.zip"
+        name = "Trial Run + Zoë-Switch2-1.0.0-completo-privado.zip"
         metadata = {
             "title_id": "00050000A9B9C9D9",
             "title": "Saved",

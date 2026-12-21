@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.spanish import ES
 from tests.test_community_services import ROOT, WW
 
 PROBE = r"""
@@ -93,7 +94,7 @@ class Library(unittest.TestCase):
                 doc = (folder / name).read_text("utf-8")
                 self.assertIn("CoffeePort Launcher 1.3.0", doc)
                 self.assertIn("Max preload", doc)
-                self.assertIn("Precarga máxima", doc)
+                self.assertIn(ES["maximum_preload"], doc)
                 if spec["release"] == "0.1.10":
                     self.assertIn("COFFEEPORT 0.1.10", doc)
         self.assertEqual(len(releases), 2)

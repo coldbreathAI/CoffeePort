@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from core import edition, knowledge, session_report, visibility
+from tests.spanish import ES
 
 SPEC = {
     "type": "automatic",
@@ -159,7 +160,7 @@ class SceneReport(unittest.TestCase):
         self.assertFalse(session.get("gpu", {}).get("queue_fault"))
         for language, word in (
             ("en", "newer depth image"),
-            ("es", "profundidad más reciente"),
+            ("es", ES["latest_depth"]),
         ):
             self.assertEqual(
                 str(session_report.graphics_fields(session, language)).count(word), 1
@@ -190,10 +191,10 @@ class SceneReport(unittest.TestCase):
             (
                 "es",
                 (
-                    "Consultas de GPU",
-                    "Ocultación por CPU",
-                    "11 lecturas",
-                    "1 sin resolver",
+                    ES["gpu_queries"],
+                    ES["cpu_occlusion"],
+                    ES["eleven_reads"],
+                    ES["one_unresolved"],
                 ),
             ),
             ("en", ("GPU queries", "CPU occluders", "11 reads", "1 unresolved")),

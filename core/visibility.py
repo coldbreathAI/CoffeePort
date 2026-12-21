@@ -7,6 +7,8 @@ depth tests, per-pixel rendering, clipping planes or other applications.
 
 import re
 
+from core.locales import spanish
+
 from .catalog import linked
 
 RPX = "2d7da0d2c4321057de79e1a90026d2433f8ff9ccc52f17926e0ed15f1f9fbcb0"
@@ -21,7 +23,7 @@ SITES = (
     ("0382B8B4", "0382BD38", 10, 7, 0x3434),
 )
 _DECL = b"extern unsigned coffee_visible_store(unsigned, unsigned);\n"
-_ERROR = "La traducción de esta edición no coincide con los puntos de visibilidad previstos."
+_ERROR = spanish("diagnostics", "visibility.unexpected_translation")
 
 
 def applies(spec):
@@ -49,7 +51,9 @@ def _edit(raw, site):
     expected = (prefix + source + suffix).encode()
     if end < 0 or raw.count(expected) != 1 or expected not in raw[start:end]:
         raise ValueError(_ERROR)
-    replacement = (prefix + f"coffee_visible_store({site}u, {source})" + suffix).encode()
+    replacement = (
+        prefix + f"coffee_visible_store({site}u, {source})" + suffix
+    ).encode()
     return raw.replace(expected, replacement, 1)
 
 

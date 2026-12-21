@@ -15,7 +15,7 @@ class SDLayout(unittest.TestCase):
     def test_game_folders(self):
         dedicated = "New Super Mario Bros. U + New Super Luigi U"
         for kind, title, folder in (
-            ("automatic", "Test™: Año / 熱 [00050000DEADBEEF]", "Test Año 熱"),
+            ("automatic", "Test™: Zoë / 熱 [00050000DEADBEEF]", "Test Zoë 熱"),
             ("integrated", dedicated, dedicated),
         ):
             with self.subTest(folder=folder), tempfile.TemporaryDirectory() as work:
@@ -84,7 +84,7 @@ class SDLayout(unittest.TestCase):
             ("CON.txt", "_CON.txt"),
             ("LPT¹", "_LPT¹"),
             ("... A? / B ...", "A B"),
-            ("Cafe\u0301™®", "Café"),
+            ("Cafe\u0301™®", "Caf\u00e9"),
             ("熱" * 50, "熱" * 21),
             ("", "Game 00050000DEADBEEF"),
         ):

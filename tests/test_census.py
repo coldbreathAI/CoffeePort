@@ -14,8 +14,10 @@ from core.build import store
 from core.census_report import render
 
 if __package__:
+    from .spanish import ES
     from .test_rpx_relocations import relocated
 else:
+    from spanish import ES
     from test_rpx_relocations import relocated
 
 SPEC = {
@@ -185,7 +187,7 @@ class Census(unittest.TestCase):
         self.assertEqual(sum(r["active"] for r in rows), 2)
         self.assertEqual(next(r["kind"] for r in rows if r["name"] == "Data"), "data")
         self.assertNotIn("<A>", render(report, "en"))
-        self.assertIn("Compatibilidad de Wii U", z["path"].read_text("utf8"))
+        self.assertIn(ES["wii_u_compatibility"], z["path"].read_text("utf8"))
         self.assertFalse((f / "Codigo").exists())
         with self.assertRaises(InterruptedError):
             census.run(self.root, cancelled=lambda: True)
@@ -213,7 +215,7 @@ class Census(unittest.TestCase):
                 if b.accessibleName() == name
             )
 
-        find("Analizar").click()
+        find(ES["analyze"]).click()
         until = time.monotonic() + 15
         while window.worker and time.monotonic() < until:
             app.processEvents()
@@ -223,6 +225,6 @@ class Census(unittest.TestCase):
             window.results[0]["kind"], "census", str(window.results[0])[:200]
         )
         with patch.object(window, "visit") as visit:
-            find("Ver informe").click()
+            find(ES["view_report"]).click()
             self.assertTrue(visit.call_args[0][0].is_file())
         self.assertEqual(window.scroll.horizontalScrollBar().maximum(), 0)

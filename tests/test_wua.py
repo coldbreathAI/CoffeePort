@@ -1,4 +1,4 @@
-"""Pruebas con un escritor ZArchive mínimo, sin datos de juegos."""
+"""Test with a minimal ZArchive writer and no game data."""
 
 import hashlib
 import struct
@@ -8,6 +8,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core import wua
+
+if __package__:
+    from .spanish import ES
+else:
+    from spanish import ES
 
 BLOCK = 65536
 # ZstdCompressor().compress(bytes(65536))
@@ -63,8 +68,8 @@ class WuaTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.src = Path(temp.name) / "mi copia.wua"
-        self.dest = self.src.parent / "juegos"
+        self.src = Path(temp.name) / "my copy.wua"
+        self.dest = self.src.parent / "games"
         self.events = []
 
     def _extract(self, data):
@@ -97,7 +102,7 @@ class WuaTest(unittest.TestCase):
         self.assertEqual(self.src.read_bytes(), archive)
 
     def test_direct_layout_crosses_records(self):
-        name = "á" * 75 + ".dat"
+        name = "\u00e1" * 75 + ".dat"
         data = bytes(range(251)) * 5000
         self.dest.mkdir()
         self._extract(_encode({"code": {"app.rpx": b"abc"}, "content": {name: data}, "meta": {}}))
@@ -116,12 +121,12 @@ class WuaTest(unittest.TestCase):
 
     def test_bad_zstd_cleanup(self):
         blob = _encode({"a": b"x" * BLOCK, "b": bytes(BLOCK)}, b"invalid")
-        self._reject(blob, "bloque|zstandard")
+        self._reject(blob, ES["block_or_zstd_pattern"])
 
     def test_integrity(self):
         original = _encode({"a": b"ok"})
-        self._reject(original[:100], "truncado")
-        self._reject(original[2:], "tamaño")
+        self._reject(original[:100], ES["truncated"])
+        self._reject(original[2:], ES["size"])
         original[0] ^= 1
         self._reject(original, "SHA-256")
 
@@ -146,18 +151,18 @@ class WuaTest(unittest.TestCase):
             "x" * 256,
         ):
             with self.subTest(name=name):
-                self._reject(_encode({name: b"bad"}), "nombre")
-        self._reject(_encode({"Game": b"1", "game": b"2"}), "duplicados")
+                self._reject(_encode({name: b"bad"}), ES["name"])
+        self._reject(_encode({"Game": b"1", "game": b"2"}), ES["duplicates"])
 
     def test_invalid_tables(self):
         archive = _encode({"content": {"a": b"ok"}})
         tree = struct.unpack_from(">Q", archive, -144 + 48)[0]
         for offset, value, message in (
-            (-144 + 20, 0, "superpuestas"),
-            (tree + 16 + 4, 1, "árbol"),
-            (tree + 32, 0xFFFFFFF0, "tabla"),
-            (tree + 32 + 8, 0xFFFFFFFF, "fuera"),
-            (BLOCK + 4, 1, "bloque"),
+            (-144 + 20, 0, ES["overlapping"]),
+            (tree + 16 + 4, 1, ES["tree"]),
+            (tree + 32, 0xFFFFFFF0, ES["table"]),
+            (tree + 32 + 8, 0xFFFFFFFF, ES["out_of_bounds"]),
+            (BLOCK + 4, 1, ES["block"]),
         ):
             with self.subTest(offset=offset):
                 bad = archive.copy()
@@ -168,14 +173,14 @@ class WuaTest(unittest.TestCase):
         self.dest.mkdir()
         file = self.dest / "data.bin"
         file.write_bytes(b"old")
-        with self.assertRaisesRegex(RuntimeError, "vacía"):
+        with self.assertRaisesRegex(RuntimeError, ES["empty_feminine"]):
             self._extract(_encode({"data.bin": b"new"}))
         self.assertEqual(file.read_bytes(), b"old")
 
     def test_insufficient_space(self):
         with patch.object(wua.shutil, "disk_usage") as usage:
             usage.return_value.free = 2
-            self._reject(_encode({"data.bin": b"123"}), "insuficiente")
+            self._reject(_encode({"data.bin": b"123"}), ES["insufficient"])
 
 
 if __name__ == "__main__":

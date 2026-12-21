@@ -3,6 +3,8 @@
 import re
 from itertools import pairwise
 
+from core.locales import spanish
+
 
 def identify(program):
     """Require the named pair, its LR/SP save convention and a real return."""
@@ -27,7 +29,9 @@ def identify(program):
     if hasattr(program, "call_targets") and start not in program.call_targets:
         return None
     if tuple(program.word(start + i) for i in (0, 4, 8)) != (
-        0x7C0802A6, 0x90030000, 0x90230004
+        0x7C0802A6,
+        0x90030000,
+        0x90230004,
     ):
         return None
     end = restore + length - 4
@@ -83,7 +87,10 @@ static inline __attribute__((noreturn)) void nexo_resume(Cpu* c) {
 }
 """
 
-_FUNCTION = re.compile(rb"^void f_[A-F0-9]{8}\(Cpu\* __restrict c\) \{\r?\n.*?^\}", re.MULTILINE | re.DOTALL)
+_FUNCTION = re.compile(
+    rb"^void f_[A-F0-9]{8}\(Cpu\* __restrict c\) \{\r?\n.*?^\}",
+    re.MULTILINE | re.DOTALL,
+)
 
 
 def adapt(folder, pair):
@@ -113,8 +120,14 @@ def adapt(folder, pair):
             env = b"nexo_j%d" % len(frames)
             frames.append(b"    NexoJump " + env + b";\n")
             return (
-                site[1] + b"nexo_push(c, &" + env + b"); if (setjmp(" + env
-                + b".continuation) == 0) { " + call + b" }"
+                site[1]
+                + b"nexo_push(c, &"
+                + env
+                + b"); if (setjmp("
+                + env
+                + b".continuation) == 0) { "
+                + call
+                + b" }"
             )
 
         body = invocation.sub(place, body)
@@ -122,9 +135,12 @@ def adapt(folder, pair):
         # A caller owning a jump buffer must keep its stack frame alive.
         return (
             b'#pragma push_macro("MUSTTAIL")\n#undef MUSTTAIL\n#define MUSTTAIL\n'
-            + head + b"\n"
+            + head
+            + b"\n"
             + b"    NexoScope scope __attribute__((cleanup(nexo_leave))) = {*nexo_context_slot()};\n"
-            + b"".join(frames) + rest + b'\n#pragma pop_macro("MUSTTAIL")'
+            + b"".join(frames)
+            + rest
+            + b'\n#pragma pop_macro("MUSTTAIL")'
         )
 
     for path in sorted(folder.glob("code_*.c")):
@@ -138,7 +154,7 @@ def adapt(folder, pair):
         path.write_bytes(head + b"\n" + _HELPERS + body)
         modified.append(path.name)
     if saved and resumed != 1:
-        raise ValueError("No se pudo verificar el retorno de longjmp.")
+        raise ValueError(spanish("diagnostics", "jump_context.missing_context"))
     if resumed and not saved:
-        raise ValueError("No se pudo identificar una llamada directa a setjmp.")
+        raise ValueError(spanish("diagnostics", "jump_context.invalid_context"))
     return modified

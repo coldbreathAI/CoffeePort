@@ -4,6 +4,8 @@ import hashlib
 import struct
 from pathlib import PurePosixPath
 
+from core.locales import spanish
+
 LIMIT = 32 << 20
 MAX_FILES = 200_000
 HEADER = struct.Struct("<4sIQ")
@@ -26,13 +28,13 @@ def pack(game, entries, checkpoint):
             or ".." in rel.parts
             or any(c in name for c in (":", "\\", "\0", "\n", "\r"))
         ):
-            raise ValueError("Nombre de archivo de juego no válido.")
+            raise ValueError(spanish("diagnostics", "boot_files.invalid_path"))
         if len(encoded) > 1023:
             raise OverflowError
         size = (game / name).stat().st_size
         sha = bytes.fromhex(value)
         if not 0 <= size < 2**32 or len(sha) != 32:
-            raise ValueError("El inventario del juego ha cambiado.")
+            raise ValueError(spanish("diagnostics", "boot_files.invalid_inventory"))
         total += size
         body += ENTRY.pack(size, len(encoded), sha) + encoded
         if len(body) > LIMIT - 48:
@@ -47,7 +49,7 @@ def embed(game, entries, work, checkpoint, log):
     except OverflowError:
         # Preserve on-demand I/O when an unusual layout exceeds the embedded budget.
         index = b""
-        log("Archivos · Inventario demasiado grande para la precarga.")
+        log(spanish("diagnostics", "boot_files.preload_inventory_too_large"))
     (work / "coffee.files").write_bytes(index)
     with (work / "coffee.s").open("a", encoding="ascii") as assembly:
         assembly.write(

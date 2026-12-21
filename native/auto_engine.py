@@ -150,6 +150,7 @@ def build(name):
 
 
 def prepare(target):
+    labels_es = port.runtime_labels_es()
     header = (port.SRC / "automatic.h").read_text(encoding="utf-8")
     release = re.search(
         r'^#define NEXO_AUTOMATIC_RELEASE "(\d+\.\d+\.\d+)"$', header, re.MULTILINE
@@ -240,7 +241,7 @@ def prepare(target):
                 "require_guest_abort": True,
                 "labels": [
                     "Missing program initialization before a streaming callback",
-                    "Falta la inicialización del programa antes de completar una lectura",
+                    labels_es["preinit_completion"],
                 ],
             },
             {
@@ -249,7 +250,7 @@ def prepare(target):
                 "dynamic": "erreula." + create + " (func)",
                 "labels": [
                     "Startup crash while loading the Wii U error viewer",
-                    "Cierre al iniciar el visor de errores de Wii U",
+                    labels_es["erreula_dynamic"],
                 ],
             },
             {
@@ -259,7 +260,7 @@ def prepare(target):
                 "gpu": "vertex_size_index_header",
                 "labels": [
                     "Vertex buffer command overlap",
-                    "Solapamiento de órdenes de búferes de vértices",
+                    labels_es["vertex_commands"],
                 ],
             },
         ],

@@ -118,13 +118,13 @@ def check_engine_inventory(source):
 
 def main():
     TEMP.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=TEMP, prefix="CoffeePort prueba ñ ") as td:
+    with tempfile.TemporaryDirectory(dir=TEMP, prefix="CoffeePort test ñ ") as td:
         root = Path(td)
         source = root / "CoffeePort"
-        resources = source / "_internal/datos de prueba"
+        resources = source / "_internal/test data"
         resources.mkdir(parents=True)
         (source / "CoffeePort.exe").write_bytes(b"Not an executable. QA fixture only.")
-        (resources / "Prueba en español.txt").write_text(
+        (resources / "Unicode filename ñ.txt").write_text(
             "ÁÉÍÓÚ · CoffeePort", encoding="utf-8"
         )
         (resources / "empty.dat").touch()

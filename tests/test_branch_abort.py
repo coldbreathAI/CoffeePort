@@ -5,6 +5,7 @@ import json
 import unittest
 
 from core import memory, review, session_report
+from tests.spanish import ES
 
 PROFILE = "Wii U 0005000011111111 v0"
 HEADER = f"[nexo] {PROFILE}, Nexo 0.4.10, build Test\n"
@@ -51,16 +52,16 @@ class BranchAbortDiagnostics(unittest.TestCase):
         self.assertEqual(memory._issues(s, state), [("unknown", "0000003C · 030000BC")])
         for lang, phrase, match, waiting in (
             ("en", "indirect branch", "guest thread", "waiting"),
-            ("es", "salto indirecto", "hilo del juego", "en espera"),
+            ("es", ES["indirect_branch"], ES["game_thread"], ES["waiting"]),
         ):
             text = str(session_report.graphics_fields(s, lang))
             for item in (phrase, match, waiting, "186", "DkResult 1"):
                 self.assertIn(item, text)
             for item in (
                 "Graphics driver abort",
-                "Cierre del controlador gráfico",
+                ES["graphics_driver_exit"],
                 "Out of memory",
-                "Memoria insuficiente",
+                ES["out_of_memory"],
             ):
                 self.assertNotIn(item, text)
         for private in ("10000300", "Example worker", "10001000", "4000 MiB"):

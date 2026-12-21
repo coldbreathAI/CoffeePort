@@ -60,7 +60,7 @@ namespace CoffeePortSetup
             }
             catch (Exception)
             {
-                MessageBox.Show("Could not start CoffeePort setup.\r\nNo se pudo iniciar el instalador de CoffeePort.",
+                MessageBox.Show("Could not start CoffeePort setup.\r\n" + SetupStrings.StartupFailure,
                     Engine.Product, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
@@ -152,7 +152,7 @@ namespace CoffeePortSetup
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int valSize);
 
-        private string T(string english, string espanol) { return spanish ? espanol : english; }
+        private string T(string english, string translated) { return spanish ? translated : english; }
         private int Px(int v) { return (int)Math.Round(v * scale); }
         private Rectangle R(int x, int y, int w, int h) { return new Rectangle(Px(x), Px(y), Px(w), Px(h)); }
 
@@ -180,9 +180,9 @@ namespace CoffeePortSetup
             en = Action("EN", R(516,23,48,32), delegate { spanish = false; RefreshState(); });
             es = Action("ES", R(570,23,48,32), delegate { spanish = true; RefreshState(); });
             en.AccessibleName = "English";
-            es.AccessibleName = "Español";
+            es.AccessibleName = SetupStrings.LanguageName;
             hint.SetToolTip(en, "English");
-            hint.SetToolTip(es, "Español");
+            hint.SetToolTip(es, SetupStrings.LanguageName);
             shortcut = new CheckBox {
                 Text = "", Checked = true, ForeColor = Theme.White, BackColor = Theme.Ink,
                 Bounds = R(35,283,570,34), Font = body, Cursor = Cursors.Hand, FlatStyle = FlatStyle.Standard
@@ -244,7 +244,7 @@ namespace CoffeePortSetup
             {
                 spanish = useSpanish;
                 RefreshState();
-                if (!Text.Contains(useSpanish ? "Instalar CoffeePort" : "Install CoffeePort"))
+                if (!Text.Contains(useSpanish ? SetupStrings.InstallTitle : "Install CoffeePort"))
                     throw new InvalidDataException("Unexpected installer title");
                 using (var bitmap = new Bitmap(Width, Height))
                     DrawToBitmap(bitmap, new Rectangle(0, 0, Width, Height));
@@ -255,12 +255,12 @@ namespace CoffeePortSetup
         private string TitleLine()
         {
             if (state == State.Failed)
-                return Remove ? T("Removal paused", "Desinstalación interrumpida") : T("Installation paused", "Instalación interrumpida");
+                return Remove ? T("Removal paused", SetupStrings.RemovalPaused) : T("Installation paused", SetupStrings.InstallPaused);
             if (state == State.Done)
-                return Remove ? T("CoffeePort removed", "CoffeePort desinstalado") : T("CoffeePort is ready", "CoffeePort está listo");
+                return Remove ? T("CoffeePort removed", SetupStrings.Removed) : T("CoffeePort is ready", SetupStrings.Ready);
             if (state == State.Running)
-                return Remove ? T("Removing CoffeePort", "Desinstalando CoffeePort") : T("Installing CoffeePort", "Instalando CoffeePort");
-            return Remove ? T("Uninstall CoffeePort?", "¿Desinstalar CoffeePort?") : T("Install CoffeePort", "Instalar CoffeePort");
+                return Remove ? T("Removing CoffeePort", SetupStrings.Removing) : T("Installing CoffeePort", SetupStrings.Installing);
+            return Remove ? T("Uninstall CoffeePort?", SetupStrings.UninstallQuestion) : T("Install CoffeePort", SetupStrings.InstallTitle);
         }
 
         private string Description()
@@ -269,38 +269,36 @@ namespace CoffeePortSetup
             {
                 switch (issue)
                 {
-                    case Issue.Running: return T("Close CoffeePort before trying again.", "Cierra CoffeePort antes de volver a intentarlo.");
-                    case Issue.Space: return T("Free up space on the installation drive and try again.", "Libera espacio en la unidad de instalación y vuelve a intentarlo.");
-                    case Issue.Damaged: return T("Verification failed. Use an intact copy of the installer.", "La verificación falló. Usa una copia intacta del instalador.");
-                    case Issue.Path: return T("Check for links or unusually long file paths in the installation folder.", "Comprueba si hay enlaces o rutas demasiado largas en la carpeta de instalación.");
-                    case Issue.Changed: return T("A different copy exists here. Move it to a backup folder first.", "Hay una copia diferente. Muévela antes a una carpeta de respaldo.");
-                    case Issue.Shortcut: return T("The desktop shortcut is unavailable. Try again without it.", "No se pudo crear el acceso directo. Inténtalo sin marcar esa opción.");
-                    default: return T("Check folder permissions and close programs using these files.", "Revisa los permisos y cierra los programas que estén usando estos archivos.");
+                    case Issue.Running: return T("Close CoffeePort before trying again.", SetupStrings.CloseRunning);
+                    case Issue.Space: return T("Free up space on the installation drive and try again.", SetupStrings.FreeSpace);
+                    case Issue.Damaged: return T("Verification failed. Use an intact copy of the installer.", SetupStrings.DamagedPackage);
+                    case Issue.Path: return T("Check for links or unusually long file paths in the installation folder.", SetupStrings.UnavailablePath);
+                    case Issue.Changed: return T("A different copy exists here. Move it to a backup folder first.", SetupStrings.ChangedFiles);
+                    case Issue.Shortcut: return T("The desktop shortcut is unavailable. Try again without it.", SetupStrings.ShortcutUnavailable);
+                    default: return T("Check folder permissions and close programs using these files.", SetupStrings.Permissions);
                 }
             }
             if (state == State.Done)
             {
                 if (Remove) return engine.Retained ?
-                    T("Changed or additional files were kept.", "Se conservaron los archivos modificados o adicionales.") :
-                    T("Your projects are still in their original folders.", "Tus proyectos siguen en sus carpetas originales.");
-                return T("All application files passed verification.", "Se han verificado todos los archivos de la aplicación.");
+                    T("Changed or additional files were kept.", SetupStrings.PreserveChangedFiles) :
+                    T("Your projects are still in their original folders.", SetupStrings.PreserveProjects);
+                return T("All application files passed verification.", SetupStrings.VerificationPassed);
             }
-            if (Remove) return T("Only this version will be removed. Your projects will be kept.",
-                                  "Solo se quitará esta versión. Se conservarán tus proyectos.");
-            return T("Install CoffeePort and its tools offline for this Windows account.",
-                     "Instala CoffeePort y sus herramientas sin conexión para tu cuenta.");
+            if (Remove) return T("Only this version will be removed. Your projects will be kept.", SetupStrings.RemovalDescription);
+            return T("Install CoffeePort and its tools offline for this Windows account.", SetupStrings.InstallDescription);
         }
 
         private string Status()
         {
-            if (engine.Stop && !committed) return T("Cancelling…", "Cancelando…");
+            if (engine.Stop && !committed) return T("Cancelling…", SetupStrings.Cancelling);
             switch (phase)
             {
-                case Phase.Extract: return T("Unpacking files", "Extrayendo archivos");
-                case Phase.Verify: return T("Verifying files", "Verificando archivos");
-                case Phase.Finish: return T("Finishing installation", "Completando la instalación");
-                case Phase.Remove: return T("Removing application files", "Quitando archivos de la aplicación");
-                default: return T("Checking files", "Comprobando archivos");
+                case Phase.Extract: return T("Unpacking files", SetupStrings.Unpacking);
+                case Phase.Verify: return T("Verifying files", SetupStrings.Verifying);
+                case Phase.Finish: return T("Finishing installation", SetupStrings.Finishing);
+                case Phase.Remove: return T("Removing application files", SetupStrings.RemovingFiles);
+                default: return T("Checking files", SetupStrings.Checking);
             }
         }
 
@@ -312,16 +310,16 @@ namespace CoffeePortSetup
             es.Selected = spanish;
             en.Invalidate();
             es.Invalidate();
-            shortcut.Text = T("  Create a desktop shortcut", "  Crear un acceso directo en el escritorio");
+            shortcut.Text = T("  Create a desktop shortcut", SetupStrings.DesktopShortcut);
             shortcut.Visible = !Remove && !busy && !done;
             cancel.Visible = !(Remove && done);
             cancel.Enabled = !busy || (!committed && !engine.Stop);
-            cancel.Text = done || state == State.Failed ? T("Close", "Cerrar") : T("Cancel", "Cancelar");
+            cancel.Text = done || state == State.Failed ? T("Close", SetupStrings.Close) : T("Cancel", SetupStrings.Cancel);
             go.Enabled = !busy;
             go.Destructive = Remove && !done;
-            go.Text = state == State.Failed ? T("Try again", "Reintentar") :
-                      done ? (Remove ? T("Close", "Cerrar") : T("Open CoffeePort", "Abrir CoffeePort")) :
-                      Remove ? T("Uninstall", "Desinstalar") : T("Install", "Instalar");
+            go.Text = state == State.Failed ? T("Try again", SetupStrings.Retry) :
+                      done ? (Remove ? T("Close", SetupStrings.Close) : T("Open CoffeePort", SetupStrings.Open)) :
+                      Remove ? T("Uninstall", SetupStrings.Uninstall) : T("Install", SetupStrings.Install);
             if (busy) go.Text = progress.ToString(CultureInfo.InvariantCulture) + " %";
             CancelButton = Remove && done ? go : cancel;
             AccessibleDescription = TitleLine() + ". " + (busy ? Status() : Description());
@@ -342,7 +340,7 @@ namespace CoffeePortSetup
                     }
                     catch (Exception)
                     {
-                        MessageBox.Show(this,T("Could not open CoffeePort.", "No se pudo abrir CoffeePort."), Engine.Product);
+                        MessageBox.Show(this,T("Could not open CoffeePort.", SetupStrings.LaunchFailed), Engine.Product);
                         return;
                     }
                 }
@@ -419,7 +417,7 @@ namespace CoffeePortSetup
             Write(g, TitleLine(), heading, R(34,93,582,47), state == State.Failed ? Theme.Red : Theme.White);
             Write(g, Description(), body, R(34,141,582,32), Theme.Gray);
             Theme.Box(g, Theme.Card, R(34,191,582,78), Px(11));
-            Write(g, T("Application folder", "Carpeta de la aplicación"), label, R(50,201,316,26), Theme.Accent);
+            Write(g, T("Application folder", SetupStrings.ApplicationFolder), label, R(50,201,316,26), Theme.Accent);
             var culture = CultureInfo.GetCultureInfo(spanish ? "es-ES" : "en-US");
             Write(g, (engine.Size / 1048576d).ToString("N1", culture) + " MiB", small, R(370,201,229,26), Theme.Gray, true);
             Write(g, Engine.Root, body, R(50,229,549,28), Theme.White, false, true);
@@ -431,8 +429,8 @@ namespace CoffeePortSetup
             }
             else if (Remove || state == State.Done)
             {
-                string line = Remove ? T("Other versions are kept.", "Se mantienen las demás versiones.") :
-                    T("You can now open CoffeePort or close this installer.", "Ya puedes abrir CoffeePort o cerrar este instalador.");
+                string line = Remove ? T("Other versions are kept.", SetupStrings.OtherVersions) :
+                    T("You can now open CoffeePort or close this installer.", SetupStrings.LaunchOrClose);
                 Write(g, line, body, R(35,284,573,34), Theme.Gray);
             }
             Write(g, "Windows   /   x64", small, R(34,375,275,42), Theme.Gray);

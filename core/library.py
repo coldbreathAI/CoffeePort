@@ -4,6 +4,8 @@ import re
 from html import escape
 from pathlib import Path
 
+from core.locales import spanish
+
 from .build import read, store, write
 from .report import _KINDS, _STYLE, _downloads, _port_version, _size, port_summary
 
@@ -11,7 +13,10 @@ from .report import _KINDS, _STYLE, _downloads, _port_version, _size, port_summa
 def update(output: Path):
     groups = {}
     for f in sorted((output / "Proyectos").glob("*/manifest.json")):
-        if not re.fullmatch(r"(?:[0-9A-F]{16}|Modulo)-v(?:x|\d+)-[a-f0-9]{12}(?:-port02(?:-r[a-f0-9]{12})?)?", f.parent.name):
+        if not re.fullmatch(
+            r"(?:[0-9A-F]{16}|Modulo)-v(?:x|\d+)-[a-f0-9]{12}(?:-port02(?:-r[a-f0-9]{12})?)?",
+            f.parent.name,
+        ):
             continue
         if not (f.parent / "Informe.html").is_file():
             continue
@@ -30,15 +35,16 @@ def update(output: Path):
                 continue
             key = (
                 "00050000" + tid[8:]
-                if kind in ("base", "update", "dlc") and re.fullmatch("[A-F0-9]{16}", tid)
+                if kind in ("base", "update", "dlc")
+                and re.fullmatch("[A-F0-9]{16}", tid)
                 else f.parent.name
             )
             tr = meta.get("translation") or {}
-            stage = "Datos preparados"
+            stage = spanish("reports", "library.prepared")
             if tr.get("arm64") and (f.parent / "Codigo/libgamecode.a").is_file():
-                stage = "Biblioteca ARM64"
+                stage = spanish("reports", "library.arm64")
             elif tr.get("files") and (f.parent / "Codigo/funcs.h").is_file():
-                stage = "Código C"
+                stage = spanish("reports", "library.generated_code")
             port = port_summary(meta, f.parent)
             if port:
                 if port["status"] != "ready":
@@ -46,7 +52,9 @@ def update(output: Path):
                 stage = port["stage"]
                 for field in ("zip", "update_zip", "diagnostic", "trace"):
                     if port[field]:
-                        port[field] = (f.parent / port[field]).relative_to(output).as_posix()
+                        port[field] = (
+                            (f.parent / port[field]).relative_to(output).as_posix()
+                        )
             notices = meta.get("warnings") or []
             if not isinstance(notices, list):
                 notices = []
@@ -61,15 +69,33 @@ def update(output: Path):
                     "version": version,
                     "stage": stage,
                     "port": port,
-                    "warnings": [n for n in notices if isinstance(n, str) and n != port.get("message")],
+                    "warnings": [
+                        n
+                        for n in notices
+                        if isinstance(n, str) and n != port.get("message")
+                    ],
                     "bytes": size,
-                    "report": f.with_name("Informe.html").relative_to(output).as_posix(),
+                    "report": f.with_name("Informe.html")
+                    .relative_to(output)
+                    .as_posix(),
                 }
             )
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OverflowError,
+        ):
             continue
     for group in groups.values():
-        group.sort(key=lambda t: ({"base": 0, "update": 1, "dlc": 2}.get(t["kind"], 3), -(t["version"] or 0)))
+        group.sort(
+            key=lambda t: (
+                {"base": 0, "update": 1, "dlc": 2}.get(t["kind"], 3),
+                -(t["version"] or 0),
+            )
+        )
     store(output / "Biblioteca.json", groups)
     blocks = []
     for group in sorted(groups.values(), key=lambda g: g[0]["title"].casefold()):
@@ -78,33 +104,50 @@ def update(output: Path):
         for t in group:
             version = f" · v{t['version']}" if t["version"] is not None else ""
             port = t["port"]
-            state = {"ready": "ok", "pending": "attention", "error": "error"}.get(port.get("status"), "")
+            state = {"ready": "ok", "pending": "attention", "error": "error"}.get(
+                port.get("status"), ""
+            )
             stage = t["stage"]
             if port.get("version"):
                 stage += " · " + _port_version(port["version"])
             detail = ""
             if port.get("author"):
-                detail += f'<p class="hint">Autor del port · {escape(port["author"])}</p>'
+                detail += spanish("reports", "library.author", escape(port["author"]))
             if port.get("progress"):
-                detail += f'<p class="hint">Última etapa completada · {escape(port["progress"])}</p>'
+                detail += spanish(
+                    "reports", "library.last_stage", escape(port["progress"])
+                )
             if port.get("message"):
                 detail += f'<p class="hint">{escape(port["message"])}</p>'
             if t["warnings"]:
                 count = len(t["warnings"])
-                label = "1 aviso" if count == 1 else f"{count} avisos"
+                label = (
+                    spanish("reports", "library.warning")
+                    if count == 1
+                    else spanish("reports", "library.warnings", count)
+                )
                 notes = "".join(f"<li>{escape(text)}</li>" for text in t["warnings"])
                 detail += (
                     f'<details class="advice"><summary class="attention">{label}</summary>'
                     f'<ul class="hint">{notes}</ul></details>'
                 )
             rows.append(
-                f'<div class="item"><div><strong>{_KINDS.get(t["kind"], "Otro contenido")}{version}</strong>'
-                f'<div class="meta"><code>{escape(t["title_id"])}</code> {_size(t["bytes"])}</div></div>'
-                f'<span class="{state}">{stage}</span><a href="{t["report"]}">Ver informe ↗</a></div>'
-                f"{detail}{_downloads(port)}"
+                spanish(
+                    "reports",
+                    "library.item",
+                    _KINDS.get(t["kind"], spanish("reports", "library.other_content")),
+                    version,
+                    escape(t["title_id"]),
+                    _size(t["bytes"]),
+                    state,
+                    stage,
+                    t["report"],
+                    detail,
+                    _downloads(port),
+                )
             )
         extra = (
-            '<p class="attention">Falta el juego base en esta biblioteca.</p>'
+            spanish("reports", "library.missing_game")
             if main["kind"] in ("update", "dlc")
             else ""
         )
@@ -122,12 +165,5 @@ def update(output: Path):
 """
     write(
         output / "Biblioteca.html",
-        f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
-<title>Biblioteca · CoffeePort</title><style>{_STYLE}{css}</style></head>
-<body><main><header><div class="brand">CoffeePort<span>Wii U → Switch 2</span></div><a href="Biblioteca.json">Ver índice JSON ↗</a></header>
-<div class="kicker">Procesamiento local</div><h1>Biblioteca</h1>
-<p class="hint">Cada versión se conserva por separado. Los ports listos ofrecen un ZIP para la microSD.
-La biblioteca ARM64 es una fase intermedia de compilación.</p>
-{"".join(blocks)}</main></body></html>""",
+        spanish("reports", "library.page", _STYLE, css, "".join(blocks)),
     )

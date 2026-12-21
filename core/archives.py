@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from lzma import LZMAError
 from pathlib import Path
 
+from core.locales import spanish
+
 from .volumes import identify
 
 _RESERVED = re.compile(
@@ -97,9 +99,13 @@ def _validate(entries, root: Path) -> list[_Member]:
                 for part in parts
             )
         ):
-            raise RuntimeError(f"Ruta no válida dentro del archivo: {name!r}.")
+            raise RuntimeError(
+                spanish("diagnostics", "archives.invalid_path", f"{name!r}")
+            )
         if item.size < 0 or (item.directory and item.size):
-            raise RuntimeError(f"Tamaño no válido en {name!r}.")
+            raise RuntimeError(
+                spanish("diagnostics", "archives.invalid_size", f"{name!r}")
+            )
         key = ""
         for i, part in enumerate(parts):
             key += "/" + unicodedata.normalize("NFC", part).casefold()
@@ -108,19 +114,23 @@ def _validate(entries, root: Path) -> list[_Member]:
             if key in seen:
                 previous, was_dir, explicit = seen[key]
                 if previous != part or was_dir != directory or (last and explicit):
-                    raise RuntimeError(f"Rutas duplicadas o incompatibles en {name!r}.")
+                    raise RuntimeError(
+                        spanish("diagnostics", "archives.duplicate_path", f"{name!r}")
+                    )
                 if not last:
                     continue
             seen[key] = (part, directory, last)
             if len(seen) > 500_000:
-                raise RuntimeError("El archivo contiene más de 500 000 rutas.")
+                raise RuntimeError(spanish("diagnostics", "archives.too_many_paths"))
         item.name = name
         members.append(item)
         total += item.size
     if not any(not item.directory for item in members):
-        raise RuntimeError("El archivo está vacío o solo contiene carpetas.")
+        raise RuntimeError(spanish("diagnostics", "archives.no_files"))
     if total > shutil.disk_usage(root).free:
-        raise RuntimeError(f"Falta espacio para extraer {total / 1024**3:.2f} GiB.")
+        raise RuntimeError(
+            spanish("diagnostics", "archives.space", f"{total / 1024**3:.2f}")
+        )
     return members
 
 
@@ -143,18 +153,26 @@ def _archive_members(entries):
 def _zip_members(archive: zipfile.ZipFile):
     for info in archive.infolist():
         if info.flag_bits & 1:
-            raise RuntimeError("El ZIP está protegido. Extráelo antes de importarlo.")
+            raise RuntimeError(spanish("diagnostics", "archives.protected_zip"))
         mode = stat.S_IFMT(info.external_attr >> 16)
         if mode not in (0, stat.S_IFREG, stat.S_IFDIR) or info.external_attr & _REPARSE:
             raise RuntimeError(
-                f"El ZIP contiene un enlace o archivo especial: {info.orig_filename!r}."
+                spanish(
+                    "diagnostics",
+                    "archives.zip_special_entry",
+                    f"{info.orig_filename!r}",
+                )
             )
         directory = info.orig_filename.endswith(("/", "\\")) or bool(
             info.external_attr & 0x10
         )
         if mode and directory != (mode == stat.S_IFDIR):
             raise RuntimeError(
-                f"Tipo de entrada ZIP incoherente: {info.orig_filename!r}."
+                spanish(
+                    "diagnostics",
+                    "archives.inconsistent_zip_entry",
+                    f"{info.orig_filename!r}",
+                )
             )
         yield _Member(info.orig_filename, directory, info.file_size, info=info)
 
@@ -163,7 +181,7 @@ def _tar_members(archive):
     for info in archive:
         if not (info.isfile() or info.isdir()) or info.issparse():
             raise RuntimeError(
-                f"El TAR contiene un enlace o archivo especial: {info.name!r}."
+                spanish("diagnostics", "archives.tar_member", f"{info.name!r}")
             )
         yield _Member(info.name, info.isdir(), info.size, info=info)
 
@@ -196,10 +214,7 @@ def _pipe(program: Path, source: Path, *args):
             proc.kill()
             raise
         if proc.wait():
-            raise RuntimeError(
-                "7-Zip no pudo leer el archivo. Comprueba la integridad, "
-                "la contraseña y que estén todas las partes juntas."
-            )
+            raise RuntimeError(spanish("diagnostics", "archives.list_failed"))
 
 
 def _seven_members(stream):
@@ -207,7 +222,7 @@ def _seven_members(stream):
     while True:
         raw = stream.readline(65537)
         if len(raw) > 65536:
-            raise RuntimeError("La lista de 7-Zip contiene una línea demasiado larga.")
+            raise RuntimeError(spanish("diagnostics", "archives.listing_line_too_long"))
         line = raw.rstrip(b"\r\n").decode("utf-8")
         if line:
             key, sep, value = line.partition(" = ")
@@ -217,16 +232,14 @@ def _seven_members(stream):
                 or (not fields and key != "Path")
                 or len(fields) >= 128
             ):
-                raise RuntimeError("La lista de 7-Zip tiene datos ambiguos.")
+                raise RuntimeError(spanish("diagnostics", "archives.ambiguous_listing"))
             fields[key] = value
             continue
         if fields:
             name = fields["Path"]
             attrs = fields.get("Attributes", "").split()
             if fields.get("Encrypted") == "+":
-                raise RuntimeError(
-                    "El archivo está protegido. Extráelo antes de importarlo."
-                )
+                raise RuntimeError(spanish("diagnostics", "archives.protected_archive"))
             if (
                 any(
                     fields.get(key)
@@ -240,7 +253,9 @@ def _seven_members(stream):
                 )
             ):
                 raise RuntimeError(
-                    f"7-Zip detectó un enlace o archivo especial en {name!r}."
+                    spanish(
+                        "diagnostics", "archives.seven_zip_special_entry", f"{name!r}"
+                    )
                 )
             directory = fields.get("Folder") == "+" or any(
                 "D" in a or a.startswith("d") for a in attrs
@@ -250,7 +265,13 @@ def _seven_members(stream):
             if not re.fullmatch(r"[0-9]{1,20}", size) or (
                 crc and not re.fullmatch(r"[\dA-Fa-f]{8}", crc)
             ):
-                raise RuntimeError(f"7-Zip devolvió datos incompletos para {name!r}.")
+                raise RuntimeError(
+                    spanish(
+                        "diagnostics",
+                        "archives.seven_zip_incomplete_entry",
+                        f"{name!r}",
+                    )
+                )
             yield _Member(name, directory, int(size), int(crc, 16) if crc else None)
             fields.clear()
         if not raw:
@@ -290,23 +311,29 @@ def _write(root: Path, members, *, archive=None, stream=None, log=print):
             while remaining:
                 chunk = src.read(min(_CHUNK, remaining))
                 if not chunk:
-                    raise RuntimeError(f"Faltan datos en {item.name!r}.")
+                    raise RuntimeError(
+                        spanish("diagnostics", "archives.truncated", f"{item.name!r}")
+                    )
                 dst.write(chunk)
                 remaining -= len(chunk)
                 written += len(chunk)
                 progress = written * 100 // max(total, 1)
                 if total > 64 << 20 and progress > percent:
                     percent = progress
-                    log(f"Extracción · {progress} %")
+                    log(spanish("diagnostics", "archives.extraction_percent", progress))
                 if item.crc is not None:
                     crc = zlib.crc32(chunk, crc)
             if item.crc is not None and crc != item.crc:
-                raise RuntimeError(f"Error de integridad en {item.name!r}.")
+                raise RuntimeError(
+                    spanish("diagnostics", "archives.integrity", f"{item.name!r}")
+                )
             if archive is not None and src.read(1):
-                raise RuntimeError(f"Sobran datos en {item.name!r}.")
+                raise RuntimeError(
+                    spanish("diagnostics", "archives.excess_data", f"{item.name!r}")
+                )
     if stream is not None and stream.read(1):
         raise RuntimeError(
-            "La extracción de 7-Zip no coincide con su lista de archivos."
+            spanish("diagnostics", "archives.seven_zip_inventory_mismatch")
         )
 
 
@@ -327,9 +354,7 @@ def _decoder_file(parts, dest, log):
         joined = Path(tmp) / "source.bin"
         size = sum(p.stat().st_size for p in parts.parts)
         if size > shutil.disk_usage(dest).free:
-            raise RuntimeError(
-                "Falta espacio para recomponer los volúmenes del archivo."
-            )
+            raise RuntimeError(spanish("diagnostics", "archives.temp_space"))
         with parts.open() as stream, joined.open("xb") as target:
             _copy_stream(stream, target, log)
         yield joined
@@ -347,12 +372,12 @@ def _lzma_chunks(raw):
         if decoder.needs_input:
             block = raw.read(_CHUNK)
             if not block:
-                raise EOFError("El archivo LZMA está incompleto.")
+                raise EOFError(spanish("diagnostics", "archives.incomplete_lzma"))
         data = decoder.decompress(block, max_length=_CHUNK)
         if data:
             yield data
     if decoder.unused_data or raw.read(1):
-        raise ValueError("Sobran datos al final del archivo LZMA.")
+        raise ValueError(spanish("diagnostics", "archives.extra_bytes"))
 
 
 def _copy_chunks(chunks, target, log):
@@ -361,19 +386,21 @@ def _copy_chunks(chunks, target, log):
         if total >= report_at:
             report_at = total + (64 << 20)
             if shutil.disk_usage(Path(target.name).parent).free < len(chunk):
-                raise RuntimeError("Falta espacio para descomprimir el archivo.")
+                raise RuntimeError(spanish("diagnostics", "archives.stream_space"))
             if total:
-                log(f"Extracción · {total // (1 << 20)} MiB")
+                log(
+                    spanish("diagnostics", "archives.extracted_mib", total // (1 << 20))
+                )
         total += len(chunk)
         target.write(chunk)
     if not total:
-        raise RuntimeError("El archivo comprimido está vacío.")
+        raise RuntimeError(spanish("diagnostics", "archives.empty_archive"))
 
 
 def _unpack_wrapper(kind, parts, root, log, sevenzip):
     from .catalog import sniff
 
-    log(f"Extrayendo {parts.primary.name} con {kind}.")
+    log(spanish("diagnostics", "archives.extracting", parts.primary.name, kind))
     if kind == "TAR":
         with parts.open() as raw, tarfile.open(fileobj=raw, mode="r:") as archive:
             members = _validate(_archive_members(_tar_members(archive)), root)
@@ -384,7 +411,9 @@ def _unpack_wrapper(kind, parts, root, log, sevenzip):
         if kind == "Zstandard":
             program = find_sevenzip(sevenzip)
             if not program:
-                raise RuntimeError("No se encontró el lector Zstandard de 7-Zip.")
+                raise RuntimeError(
+                    spanish("diagnostics", "archives.zstandard_reader_missing")
+                )
             with (
                 _decoder_file(parts, root, log) as source,
                 _pipe(program, source, "x", "-so", "-tzstd") as stream,
@@ -430,7 +459,7 @@ def _unpack_wrapper(kind, parts, root, log, sevenzip):
 def _unpack_seven(parts, root, log, sevenzip, expected=None):
     program = find_sevenzip(sevenzip)
     if not program:
-        raise RuntimeError("No se encontró el lector 7-Zip del programa.")
+        raise RuntimeError(spanish("diagnostics", "archives.seven_zip_missing"))
     with _decoder_file(parts, root, log) as file:
         with closing(_seven_listing(program, file)) as listing:
             members = _validate(_archive_members(listing), root)
@@ -438,16 +467,25 @@ def _unpack_seven(parts, root, log, sevenzip, expected=None):
             # Deflate64 and other ZIP codecs not offered by this Python build.
             index = {m.name: m for m in expected}
             if len(members) != len(index):
-                raise RuntimeError("Los índices ZIP y 7-Zip no coinciden.")
+                raise RuntimeError(spanish("diagnostics", "archives.index_mismatch"))
             for m in members:
                 previous = index.get(m.name)
                 if not previous or (previous.directory, previous.size) != (
                     m.directory,
                     m.size,
                 ):
-                    raise RuntimeError("Los índices ZIP y 7-Zip no coinciden.")
+                    raise RuntimeError(
+                        spanish("diagnostics", "archives.index_mismatch")
+                    )
                 m.crc = previous.info.CRC
-        log(f"Extrayendo {parts.primary.name} con 7-Zip ({len(members)} entradas).")
+        log(
+            spanish(
+                "diagnostics",
+                "archives.extracting_seven_zip",
+                parts.primary.name,
+                len(members),
+            )
+        )
         with _pipe(program, file, "x", "-so") as stream:
             _write(root, members, stream=stream, log=log)
 
@@ -463,9 +501,11 @@ def unpack(source: Path, dest: Path, log=print, sevenzip=None) -> None:
         try:
             kind = _sniff(parts)
         except ValueError as exc:
-            raise RuntimeError(f"Formato no reconocido. {exc}") from exc
+            raise RuntimeError(
+                spanish("diagnostics", "archives.unsupported", exc)
+            ) from exc
         if kind not in (*WRAPPERS, "ZIP", "7z", "RAR"):
-            raise RuntimeError("Formato de archivo comprimido no reconocido.")
+            raise RuntimeError(spanish("diagnostics", "archives.unsupported_type"))
         dest.mkdir(parents=True, exist_ok=True)
         if (
             dest.is_symlink()
@@ -473,7 +513,7 @@ def unpack(source: Path, dest: Path, log=print, sevenzip=None) -> None:
             or any(dest.iterdir())
         ):
             raise RuntimeError(
-                "La carpeta temporal debe estar vacía y no ser un enlace."
+                spanish("diagnostics", "archives.invalid_temp_directory")
             )
         with tempfile.TemporaryDirectory(prefix=".import-", dir=dest) as tmp:
             root = Path(tmp)
@@ -490,7 +530,12 @@ def unpack(source: Path, dest: Path, log=print, sevenzip=None) -> None:
                     )
                     if all(member.info.compress_type in codecs for member in members):
                         log(
-                            f"Extrayendo {source.name} con ZIP ({len(members)} entradas)."
+                            spanish(
+                                "diagnostics",
+                                "archives.extracting_zip",
+                                source.name,
+                                len(members),
+                            )
                         )
                         _write(root, members, archive=archive, log=log)
                     else:
@@ -498,9 +543,7 @@ def unpack(source: Path, dest: Path, log=print, sevenzip=None) -> None:
             else:
                 _unpack_seven(parts, root, log, sevenzip)
             if before != identify(source).snapshot():
-                raise RuntimeError(
-                    "El archivo de entrada cambió durante la extracción."
-                )
+                raise RuntimeError(spanish("diagnostics", "archives.file_changed"))
             for path in root.iterdir():
                 path.rename(dest / path.name)
     except InterruptedError:
@@ -516,6 +559,5 @@ def unpack(source: Path, dest: Path, log=print, sevenzip=None) -> None:
         NotImplementedError,
     ) as exc:
         raise RuntimeError(
-            f"No se pudo extraer {source.name}. Comprueba el formato, los permisos "
-            f"y el espacio disponible. Detalle: {exc}"
+            spanish("diagnostics", "archives.read_failed", source.name, exc)
         ) from exc

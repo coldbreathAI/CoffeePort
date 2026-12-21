@@ -56,7 +56,7 @@ MAIN = r"""
 int main(int argc, char** argv) {
     assert(argc>=2);
     nexo_base_path=argv[1];
-    static_assert(coffee_game_dir::valid_folder("Épisode II + III"));
+    static_assert(coffee_game_dir::valid_folder("Episode Ω II + III"));
     static_assert(!coffee_game_dir::valid_folder("a\\b"));
     static_assert(!coffee_game_dir::valid_folder(" "));
     static_assert(!coffee_game_dir::valid_folder("foo/../bar"));

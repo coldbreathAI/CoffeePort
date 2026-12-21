@@ -1,19 +1,18 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "labels": {
+    "included": "Included in the engine",
+    "matched": "Matches in previous reports",
+    "repeated": "Previously seen after the fix · needs review"
+  },
   "entries": [
     {
       "id": "branch_02836388",
       "scope": "mario",
       "since": "0.1.1",
       "kind": "repair",
-      "title": {
-        "en": "First level crash in Mario + Luigi U",
-        "es": "Cierre en el primer nivel de Mario + Luigi U"
-      },
-      "detail": {
-        "en": "The translator now follows all 16 branches in a partially missed jump table. This diagnosis requires the European v0 release and the matching return address.",
-        "es": "El traductor reconoce los 16 destinos de una tabla de saltos que leía de forma incompleta. El diagnóstico exige la edición europea v0 y la dirección de retorno correspondiente."
-      },
+      "title": "First level crash in Mario + Luigi U",
+      "detail": "The translator now follows all 16 branches in a partially missed jump table. This diagnosis requires the European v0 release and the matching return address.",
       "test": "tests.test_jump_tables.TestJumpTables.test_scheduled_dispatch_emits_all_sixteen_cases"
     },
     {
@@ -21,14 +20,8 @@
       "scope": "mario",
       "since": "0.1.2",
       "kind": "repair",
-      "title": {
-        "en": "Dim characters in Mario + Luigi U",
-        "es": "Personajes apagados en Mario + Luigi U"
-      },
-      "detail": {
-        "en": "The engine copies GX2 0x823 lighting textures as floating-point colour data. Treating them as depth data had caused it to skip the copies.",
-        "es": "El motor copia las texturas de iluminación GX2 0x823 como datos de color en coma flotante. Antes las confundía con datos de profundidad y omitía las copias."
-      },
+      "title": "Dim characters in Mario + Luigi U",
+      "detail": "The engine copies GX2 0x823 lighting textures as floating-point colour data. Treating them as depth data had caused it to skip the copies.",
       "test": "tests.test_session_report.SessionReportTest.test_group_across_sessions"
     },
     {
@@ -36,14 +29,8 @@
       "scope": "mario",
       "since": "0.1.2",
       "kind": "improvement",
-      "title": {
-        "en": "Map loading in Mario + Luigi U",
-        "es": "Carga del mapa de Mario + Luigi U"
-      },
-      "detail": {
-        "en": "Faster text scans apply only when the translated routines match the tested version. If the code differs, the original loops remain intact.",
-        "es": "La lectura rápida de texto solo se activa cuando las rutinas traducidas coinciden con la versión comprobada. Si el código cambia, se conservan los bucles originales."
-      },
+      "title": "Map loading in Mario + Luigi U",
+      "detail": "Faster text scans apply only when the translated routines match the tested version. If the code differs, the original loops remain intact.",
       "test": null
     },
     {
@@ -51,14 +38,8 @@
       "scope": "mario",
       "since": "0.1.2",
       "kind": "improvement",
-      "title": {
-        "en": "Repeated background uploads",
-        "es": "Transferencias repetidas del fondo"
-      },
-      "detail": {
-        "en": "The engine checks the entire read-only texture before reusing it. It uploads a fresh copy if the contents change and excludes shared surfaces and render targets.",
-        "es": "El motor comprueba la textura de solo lectura completa antes de reutilizarla. Si cambia, vuelve a enviarla a la GPU. Excluye las superficies compartidas y los destinos de dibujo."
-      },
+      "title": "Repeated background uploads",
+      "detail": "The engine checks the entire read-only texture before reusing it. It uploads a fresh copy if the contents change and excludes shared surfaces and render targets.",
       "test": null
     },
     {
@@ -66,14 +47,8 @@
       "scope": "auto",
       "since": "0.4.2",
       "kind": "repair",
-      "title": {
-        "en": "Crash while opening the Wii U error viewer",
-        "es": "Cierre al abrir el visor de errores de Wii U"
-      },
-      "detail": {
-        "en": "The engine provides the error viewer function requested at startup. The log must show the exact missing function and a matching failed call before the first frame.",
-        "es": "El motor incluye la función del visor de errores que el juego solicita al arrancar. El registro debe identificar esa función ausente y la llamada fallida antes del primer fotograma."
-      },
+      "title": "Crash while opening the Wii U error viewer",
+      "detail": "The engine provides the error viewer function requested at startup. The log must show the exact missing function and a matching failed call before the first frame.",
       "test": "tests.test_dynamic_repair.DynamicDiagnosis.test_exact_export_and_startup_fault_deduplicated"
     },
     {
@@ -81,14 +56,8 @@
       "scope": "auto",
       "since": "0.4.3",
       "kind": "improvement",
-      "title": {
-        "en": "Services requested at run time",
-        "es": "Servicios solicitados durante la partida"
-      },
-      "detail": {
-        "en": "The build checks that the error viewer and keyboard functions are registered even when the game requests them only after launch. Unresolved libraries still block the build.",
-        "es": "CoffeePort comprueba que las funciones del visor de errores y del teclado estén registradas aunque el juego las pida después de arrancar. Si falta una biblioteca necesaria, detiene la compilación."
-      },
+      "title": "Services requested at run time",
+      "detail": "The build checks that the error viewer and keyboard functions are registered even when the game requests them only after launch. Unresolved libraries still block the build.",
       "test": "tests.test_linked_services.LinkedServices.test_missing_registration_is_detected_even_when_function_exists"
     },
     {
@@ -96,14 +65,8 @@
       "scope": "auto",
       "since": "0.4.3",
       "kind": "improvement",
-      "title": {
-        "en": "H.264 cutscenes",
-        "es": "Cinemáticas en H.264"
-      },
-      "detail": {
-        "en": "The engine decodes supported progressive 8-bit H.264 video locally and delivers frames in the format expected by Wii U games. It can reorder frames for buffered playback.",
-        "es": "El motor decodifica localmente vídeo H.264 progresivo de 8 bits compatible y entrega los fotogramas en el formato que espera el juego. Puede reordenarlos cuando la reproducción usa un búfer."
-      },
+      "title": "H.264 cutscenes",
+      "detail": "The engine decodes supported progressive 8-bit H.264 video locally and delivers frames in the format expected by Wii U games. It can reorder frames for buffered playback.",
       "test": null
     },
     {
@@ -111,14 +74,8 @@
       "scope": "auto",
       "since": "0.4.3",
       "kind": "improvement",
-      "title": {
-        "en": "Save folders and file operations",
-        "es": "Carpetas de guardado y operaciones de archivo"
-      },
-      "detail": {
-        "en": "The engine handles asynchronous file requests and reports free space for saves. Each title has a separate save folder. A successful write alone cannot confirm a complete save.",
-        "es": "El motor procesa solicitudes de archivo en segundo plano e informa del espacio libre para guardar. Cada título tiene su carpeta de partidas. Una escritura correcta por sí sola no confirma un guardado completo."
-      },
+      "title": "Save folders and file operations",
+      "detail": "The engine handles asynchronous file requests and reports free space for saves. Each title has a separate save folder. A successful write alone cannot confirm a complete save.",
       "test": null
     },
     {
@@ -126,14 +83,8 @@
       "scope": "auto",
       "since": "0.4.3",
       "kind": "improvement",
-      "title": {
-        "en": "Audio mixing and effects",
-        "es": "Mezcla y efectos de sonido"
-      },
-      "detail": {
-        "en": "The mixer handles voice callbacks and multichannel output at 32 and 48 kHz. Room effects approximate the original reverb.",
-        "es": "El mezclador gestiona las notificaciones de cada fuente de sonido y la salida multicanal a 32 y 48 kHz. Los efectos de ambiente reproducen la reverberación de forma aproximada."
-      },
+      "title": "Audio mixing and effects",
+      "detail": "The mixer handles voice callbacks and multichannel output at 32 and 48 kHz. Room effects approximate the original reverb.",
       "test": null
     },
     {
@@ -141,14 +92,8 @@
       "scope": "auto",
       "since": "0.4.3",
       "kind": "improvement",
-      "title": {
-        "en": "GamePad and Pro Controller input",
-        "es": "Controles de GamePad y mando Pro"
-      },
-      "detail": {
-        "en": "The build checks which controller services the game uses. A compatible title can use the Pro Controller layout or show the GamePad on the same screen with touch or pointer input.",
-        "es": "CoffeePort comprueba los servicios de mando que usa el juego. En títulos compatibles se puede elegir el mando Pro o mostrar el GamePad en la misma pantalla con control táctil o por puntero."
-      },
+      "title": "GamePad and Pro Controller input",
+      "detail": "The build checks which controller services the game uses. A compatible title can use the Pro Controller layout or show the GamePad on the same screen with touch or pointer input.",
       "test": "tests.test_runtime_binding.RuntimeBinding.test_controller_selection_and_layout_zip"
     },
     {
@@ -159,14 +104,8 @@
         "mario": "0.1.4"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Shader preparation before play",
-        "es": "Preparación de shaders antes de jugar"
-      },
-      "detail": {
-        "en": "CoffeePort includes compatible shaders from the game. The console can compile pending shaders before launch and reuse its cache per title. New effects may still cause brief pauses.",
-        "es": "CoffeePort incluye los shaders compatibles del juego. La consola puede compilar los pendientes antes de jugar y reutilizar la caché de cada título. Los efectos nuevos aún pueden causar pausas."
-      },
+      "title": "Shader preparation before play",
+      "detail": "CoffeePort includes compatible shaders from the game. The console can compile pending shaders before launch and reuse its cache per title. New effects may still cause brief pauses.",
       "test": "tests.test_shader_prep.Shaders.test_different_stage_hashes_and_packed_records"
     },
     {
@@ -177,14 +116,8 @@
         "mario": "0.1.4"
       },
       "kind": "improvement",
-      "title": {
-        "en": "New effects during play",
-        "es": "Efectos nuevos durante la partida"
-      },
-      "detail": {
-        "en": "When both shader stages are new, the engine queues them together and waits for both before drawing. It reuses a prepared variant only when its key matches.",
-        "es": "Cuando las dos etapas de un shader son nuevas, el motor las pone en cola juntas y espera a que ambas terminen antes de dibujar. Solo reutiliza una variante preparada si coincide su clave."
-      },
+      "title": "New effects during play",
+      "detail": "When both shader stages are new, the engine queues them together and waits for both before drawing. It reuses a prepared variant only when its key matches.",
       "test": "tests.test_shader_report.ShaderReportTests.test_prepared_usage_is_cumulative_and_excludes_unseen_variants"
     },
     {
@@ -195,14 +128,8 @@
         "mario": "0.1.4"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Texture queries without a sampler",
-        "es": "Consultas de textura sin muestreador"
-      },
-      "detail": {
-        "en": "The renderer binds the texture even when the shader only queries its properties and does not specify a sampler.",
-        "es": "El motor gráfico enlaza la textura aunque el shader solo consulte sus propiedades y no indique un muestreador."
-      },
+      "title": "Texture queries without a sampler",
+      "detail": "The renderer binds the texture even when the shader only queries its properties and does not specify a sampler.",
       "test": null
     },
     {
@@ -213,14 +140,8 @@
         "mario": "0.1.4"
       },
       "kind": "improvement",
-      "title": {
-        "en": "GPU memory and shader checks",
-        "es": "Memoria de la GPU y comprobación de shaders"
-      },
-      "detail": {
-        "en": "The graphics queue has more temporary memory. The engine checks shader binaries and resource limits before use. The cause of a particular GPU crash still needs separate evidence.",
-        "es": "La cola gráfica dispone de más memoria temporal. El motor comprueba los shaders compilados y los límites de recursos antes de usarlos. Determinar la causa de un cierre de la GPU requiere pruebas adicionales."
-      },
+      "title": "GPU memory and shader checks",
+      "detail": "The graphics queue has more temporary memory. The engine checks shader binaries and resource limits before use. The cause of a particular GPU crash still needs separate evidence.",
       "test": null
     },
     {
@@ -231,14 +152,8 @@
         "mario": "0.1.4"
       },
       "kind": "diagnostic",
-      "title": {
-        "en": "Graphics failures and shader pauses",
-        "es": "Fallos gráficos y pausas por shaders"
-      },
-      "detail": {
-        "en": "The report separates shader work, graphics queue faults and renderer stops. A long shader pause alone cannot establish what caused a crash.",
-        "es": "El informe distingue el tiempo dedicado a shaders, los fallos de la cola gráfica y las interrupciones del renderizado. Una pausa larga por sí sola no permite atribuirle un cierre."
-      },
+      "title": "Graphics failures and shader pauses",
+      "detail": "The report separates shader work, graphics queue faults and renderer stops. A long shader pause alone cannot establish what caused a crash.",
       "test": "tests.test_shader_report.ShaderReportTests.test_no_fault_inferred_from_renderer_abort_or_shader_time"
     },
     {
@@ -246,14 +161,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "repair",
-      "title": {
-        "en": "Missing files or mismatched game data",
-        "es": "Archivos ausentes o datos de otra edición"
-      },
-      "detail": {
-        "en": "When the log reports a missing or mismatched game executable, CoffeePort looks for a verified full installation of the same edition. An update alone cannot restore game files.",
-        "es": "Si el registro indica que falta el ejecutable del juego o que no coincide, CoffeePort busca una instalación completa verificada de la misma edición. Una actualización por sí sola no recupera los archivos del juego."
-      },
+      "title": "Missing files or mismatched game data",
+      "detail": "When the log reports a missing or mismatched game executable, CoffeePort looks for a verified full installation of the same edition. An update alone cannot restore game files.",
       "test": "tests.test_review.CheckRepair.test_missing_game_data_requires_full_not_update"
     },
     {
@@ -261,14 +170,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Indirect jumps in translated code",
-        "es": "Saltos indirectos en el código traducido"
-      },
-      "detail": {
-        "en": "The translator checks how the game calculates and uses a jump table address, even when the instructions are far apart. It keeps independent function calls intact.",
-        "es": "El traductor comprueba cómo calcula y usa el juego la dirección de una tabla de saltos, incluso con instrucciones separadas. Conserva las llamadas a funciones independientes."
-      },
+      "title": "Indirect jumps in translated code",
+      "detail": "The translator checks how the game calculates and uses a jump table address, even when the instructions are far apart. It keeps independent function calls intact.",
       "test": "tests.test_jump_tables.TestJumpTables.test_dispatch_requires_matching_address_and_control_flow"
     },
     {
@@ -276,14 +179,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Returning to a saved execution point",
-        "es": "Retorno a un punto de ejecución guardado"
-      },
-      "detail": {
-        "en": "The translator recognises matching setjmp and longjmp routines. It resumes the original call only when the saved stack and return address match an active call.",
-        "es": "El traductor identifica parejas compatibles de setjmp y longjmp. Solo retoma la llamada original si la pila y la dirección de retorno guardadas coinciden con una llamada activa."
-      },
+      "title": "Returning to a saved execution point",
+      "detail": "The translator recognises matching setjmp and longjmp routines. It resumes the original call only when the saved stack and return address match an active call.",
       "test": "tests.test_jump_context.AdaptJump.test_distinct_frames_and_exact_return_across_translation_units"
     },
     {
@@ -291,14 +188,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Memory for large executables",
-        "es": "Memoria para ejecutables grandes"
-      },
-      "detail": {
-        "en": "CoffeePort calculates memory needs from the unpacked program sections and checks for overlaps before linking. It leaves space for the game to allocate memory at run time.",
-        "es": "CoffeePort calcula la memoria a partir de las secciones descomprimidas del programa y comprueba que no se solapen. Reserva espacio para que el juego pueda solicitar memoria durante la ejecución."
-      },
+      "title": "Memory for large executables",
+      "detail": "CoffeePort calculates memory needs from the unpacked program sections and checks for overlaps before linking. It leaves space for the game to allocate memory at run time.",
       "test": "tests.test_rpx_memory.MemoryPlan.test_uses_uncompressed_size_and_counts_nobits"
     },
     {
@@ -306,14 +197,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Large symbol tables",
-        "es": "Tablas de símbolos grandes"
-      },
-      "detail": {
-        "en": "Repeated debug names could exhaust the translation budget. The translator now keeps the names required to resolve calls while checking the size and structure of every entry.",
-        "es": "Los nombres de depuración repetidos podían agotar el espacio disponible. El traductor conserva los nombres necesarios para resolver llamadas y comprueba el tamaño y la estructura de cada entrada."
-      },
+      "title": "Large symbol tables",
+      "detail": "Repeated debug names could exhaust the translation budget. The translator now keeps the names required to resolve calls while checking the size and structure of every entry.",
       "test": "tests.test_large_symbols.LargeSymbols.test_large_local_name_inventory_and_exact_undef"
     },
     {
@@ -321,14 +206,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Unused functions listed as missing",
-        "es": "Funciones sin usar marcadas como ausentes"
-      },
-      "detail": {
-        "en": "Analysis and translation use the same references to identify required functions. An unused declaration is discarded only when the executable provides enough evidence.",
-        "es": "El análisis y la traducción usan las mismas referencias para identificar las funciones necesarias. Solo se descarta una declaración sin uso cuando el ejecutable permite comprobarlo."
-      },
+      "title": "Unused functions listed as missing",
+      "detail": "Analysis and translation use the same references to identify required functions. An unused declaration is discarded only when the executable provides enough evidence.",
       "test": "tests.test_large_symbols.LargeSymbols.test_inspection_and_translation_agree_for_each_symbol_table"
     },
     {
@@ -336,14 +215,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Additional system libraries",
-        "es": "Bibliotecas del sistema adicionales"
-      },
-      "detail": {
-        "en": "CoffeePort reads compressed and padded RPL export tables. It can replace an error viewer or keyboard library only when the engine provides every required function.",
-        "es": "CoffeePort reconoce tablas de exportación RPL comprimidas o con relleno. Solo puede sustituir la biblioteca del visor de errores o del teclado cuando el motor ofrece todas las funciones necesarias."
-      },
+      "title": "Additional system libraries",
+      "detail": "CoffeePort reads compressed and padded RPL export tables. It can replace an error viewer or keyboard library only when the engine provides every required function.",
       "test": "tests.test_large_symbols.LibraryDecision.test_padded_uncompressed_and_compressed_exports"
     },
     {
@@ -351,14 +224,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "diagnostic",
-      "title": {
-        "en": "Build errors and missing services",
-        "es": "Errores de compilación y servicios ausentes"
-      },
-      "detail": {
-        "en": "The report distinguishes a translation failure from missing Wii U services. It lists unresolved functions separately and keeps an intermediate ARM64 library distinct from an installable port.",
-        "es": "El informe distingue un fallo de traducción de la falta de servicios de Wii U. Enumera las funciones pendientes y diferencia una biblioteca ARM64 intermedia de un port instalable."
-      },
+      "title": "Build errors and missing services",
+      "detail": "The report distinguishes a translation failure from missing Wii U services. It lists unresolved functions separately and keeps an intermediate ARM64 library distinct from an installable port.",
       "test": "tests.test_build_presentation.ProjectView.test_only_final_unresolved_imports_count"
     },
     {
@@ -366,14 +233,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Split archives and duplicate jobs",
-        "es": "Archivos divididos y tareas duplicadas"
-      },
-      "detail": {
-        "en": "CoffeePort groups related volumes into a single import and checks the sequence. A missing part must be restored before extraction.",
-        "es": "CoffeePort agrupa las partes de un mismo archivo en una sola importación y comprueba la secuencia. Si falta una parte, hay que recuperarla antes de extraerlo."
-      },
+      "title": "Split archives and duplicate jobs",
+      "detail": "CoffeePort groups related volumes into a single import and checks the sequence. A missing part must be restored before extraction.",
       "test": "tests.test_format_detection.FormatDetection.test_desktop_worker_runs_one_job_for_all_selected_parts"
     },
     {
@@ -381,14 +242,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Damaged conversion files",
-        "es": "Archivos de conversión dañados"
-      },
-      "detail": {
-        "en": "If a saved conversion fails a known integrity check, CoffeePort can retry once in a new revision. It keeps the old project and does not retry unknown errors in a loop.",
-        "es": "Si una conversión guardada falla en una comprobación de integridad conocida, CoffeePort puede repetirla una vez en otra revisión. Conserva el proyecto anterior y evita repetir indefinidamente los fallos desconocidos."
-      },
+      "title": "Damaged conversion files",
+      "detail": "If a saved conversion fails a known integrity check, CoffeePort can retry once in a new revision. It keeps the old project and does not retry unknown errors in a loop.",
       "test": "tests.test_review.CheckRepair.test_no_retry_loop"
     },
     {
@@ -396,14 +251,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "improvement",
-      "title": {
-        "en": "Incomplete projects in a batch",
-        "es": "Proyectos incompletos en un lote"
-      },
-      "detail": {
-        "en": "CoffeePort isolates invalid cached translations so one damaged project does not prevent the remaining games in the batch from being processed.",
-        "es": "CoffeePort aísla las traducciones guardadas que no superan las comprobaciones. Así puede seguir procesando los demás juegos del lote aunque haya un proyecto dañado."
-      },
+      "title": "Incomplete projects in a batch",
+      "detail": "CoffeePort isolates invalid cached translations so one damaged project does not prevent the remaining games in the batch from being processed.",
       "test": "tests.test_import_recovery.ImportRecovery.test_bad_previous_translation_does_not_stop_sibling"
     },
     {
@@ -411,14 +260,8 @@
       "scope": "app",
       "since": "0.4.4",
       "kind": "improvement",
-      "title": {
-        "en": "Interrupted exports",
-        "es": "Exportaciones interrumpidas"
-      },
-      "detail": {
-        "en": "CoffeePort checks the packages before completing the export. If the destination runs out of space or a file fails validation, the previous release remains available.",
-        "es": "CoffeePort comprueba los paquetes antes de completar la exportación. Si falta espacio en el destino o un archivo no supera la validación, se conserva la entrega anterior."
-      },
+      "title": "Interrupted exports",
+      "detail": "CoffeePort checks the packages before completing the export. If the destination runs out of space or a file fails validation, the previous release remains available.",
       "test": "tests.test_delivery.TestDelivery.test_other_volume_out_of_space_keeps_prior_version"
     },
     {
@@ -426,14 +269,8 @@
       "scope": "app",
       "since": "0.4.4",
       "kind": "improvement",
-      "title": {
-        "en": "Late artwork downloads",
-        "es": "Descargas de imágenes tardías"
-      },
-      "detail": {
-        "en": "Artwork loads in the background. If the selection changes, CoffeePort ignores the previous response so it cannot replace the new game's images.",
-        "es": "Las imágenes se cargan en segundo plano. Si cambia la selección, CoffeePort descarta la respuesta anterior para que no sustituya las imágenes del nuevo juego."
-      },
+      "title": "Late artwork downloads",
+      "detail": "Artwork loads in the background. If the selection changes, CoffeePort ignores the previous response so it cannot replace the new game's images.",
       "test": "tests.test_import_screen.ImportScreen.test_slow_artwork_never_blocks_navigation_or_replaces_the_next_title"
     },
     {
@@ -441,14 +278,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "diagnostic",
-      "title": {
-        "en": "Incomplete and mixed console logs",
-        "es": "Registros incompletos o mezclados"
-      },
-      "detail": {
-        "en": "CoffeePort skips files with multiple launches. It checks GPU and shader preparation errors before treating a clean exit as evidence of improvement.",
-        "es": "CoffeePort omite archivos que mezclan varios arranques. Comprueba los errores de GPU y de preparación de shaders antes de interpretar una salida normal como indicio de mejora."
-      },
+      "title": "Incomplete and mixed console logs",
+      "detail": "CoffeePort skips files with multiple launches. It checks GPU and shader preparation errors before treating a clean exit as evidence of improvement.",
       "test": "tests.test_signal_quality.SignalQuality"
     },
     {
@@ -456,14 +287,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "diagnostic",
-      "title": {
-        "en": "Faults that return after an update",
-        "es": "Fallos que reaparecen tras actualizar"
-      },
-      "detail": {
-        "en": "When a fix fails again on the same executable, CoffeePort remembers the recurrence across imports. It checks earlier reports again when the installed rules change.",
-        "es": "Si una corrección falla de nuevo en el mismo ejecutable, CoffeePort recuerda la incidencia aunque importes los registros por separado. Vuelve a evaluar los informes cuando cambian las reglas instaladas."
-      },
+      "title": "Faults that return after an update",
+      "detail": "When a fix fails again on the same executable, CoffeePort remembers the recurrence across imports. It checks earlier reports again when the installed rules change.",
       "test": "tests.test_memory.JournalTest"
     },
     {
@@ -471,14 +296,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "diagnostic",
-      "title": {
-        "en": "Recheck missing Wii U services",
-        "es": "Revisión de funciones pendientes de Wii U"
-      },
-      "detail": {
-        "en": "CoffeePort compares earlier build reports with the installed engine. If it now covers every missing function and accepts the executable, you can retry the project from the library.",
-        "es": "CoffeePort contrasta los informes de compilación con el motor instalado. Si ya incluye todas las funciones que faltaban y acepta el ejecutable, puedes reintentar el proyecto desde la biblioteca."
-      },
+      "title": "Recheck missing Wii U services",
+      "detail": "CoffeePort compares earlier build reports with the installed engine. If it now covers every missing function and accepts the executable, you can retry the project from the library.",
       "test": "tests.test_memory.JournalTest.test_build_recheck_requires_the_actual_missing_services"
     },
     {
@@ -486,14 +305,8 @@
       "scope": "app",
       "since": "0.4.6",
       "kind": "diagnostic",
-      "title": {
-        "en": "Session matching for games with extra libraries",
-        "es": "Identificación de juegos con bibliotecas adicionales"
-      },
-      "detail": {
-        "en": "CoffeePort identifies the game's RPX separately from supporting RPL libraries. When there are several executables, it checks which one is the main program before linking a session to a project.",
-        "es": "CoffeePort distingue el ejecutable RPX de las bibliotecas RPL. Si hay varios ejecutables, comprueba cuál es el principal antes de asociar una sesión al proyecto."
-      },
+      "title": "Session matching for games with extra libraries",
+      "detail": "CoffeePort identifies the game's RPX separately from supporting RPL libraries. When there are several executables, it checks which one is the main program before linking a session to a project.",
       "test": "tests.test_dynamic_repair.DynamicDelivery"
     },
     {
@@ -504,14 +317,8 @@
         "mario": "0.1.5"
       },
       "kind": "repair",
-      "title": {
-        "en": "Crash while binding vertex buffers",
-        "es": "Cierre al preparar los datos de vértices"
-      },
-      "detail": {
-        "en": "The renderer sends one vertex buffer per call to fit the command buffer. The repair requires the precise vertex-size error and a renderer abort on an affected build. Confirm the result on the console.",
-        "es": "El motor envía los búferes de vértices de uno en uno para respetar el espacio de cada orden. La reparación exige el error concreto de tamaño de vértices y el cierre del hilo gráfico en una versión afectada. Falta confirmar el resultado en consola."
-      },
+      "title": "Crash while binding vertex buffers",
+      "detail": "The renderer sends one vertex buffer per call to fit the command buffer. The repair requires the precise vertex-size error and a renderer abort on an affected build. Confirm the result on the console.",
       "test": "tests.test_vertex_commands.VertexCommandTests.test_command_boundaries"
     },
     {
@@ -522,14 +329,8 @@
         "mario": "0.1.5"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Automatic startup and game file checks",
-        "es": "Arranque automático y verificación de archivos"
-      },
-      "detail": {
-        "en": "One bar shows the shader work and the file being read. The first complete check reads the indexed game files. Press B to skip the remaining work or hold X at launch to repeat the full check.",
-        "es": "Una barra muestra el avance de los shaders y el archivo que se está leyendo. La primera comprobación completa lee los archivos del índice. Pulsa B para omitir el resto o mantén X al abrir para repetir la comprobación."
-      },
+      "title": "Automatic startup and game file checks",
+      "detail": "One bar shows the shader work and the file being read. The first complete check reads the indexed game files. Press B to skip the remaining work or hold X at launch to repeat the full check.",
       "test": "tests.test_boot_files.Startup"
     },
     {
@@ -540,14 +341,8 @@
         "mario": "0.1.5"
       },
       "kind": "diagnostic",
-      "title": {
-        "en": "New and cached shader use",
-        "es": "Uso de shaders nuevos y en caché"
-      },
-      "detail": {
-        "en": "Logs distinguish actual matches with new shaders from matches with cached shaders. They also show the elapsed preparation time and the combined work across compiler threads. A failed prediction can be retried from live game data.",
-        "es": "El registro distingue los shaders nuevos que se utilizaron de los ya disponibles en caché. Separa el tiempo transcurrido del trabajo acumulado de los hilos. Si falla una predicción, se puede reintentar con los datos del juego."
-      },
+      "title": "New and cached shader use",
+      "detail": "Logs distinguish actual matches with new shaders from matches with cached shaders. They also show the elapsed preparation time and the combined work across compiler threads. A failed prediction can be retried from live game data.",
       "test": "tests.test_shader_usage.ShaderUsageTests.test_cache_usage_and_retry"
     },
     {
@@ -555,14 +350,8 @@
       "scope": "app",
       "since": "0.4.7",
       "kind": "improvement",
-      "title": {
-        "en": "Vertex shaders and default screen coordinates",
-        "es": "Shaders de vértices y coordenadas de pantalla"
-      },
-      "detail": {
-        "en": "The desktop translator uses the same default viewport transform as GX2. The console uses a prediction only when it matches the actual drawing state. Other variants still compile as needed.",
-        "es": "El traductor usa la misma transformación inicial de pantalla que GX2. La consola aprovecha una predicción cuando coincide con el dibujo real. Las otras variantes se compilan cuando hacen falta."
-      },
+      "title": "Vertex shaders and default screen coordinates",
+      "detail": "The desktop translator uses the same default viewport transform as GX2. The console uses a prediction only when it matches the actual drawing state. Other variants still compile as needed.",
       "test": "tests.test_shader_usage.ShaderUsageTests.test_default_vertex_transform"
     },
     {
@@ -570,14 +359,8 @@
       "scope": "app",
       "since": "0.4.7",
       "kind": "diagnostic",
-      "title": {
-        "en": "Graphics failures and startup reports",
-        "es": "Fallos gráficos e informes de arranque"
-      },
-      "detail": {
-        "en": "Checks the engine version and specific GPU error before suggesting an update. Reports file checks, shader work and reuse separately. An interrupted read cannot establish that the game is healthy.",
-        "es": "Comprueba la versión y el error concreto de GPU antes de ofrecer una actualización. Informa por separado de la lectura de archivos, la compilación y el uso de shaders. Una lectura interrumpida no confirma el estado del juego."
-      },
+      "title": "Graphics failures and startup reports",
+      "detail": "Checks the engine version and specific GPU error before suggesting an update. Reports file checks, shader work and reuse separately. An interrupted read cannot establish that the game is healthy.",
       "test": "tests.test_vertex_diagnosis.VertexDiagnosis"
     },
     {
@@ -585,14 +368,8 @@
       "scope": "app",
       "since": "0.4.7",
       "kind": "improvement",
-      "title": {
-        "en": "Complete ZIP counters",
-        "es": "Contadores completos del ZIP"
-      },
-      "detail": {
-        "en": "Progress tracks bytes at each packaging and export step. A file counts when it has been written or checked. Small files at the end now appear in the final count.",
-        "es": "El progreso se calcula por bytes en cada etapa de empaquetado y exportación. Cada archivo se cuenta al terminar su escritura o comprobación. El recuento final incluye los archivos pequeños del final."
-      },
+      "title": "Complete ZIP counters",
+      "detail": "Progress tracks bytes at each packaging and export step. A file counts when it has been written or checked. Small files at the end now appear in the final count.",
       "test": "tests.test_zip_progress.ZipProgress"
     },
     {
@@ -603,14 +380,8 @@
         "mario": "0.1.6"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Texture detail at a distance",
-        "es": "Detalle de las texturas a distancia"
-      },
-      "detail": {
-        "en": "The renderer uses the correct memory address for each texture level. When a game reuses memory with a different layout, it recalculates how the pixels are arranged.",
-        "es": "El motor lee cada nivel de detalle desde su dirección correcta. Cuando un juego reutiliza memoria con otra distribución, vuelve a calcular la posición de los píxeles."
-      },
+      "title": "Texture detail at a distance",
+      "detail": "The renderer uses the correct memory address for each texture level. When a game reuses memory with a different layout, it recalculates how the pixels are arranged.",
       "test": "tests.test_texture_levels.TextureLevelTests.test_swizzled_texture_upload"
     },
     {
@@ -618,14 +389,8 @@
       "scope": "auto",
       "since": "0.4.8",
       "kind": "improvement",
-      "title": {
-        "en": "Object visibility",
-        "es": "Visibilidad de objetos"
-      },
-      "detail": {
-        "en": "The game can read completed visibility results as soon as the corresponding GPU timestamp is reached. Objects behind walls can still be hidden.",
-        "es": "El juego recibe los resultados de visibilidad al alcanzarse la marca de tiempo de la GPU que le corresponde. Los objetos que quedan detrás de una pared pueden seguir ocultándose."
-      },
+      "title": "Object visibility",
+      "detail": "The game can read completed visibility results as soon as the corresponding GPU timestamp is reached. Objects behind walls can still be hidden.",
       "test": "tests.test_query_visibility.QueryVisibilityTests.test_timestamps_publish_visibility"
     },
     {
@@ -636,14 +401,8 @@
         "mario": "0.1.6"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Shader changes at reused addresses",
-        "es": "Cambios de shader en la misma dirección"
-      },
-      "detail": {
-        "en": "The first lookup per frame checks the full shader so that a replacement of the same size can be distinguished from the previous effect.",
-        "es": "La primera consulta de cada fotograma comprueba el shader completo. Así distingue efectos que ocupan el mismo espacio y solo difieren en unas pocas instrucciones."
-      },
+      "title": "Shader changes at reused addresses",
+      "detail": "The first lookup per frame checks the full shader so that a replacement of the same size can be distinguished from the previous effect.",
       "test": "tests.test_program_identity.ProgramIdentityTests.test_shader_program_identity"
     },
     {
@@ -654,14 +413,8 @@
         "mario": "0.1.6"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Preload based on memory and usage",
-        "es": "Precarga según la memoria y el uso"
-      },
-      "detail": {
-        "en": "The console can keep the entire content folder in RAM when it fits within a quarter of unused heap, up to 1.5 GiB while leaving 2 GiB free. For larger games a normal exit saves usage by file index so the next launch can prioritize resources already read.",
-        "es": "Si la carpeta content cabe en la memoria reservada, se conserva entera en RAM. Se usa como máximo un cuarto de la memoria disponible, con un límite de 1,5 GiB y dejando 2 GiB libres. En juegos grandes, al salir normalmente se registra el uso por índice para priorizar los recursos leídos en la siguiente apertura."
-      },
+      "title": "Preload based on memory and usage",
+      "detail": "The console can keep the entire content folder in RAM when it fits within a quarter of unused heap, up to 1.5 GiB while leaving 2 GiB free. For larger games a normal exit saves usage by file index so the next launch can prioritize resources already read.",
       "test": "tests.test_boot_files.Startup.test_stream_verify_cached_reads_skip_and_corruption"
     },
     {
@@ -669,14 +422,8 @@
       "scope": "app",
       "since": "0.4.8",
       "kind": "diagnostic",
-      "title": {
-        "en": "Memory reads and visibility",
-        "es": "Lecturas de memoria y visibilidad"
-      },
-      "detail": {
-        "en": "With a compatible log, Diagnostics shows how much content was read from RAM or from the card during play. The automatic engine also reports completed visibility queries. Zero visible samples can be normal.",
-        "es": "Con un registro compatible, Diagnóstico indica cuánto contenido se leyó desde la RAM y desde la tarjeta durante la partida. El motor automático también informa de las consultas de visibilidad. Una consulta sin muestras visibles puede ser normal."
-      },
+      "title": "Memory reads and visibility",
+      "detail": "With a compatible log, Diagnostics shows how much content was read from RAM or from the card during play. The automatic engine also reports completed visibility queries. Zero visible samples can be normal.",
       "test": "tests.test_preload_report.PlaybackDetails"
     },
     {
@@ -684,14 +431,8 @@
       "scope": "app",
       "since": "0.4.8",
       "kind": "improvement",
-      "title": {
-        "en": "3D color lookup textures",
-        "es": "Tablas de color tridimensionales"
-      },
-      "detail": {
-        "en": "When shader metadata identifies a volume texture, CoffeePort prepares the pixel shader with all three coordinates. A game can still request other variants while running.",
-        "es": "Cuando los datos del shader indican que se usa una textura de volumen, CoffeePort prepara el shader de píxeles con sus tres coordenadas. El juego todavía puede pedir otras variantes durante la partida."
-      },
+      "title": "3D color lookup textures",
+      "detail": "When shader metadata identifies a volume texture, CoffeePort prepares the pixel shader with all three coordinates. A game can still request other variants while running.",
       "test": "tests.test_volume_shader.VolumeShaderTests.test_pixel_volume_dimension"
     },
     {
@@ -699,14 +440,8 @@
       "scope": "auto",
       "since": "0.4.9",
       "kind": "improvement",
-      "title": {
-        "en": "Scene visibility in Epic Mickey 2",
-        "es": "Visibilidad del escenario en Epic Mickey 2"
-      },
-      "detail": {
-        "en": "The verified European v0 executable uses its existing path without CPU and GPU object occlusion. Depth testing remains on. This can submit more objects and increase frame time. Other editions keep their original settings.",
-        "es": "La edición europea v0 verificada conserva la ruta de dibujo sin los dos filtros de ocultación de objetos al cambiar de zona. Se mantiene la prueba de profundidad. Dibujar más objetos puede reducir los FPS. Las demás ediciones conservan sus ajustes."
-      },
+      "title": "Scene visibility in Epic Mickey 2",
+      "detail": "The verified European v0 executable uses its existing path without CPU and GPU object occlusion. Depth testing remains on. This can submit more objects and increase frame time. Other editions keep their original settings.",
       "test": "tests.test_scene_visibility.SceneVisibility"
     },
     {
@@ -714,14 +449,8 @@
       "scope": "auto",
       "since": "0.4.9",
       "kind": "improvement",
-      "title": {
-        "en": "GPU visibility results before frame swap",
-        "es": "Resultados de visibilidad antes de cambiar de fotograma"
-      },
-      "detail": {
-        "en": "Publish completed GPU reports during the main loop without forcing a wait. Discard outstanding reports when the game reuses the destination buffer.",
-        "es": "El motor entrega resultados completados durante el bucle principal sin forzar esperas. Si el juego reutiliza el mismo espacio de memoria, se descartan los informes pendientes anteriores."
-      },
+      "title": "GPU visibility results before frame swap",
+      "detail": "Publish completed GPU reports during the main loop without forcing a wait. Discard outstanding reports when the game reuses the destination buffer.",
       "test": "tests.test_query_visibility.QueryVisibilityTests"
     },
     {
@@ -732,14 +461,8 @@
         "mario": "0.1.7"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Read-only depth tests",
-        "es": "Pruebas de profundidad de solo lectura"
-      },
-      "detail": {
-        "en": "A material that only reads depth can no longer make an older image take precedence over a more recent one sharing its memory. Depth and stencil writes still count.",
-        "es": "Un material que solo lee la profundidad ya no hace que una imagen antigua tenga prioridad sobre otra más reciente que comparte su memoria. Las escrituras de profundidad y esténcil se siguen registrando."
-      },
+      "title": "Read-only depth tests",
+      "detail": "A material that only reads depth can no longer make an older image take precedence over a more recent one sharing its memory. Depth and stencil writes still count.",
       "test": "tests.test_depth_tracking.DepthTrackingTests"
     },
     {
@@ -747,14 +470,8 @@
       "scope": "app",
       "since": "0.4.9",
       "kind": "diagnostic",
-      "title": {
-        "en": "Scene visibility diagnostics",
-        "es": "Diagnóstico de visibilidad del escenario"
-      },
-      "detail": {
-        "en": "Reports distinguish completed GPU results from game reads and show which object filters the runtime bypassed. A zero result alone does not establish a fault.",
-        "es": "El informe distingue los resultados que completó la GPU de los que leyó el juego e identifica qué filtros de objetos omitió el motor. Un resultado a cero por sí solo no demuestra un error."
-      },
+      "title": "Scene visibility diagnostics",
+      "detail": "Reports distinguish completed GPU results from game reads and show which object filters the runtime bypassed. A zero result alone does not establish a fault.",
       "test": "tests.test_scene_visibility.SceneReport"
     },
     {
@@ -765,14 +482,8 @@
         "mario": "0.1.7"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Newest shared color or depth image",
-        "es": "Imagen más reciente al compartir memoria de color y profundidad"
-      },
-      "detail": {
-        "en": "If R32 and D32 views of the same single-level float image receive alternating GPU writes, sampling follows the latest writer. Different formats, sizes and layer counts keep their own behavior.",
-        "es": "Cuando la GPU alterna escrituras de color R32 y profundidad D32 en la misma imagen de un nivel, la lectura usa la escritura más reciente. Se conservan las reglas anteriores para formatos, tamaños o números de capas distintos."
-      },
+      "title": "Newest shared color or depth image",
+      "detail": "If R32 and D32 views of the same single-level float image receive alternating GPU writes, sampling follows the latest writer. Different formats, sizes and layer counts keep their own behavior.",
       "test": "tests.test_texture_alias.TextureAliasTests"
     },
     {
@@ -783,14 +494,8 @@
         "mario": "0.1.8"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Texture transfers during scene changes",
-        "es": "Transferencias de texturas en cambios de zona"
-      },
-      "detail": {
-        "en": "Prepare all levels of each texture before sending them to the GPU. Bursts over the staging ring share blocks of memory that are only reused after the GPU finishes reading them.",
-        "es": "Se preparan todos los niveles de cada textura antes del envío. Las cargas que superan la reserva inicial comparten bloques de memoria que solo se reutilizan cuando la GPU termina de leerlos."
-      },
+      "title": "Texture transfers during scene changes",
+      "detail": "Prepare all levels of each texture before sending them to the GPU. Bursts over the staging ring share blocks of memory that are only reused after the GPU finishes reading them.",
       "test": "tests.test_upload_staging.UploadStagingTests"
     },
     {
@@ -801,14 +506,8 @@
         "mario": "0.1.8"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Texture memory during bursts",
-        "es": "Memoria de texturas durante cargas intensas"
-      },
-      "detail": {
-        "en": "When there is sufficient free memory the image heap can grow up to 320 MiB before recycling cold textures. Other allocations keep at least 2 GiB of headroom under this policy. The regular fallback remains available.",
-        "es": "Si hay memoria de sobra, el motor puede ampliar la reserva de imágenes hasta 320 MiB antes de retirar texturas poco usadas. Esta ampliación anticipada deja al menos 2 GiB para otras tareas. Si no cabe, se conserva la estrategia anterior."
-      },
+      "title": "Texture memory during bursts",
+      "detail": "When there is sufficient free memory the image heap can grow up to 320 MiB before recycling cold textures. Other allocations keep at least 2 GiB of headroom under this policy. The regular fallback remains available.",
       "test": "tests.test_image_heap_growth.ImageHeapGrowth"
     },
     {
@@ -819,14 +518,8 @@
         "mario": "0.1.8"
       },
       "kind": "diagnostic",
-      "title": {
-        "en": "Graphics driver termination codes",
-        "es": "Códigos de cierre del controlador gráfico"
-      },
-      "detail": {
-        "en": "Record the numeric result of a reported driver abort before forwarding the failure. A session ending without this marker may still be incomplete.",
-        "es": "Se guarda el código numérico antes de que el controlador cierre el programa cuando se detecta este tipo de error. Si falta el aviso, el registro podría estar incompleto."
-      },
+      "title": "Graphics driver termination codes",
+      "detail": "Record the numeric result of a reported driver abort before forwarding the failure. A session ending without this marker may still be incomplete.",
       "test": "tests.test_driver_abort.DriverAbortTests"
     },
     {
@@ -834,14 +527,8 @@
       "scope": "app",
       "since": "0.4.10",
       "kind": "diagnostic",
-      "title": {
-        "en": "Texture upload diagnostics",
-        "es": "Diagnóstico de transferencia de texturas"
-      },
-      "detail": {
-        "en": "Session reports distinguish texture transfers, allocation failures and driver termination codes. An older log listing individual requests only shows how many attempts were recorded.",
-        "es": "Los informes distinguen las transferencias, los fallos de reserva y los cierres del controlador. Las peticiones individuales de versiones anteriores indican cuántos intentos se registraron y no bastan para determinar la causa de un cierre."
-      },
+      "title": "Texture upload diagnostics",
+      "detail": "Session reports distinguish texture transfers, allocation failures and driver termination codes. An older log listing individual requests only shows how many attempts were recorded.",
       "test": "tests.test_texture_report.UploadDiagnostics"
     },
     {
@@ -849,14 +536,8 @@
       "scope": "app",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Optimized ARM64 builds",
-        "es": "Compilación ARM64 optimizada"
-      },
-      "detail": {
-        "en": "Generated units and link-time replacements share the same optimization, alignment and floating-point rules. CoffeePort verifies the library and rebuilds it when these settings change.",
-        "es": "Las unidades generadas y las adaptadas al enlazar usan la misma optimización, alineación y aritmética. CoffeePort verifica la biblioteca y vuelve a compilarla si cambian los ajustes."
-      },
+      "title": "Optimized ARM64 builds",
+      "detail": "Generated units and link-time replacements share the same optimization, alignment and floating-point rules. CoffeePort verifies the library and rebuilds it when these settings change.",
       "test": "tests.test_codegen.CodeGeneration"
     },
     {
@@ -864,14 +545,8 @@
       "scope": "app",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Indirect jump cache",
-        "es": "Caché de saltos indirectos"
-      },
-      "detail": {
-        "en": "When supported, indirect tail jumps retain two recent guest destinations. The compiler stages these changes in a private copy and keeps host callbacks separate.",
-        "es": "Cuando hay soporte, los saltos indirectos conservan dos destinos recientes del juego. El compilador trabaja en una copia temporal y respeta las llamadas al sistema."
-      },
+      "title": "Indirect jump cache",
+      "detail": "When supported, indirect tail jumps retain two recent guest destinations. The compiler stages these changes in a private copy and keeps host callbacks separate.",
       "test": "tests.test_codegen.CodeGeneration.test_jump_cache_staged_only"
     },
     {
@@ -879,14 +554,8 @@
       "scope": "app",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Embedded shader programs",
-        "es": "Programas gráficos integrados en archivos"
-      },
-      "detail": {
-        "en": "CoffeePort detects and validates shader records inside larger files. The console can compile selected sources before the first scene.",
-        "es": "CoffeePort detecta y valida registros de shaders dentro de otros archivos. La consola puede compilar las fuentes seleccionadas antes del primer escenario."
-      },
+      "title": "Embedded shader programs",
+      "detail": "CoffeePort detects and validates shader records inside larger files. The console can compile selected sources before the first scene.",
       "test": "tests.test_shader_prep.Shaders.test_embedded_gfd_banks"
     },
     {
@@ -894,14 +563,8 @@
       "scope": "app",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Compressed shader packages",
-        "es": "Paquetes comprimidos de shaders"
-      },
-      "detail": {
-        "en": "Reads supported Unreal packages with LZO blocks. Common programs have priority within the startup budget. Additional draw states are compiled during play.",
-        "es": "Lee paquetes compatibles de Unreal con bloques LZO. Se priorizan los programas frecuentes dentro del espacio de arranque. Los demás estados gráficos se compilan al jugar."
-      },
+      "title": "Compressed shader packages",
+      "detail": "Reads supported Unreal packages with LZO blocks. Common programs have priority within the startup budget. Additional draw states are compiled during play.",
       "test": "tests.test_shader_prep.Shaders.test_lzo_banks_rank_repeated_sources"
     },
     {
@@ -909,14 +572,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Reusable worker threads",
-        "es": "Reutilización de hilos de trabajo"
-      },
-      "detail": {
-        "en": "Starts previously created worker threads with their new entry and arguments. Games can also query the thread name and processor affinity.",
-        "es": "Arranca hilos de trabajo ya creados con la función y los argumentos nuevos. El juego también puede consultar el nombre del hilo y su afinidad de procesador."
-      },
+      "title": "Reusable worker threads",
+      "detail": "Starts previously created worker threads with their new entry and arguments. Games can also query the thread name and processor affinity.",
       "test": "tests.test_thread_services.ThreadServices.test_worker_reuse"
     },
     {
@@ -924,14 +581,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Shared 64-bit counters",
-        "es": "Contadores compartidos de 64 bits"
-      },
-      "detail": {
-        "en": "An atomic read retrieves a consistent 64-bit value in Wii U byte order while another thread updates it.",
-        "es": "La lectura atómica recupera el valor de 64 bits en el orden de bytes de Wii U mientras otro hilo lo actualiza."
-      },
+      "title": "Shared 64-bit counters",
+      "detail": "An atomic read retrieves a consistent 64-bit value in Wii U byte order while another thread updates it.",
       "test": "tests.test_thread_services.ThreadServices.test_atomic64"
     },
     {
@@ -939,14 +590,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Wake all waiting threads",
-        "es": "Aviso a todos los hilos en espera"
-      },
-      "detail": {
-        "en": "All current waiters can observe an event signalled to the whole group, even after an immediate reset.",
-        "es": "Todos los hilos que ya esperaban reciben el evento colectivo aunque se restablezca de inmediato."
-      },
+      "title": "Wake all waiting threads",
+      "detail": "All current waiters can observe an event signalled to the whole group, even after an immediate reset.",
       "test": "tests.test_thread_services.ThreadServices.test_broadcast"
     },
     {
@@ -954,14 +599,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Storage errors by operation",
-        "es": "Errores de almacenamiento por operación"
-      },
-      "detail": {
-        "en": "Reads and writes preserve media and free-space errors for the game's query before an asynchronous callback runs.",
-        "es": "Cada lectura y escritura conserva los errores de medio o espacio para que el juego pueda consultarlos cuando recibe el aviso de finalización."
-      },
+      "title": "Storage errors by operation",
+      "detail": "Reads and writes preserve media and free-space errors for the game's query before an asynchronous callback runs.",
       "test": "tests.test_thread_services.ThreadServices.test_fs_viewer"
     },
     {
@@ -969,14 +608,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "DMA transfers and GPU synchronization",
-        "es": "Transferencias DMA y sincronización con la GPU"
-      },
-      "detail": {
-        "en": "Memory transfers respect byte order, overlap and GPU semaphores. Texture pitch queries follow the layout of the selected mip level.",
-        "es": "Las transferencias respetan el orden de bytes, los solapamientos y los semáforos de la GPU. El paso de fila de cada textura se calcula para el nivel de detalle solicitado."
-      },
+      "title": "DMA transfers and GPU synchronization",
+      "detail": "Memory transfers respect byte order, overlap and GPU semaphores. Texture pitch queries follow the layout of the selected mip level.",
       "test": "tests.test_dma_services.DmaServicesTests.test_copy_and_semaphores"
     },
     {
@@ -984,14 +617,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Local account and offline status",
-        "es": "Cuenta local y estado sin conexión"
-      },
-      "detail": {
-        "en": "Supplies a local save identity and an empty add-on catalog. Online actions report that the service is unavailable. No messages are sent.",
-        "es": "Ofrece una identidad local para las partidas y un catálogo vacío de complementos. Las funciones en línea indican que el servicio no está disponible. No se envían mensajes."
-      },
+      "title": "Local account and offline status",
+      "detail": "Supplies a local save identity and an empty add-on catalog. Online actions report that the service is unavailable. No messages are sent.",
       "test": "tests.test_community_services.CommunityServices.test_offline_guest_services"
     },
     {
@@ -999,14 +626,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Controller motion in GamePad mode",
-        "es": "Movimiento del mando en modo GamePad"
-      },
-      "detail": {
-        "en": "Reads compatible physical sensors, filters duplicate samples and accepts orientation and stick calibration from the game. Button history supports both processing modes.",
-        "es": "Lee sensores físicos compatibles, filtra muestras repetidas y admite la calibración de orientación y sticks solicitada por el juego. El historial de botones admite los dos modos de lectura."
-      },
+      "title": "Controller motion in GamePad mode",
+      "detail": "Reads compatible physical sensors, filters duplicate samples and accepts orientation and stick calibration from the game. Button history supports both processing modes.",
       "test": "tests.test_vpad_services.VpadServices.test_gamepad"
     },
     {
@@ -1014,14 +635,8 @@
       "scope": "app",
       "since": "0.4.11",
       "kind": "diagnostic",
-      "title": {
-        "en": "Shader counts in the build report",
-        "es": "Recuento de shaders en el informe del port"
-      },
-      "detail": {
-        "en": "The report separates the GFD records found on PC from the pixel and vertex sources included in the executable. Actual GPU compilation is recorded by the console.",
-        "es": "El informe distingue los registros GFD encontrados en PC y las fuentes de píxel y vértice incluidas en el ejecutable. La consola registra la compilación real de GPU."
-      },
+      "title": "Shader counts in the build report",
+      "detail": "The report separates the GFD records found on PC from the pixel and vertex sources included in the executable. Actual GPU compilation is recorded by the console.",
       "test": "tests.test_zip_progress.ZipProgress.test_shader_receipt"
     },
     {
@@ -1029,14 +644,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Release memory after a worker exits",
-        "es": "Liberación de memoria al terminar un hilo"
-      },
-      "detail": {
-        "en": "Collects completed worker threads on Switch 2 so that their stacks can be reused. The game can still read each thread's completion result.",
-        "es": "Recoge los hilos terminados en Switch 2 para reutilizar la memoria de sus pilas. El juego conserva el resultado de finalización del hilo."
-      },
+      "title": "Release memory after a worker exits",
+      "detail": "Collects completed worker threads on Switch 2 so that their stacks can be reused. The game can still read each thread's completion result.",
       "test": "tests.test_worker_suspend.WorkerSuspendTests.test_worker_reclamation"
     },
     {
@@ -1044,14 +653,8 @@
       "scope": "auto",
       "since": "0.4.11",
       "kind": "improvement",
-      "title": {
-        "en": "Thread suspension while waiting for a core",
-        "es": "Suspensión de hilos en espera de procesador"
-      },
-      "detail": {
-        "en": "A pending suspension survives a handover between worker threads. The suspended thread releases its core so another thread can resume it.",
-        "es": "La orden de suspensión se conserva al cambiar de hilo. El hilo suspendido deja libre el núcleo para que otro pueda reanudarlo."
-      },
+      "title": "Thread suspension while waiting for a core",
+      "detail": "A pending suspension survives a handover between worker threads. The suspended thread releases its core so another thread can resume it.",
       "test": "tests.test_worker_suspend.WorkerSuspendTests"
     },
     {
@@ -1059,14 +662,8 @@
       "scope": "auto",
       "since": "0.4.12",
       "kind": "improvement",
-      "title": {
-        "en": "Textures loaded in stages",
-        "es": "Carga de texturas por etapas"
-      },
-      "detail": {
-        "en": "Games can supply smaller levels before the base image. CoffeePort preserves each valid memory range and checks it separately before use.",
-        "es": "Los juegos pueden cargar los niveles pequeños antes de la imagen principal. CoffeePort conserva cada zona de memoria válida y la comprueba por separado antes de usarla."
-      },
+      "title": "Textures loaded in stages",
+      "detail": "Games can supply smaller levels before the base image. CoffeePort preserves each valid memory range and checks it separately before use.",
       "test": "tests.test_dma_services.DmaServicesTests.test_streaming_residency"
     },
     {
@@ -1074,14 +671,8 @@
       "scope": "auto",
       "since": "0.4.12",
       "kind": "improvement",
-      "title": {
-        "en": "Sampling partially loaded textures",
-        "es": "Lectura de texturas parcialmente cargadas"
-      },
-      "detail": {
-        "en": "While the base image is absent, texture checks and transfers skip it. The sampler uses the smaller levels at their original positions.",
-        "es": "Si la imagen principal aún no está disponible, se comprueban y transfieren los niveles pequeños. La GPU los lee en sus posiciones originales."
-      },
+      "title": "Sampling partially loaded textures",
+      "detail": "While the base image is absent, texture checks and transfers skip it. The sampler uses the smaller levels at their original positions.",
       "test": "tests.test_texture_levels.TextureLevelTests.test_swizzled_texture_upload"
     },
     {
@@ -1089,14 +680,8 @@
       "scope": "auto",
       "since": "0.4.12",
       "kind": "improvement",
-      "title": {
-        "en": "Event wait times",
-        "es": "Tiempos de espera de eventos"
-      },
-      "detail": {
-        "en": "Timed event waits now use the nanoseconds requested by the game. This avoids unnecessarily long pauses between jobs.",
-        "es": "Las esperas de eventos usan los nanosegundos solicitados por el juego para evitar pausas demasiado largas entre tareas."
-      },
+      "title": "Event wait times",
+      "detail": "Timed event waits now use the nanoseconds requested by the game. This avoids unnecessarily long pauses between jobs.",
       "test": "tests.test_event_timeout.EventTimeout.test_event_deadlines"
     },
     {
@@ -1104,14 +689,8 @@
       "scope": "auto",
       "since": "0.4.12",
       "kind": "improvement",
-      "title": {
-        "en": "Repeated worker tasks",
-        "es": "Tareas repetidas"
-      },
-      "detail": {
-        "en": "The same game worker can reuse its console thread for consecutive jobs. Up to three idle threads wait for another job for up to 150 ms.",
-        "es": "Cuando un juego repite una tarea, puede reutilizar el hilo de la consola. Se conservan como máximo tres hilos inactivos durante 150 ms."
-      },
+      "title": "Repeated worker tasks",
+      "detail": "The same game worker can reuse its console thread for consecutive jobs. Up to three idle threads wait for another job for up to 150 ms.",
       "test": "tests.test_worker_suspend.WorkerSuspendTests.test_bounded_worker_reuse"
     },
     {
@@ -1119,14 +698,8 @@
       "scope": "app",
       "since": "0.4.12",
       "kind": "diagnostic",
-      "title": {
-        "en": "Startup after shader preparation",
-        "es": "Arranque tras preparar los shaders"
-      },
-      "detail": {
-        "en": "Reports distinguish shader preparation, bursts of worker activity before the first frame and confirmed failures to start threads. A pause alone cannot identify the cause of an exit.",
-        "es": "Los informes distinguen la preparación de shaders, las ráfagas de trabajo antes del primer fotograma y los errores confirmados al crear hilos. Una pausa aislada no identifica la causa de un cierre."
-      },
+      "title": "Startup after shader preparation",
+      "detail": "Reports distinguish shader preparation, bursts of worker activity before the first frame and confirmed failures to start threads. A pause alone cannot identify the cause of an exit.",
       "test": "tests.test_worker_diagnostics.WorkerDiagnostics.test_cold_and_cached_launch_stop_before_first_frame"
     },
     {
@@ -1134,14 +707,8 @@
       "scope": "auto",
       "since": "0.4.13",
       "kind": "improvement",
-      "title": {
-        "en": "Compile Switch 2 shaders on the PC",
-        "es": "Compilar shaders de Switch 2 en el PC"
-      },
-      "detail": {
-        "en": "The executable includes compatible T239 graphics programs. The console uses its existing cache first and can compile missing variants during play.",
-        "es": "El ejecutable incluye programas gráficos compatibles con T239. La consola utiliza primero su caché y puede compilar las variantes que falten al jugar."
-      },
+      "title": "Compile Switch 2 shaders on the PC",
+      "detail": "The executable includes compatible T239 graphics programs. The console uses its existing cache first and can compile missing variants during play.",
       "test": "tests.test_shader_native.ShaderNative.test_t239_both_stages"
     },
     {
@@ -1149,14 +716,8 @@
       "scope": "app",
       "since": "0.4.13",
       "kind": "improvement",
-      "title": {
-        "en": "Shader compilation results",
-        "es": "Resultados de la compilación de shaders"
-      },
-      "detail": {
-        "en": "Build progress and reports show how many programs the PC compiled for Switch 2. Source counts are tracked separately.",
-        "es": "El progreso y los informes indican cuántos programas ha compilado el PC para Switch 2. Las fuentes se cuentan por separado."
-      },
+      "title": "Shader compilation results",
+      "detail": "Build progress and reports show how many programs the PC compiled for Switch 2. Source counts are tracked separately.",
       "test": "tests.test_shader_native.ShaderNative.test_report_distinguishes_sources_from_native_programs"
     },
     {
@@ -1164,14 +725,8 @@
       "scope": "auto",
       "since": "0.4.13",
       "kind": "improvement",
-      "title": {
-        "en": "Reuse the audio mixer",
-        "es": "Reutilizar el mezclador de audio"
-      },
-      "detail": {
-        "en": "When a game restarts its audio service, CoffeePort reuses the same worker and buffers and discards callbacks from the previous session.",
-        "es": "Cuando un juego reinicia su servicio de sonido, CoffeePort reutiliza el hilo y los búferes del mezclador y descarta las llamadas de la sesión anterior."
-      },
+      "title": "Reuse the audio mixer",
+      "detail": "When a game restarts its audio service, CoffeePort reuses the same worker and buffers and discards callbacks from the previous session.",
       "test": "tests.test_ax_lifecycle.AxLifecycle.test_rapid_restart_uses_one_mixer"
     },
     {
@@ -1179,14 +734,8 @@
       "scope": "auto",
       "since": "0.4.13",
       "kind": "improvement",
-      "title": {
-        "en": "Handle bursts of graphics transfers",
-        "es": "Gestionar ráfagas de transferencias gráficas"
-      },
-      "detail": {
-        "en": "Long sequences of copies are submitted in groups between complete operations without waiting for the end of the frame.",
-        "es": "Las secuencias largas de copias se envían en grupos entre operaciones completas sin esperar al final del fotograma."
-      },
+      "title": "Handle bursts of graphics transfers",
+      "detail": "Long sequences of copies are submitted in groups between complete operations without waiting for the end of the frame.",
       "test": "tests.test_gpfifo_budget.GpfifoBudgetTests.test_copy_burst_between_draws"
     },
     {
@@ -1194,14 +743,8 @@
       "scope": "auto",
       "since": "0.4.13",
       "kind": "diagnostic",
-      "title": {
-        "en": "Collect thread diagnostics during stalls",
-        "es": "Recoger información de hilos durante bloqueos"
-      },
-      "detail": {
-        "en": "The diagnostic reader skips inaccessible stack ranges and busy queues when recording a stall.",
-        "es": "Al registrar un bloqueo, el diagnóstico omite las zonas de la pila que no se pueden leer y las colas ocupadas."
-      },
+      "title": "Collect thread diagnostics during stalls",
+      "detail": "The diagnostic reader skips inaccessible stack ranges and busy queues when recording a stall.",
       "test": "tests.test_watchdog_bounds.WatchdogBounds.test_sparse_memory_and_busy_queues"
     },
     {
@@ -1209,14 +752,8 @@
       "scope": "auto",
       "since": "0.4.14",
       "kind": "improvement",
-      "title": {
-        "en": "Keep lock counts visible to the game",
-        "es": "Mantener los contadores de bloqueo visibles para el juego"
-      },
-      "detail": {
-        "en": "The game can read the thread that owns a mutex and its current recursion count. This lets video playback release shared resources and continue into the menu.",
-        "es": "El juego puede leer qué hilo posee un bloqueo y cuántas veces lo ha adquirido. Esto permite que la reproducción de vídeo libere recursos compartidos y avance al menú."
-      },
+      "title": "Keep lock counts visible to the game",
+      "detail": "The game can read the thread that owns a mutex and its current recursion count. This lets video playback release shared resources and continue into the menu.",
       "test": "tests.test_mutex_visibility.MutexVisibility.test_recursive_count_controls_release"
     },
     {
@@ -1224,14 +761,8 @@
       "scope": "auto",
       "since": "0.4.14",
       "kind": "diagnostic",
-      "title": {
-        "en": "Preserve the final log entry",
-        "es": "Conservar el final del registro"
-      },
-      "detail": {
-        "en": "A normal shutdown records whether the game requested an exit, its main thread returned or the host stopped the session. Pending messages are written before exit.",
-        "es": "En un cierre controlado queda registrado si el juego pidió salir, si terminó su hilo principal o si la consola detuvo la sesión. Los mensajes pendientes se escriben antes de salir."
-      },
+      "title": "Preserve the final log entry",
+      "detail": "A normal shutdown records whether the game requested an exit, its main thread returned or the host stopped the session. Pending messages are written before exit.",
       "test": "tests.test_exit_trace.ExitTrace.test_flush_before_exit"
     },
     {
@@ -1239,14 +770,8 @@
       "scope": "app",
       "since": "0.4.14",
       "kind": "diagnostic",
-      "title": {
-        "en": "Explain session endings",
-        "es": "Explicar los finales de sesión"
-      },
-      "detail": {
-        "en": "Diagnostics distinguish an exit requested by the game from a host stop. An incomplete log or a return to the launcher cannot confirm that a problem has been resolved.",
-        "es": "El diagnóstico distingue una salida solicitada por el juego de un cierre de la consola. Un registro incompleto o la vuelta al lanzador no confirman que el problema se haya resuelto."
-      },
+      "title": "Explain session endings",
+      "detail": "Diagnostics distinguish an exit requested by the game from a host stop. An incomplete log or a return to the launcher cannot confirm that a problem has been resolved.",
       "test": "tests.test_exit_report.ExitReport.test_exit_markers_localized"
     },
     {
@@ -1254,14 +779,8 @@
       "scope": "auto",
       "since": "0.4.15",
       "kind": "improvement",
-      "title": {
-        "en": "Program startup and heap initialization",
-        "es": "Inicio del programa e inicialización de memoria"
-      },
-      "detail": {
-        "en": "If the executable exports __preinit_user, the main thread calls it once with writable MEM1, foreground and MEM2 heap handles before starting the game.",
-        "es": "Cuando el ejecutable incluye __preinit_user, el hilo principal la ejecuta una vez antes de iniciar el juego. Puede cambiar los identificadores de memoria MEM1, de primer plano y MEM2."
-      },
+      "title": "Program startup and heap initialization",
+      "detail": "If the executable exports __preinit_user, the main thread calls it once with writable MEM1, foreground and MEM2 heap handles before starting the game.",
       "test": "tests.test_preinit.Preinit.test_compressed_startup_once_on_real_loader"
     },
     {
@@ -1269,14 +788,8 @@
       "scope": "app",
       "since": "0.4.15",
       "kind": "improvement",
-      "title": {
-        "en": "Preserve startup code during translation",
-        "es": "Conservar la función de inicio al traducir"
-      },
-      "detail": {
-        "en": "The translator includes the startup function even when nothing else calls it. A previous translation can be reused if its table contains the required entry.",
-        "es": "El traductor incluye la función de inicio aunque el juego nunca la llame directamente. Solo se reutiliza el código anterior si la tabla contiene esa función."
-      },
+      "title": "Preserve startup code during translation",
+      "detail": "The translator includes the startup function even when nothing else calls it. A previous translation can be reused if its table contains the required entry.",
       "test": "tests.test_preinit.Preinit.test_unreferenced_export_and_legacy_cache"
     },
     {
@@ -1284,14 +797,8 @@
       "scope": "auto",
       "since": "0.4.15",
       "kind": "repair",
-      "title": {
-        "en": "Crash during a streaming callback",
-        "es": "Cierre al completar una lectura"
-      },
-      "detail": {
-        "en": "Recognizes a specific failed callback in an older build. Restoring the program's startup code keeps thread data separate from pending reads.",
-        "es": "Identifica una firma concreta de cierre en una versión anterior. Al ejecutar la inicialización del programa se evita que los datos de los hilos sobrescriban los avisos de lectura."
-      },
+      "title": "Crash during a streaming callback",
+      "detail": "Recognizes a specific failed callback in an older build. Restoring the program's startup code keeps thread data separate from pending reads.",
       "test": "tests.test_preinit.Preinit.test_repair_requires_matching_build_and_abort"
     },
     {
@@ -1299,14 +806,8 @@
       "scope": "auto",
       "since": "0.4.15",
       "kind": "improvement",
-      "title": {
-        "en": "Message queues in game memory",
-        "es": "Colas de mensajes en la memoria del juego"
-      },
-      "detail": {
-        "en": "Send, receive and peek use the buffer supplied by the game. Counts, order and queue position stay visible to waiting threads.",
-        "es": "El envío, la recepción y la consulta usan el búfer indicado por el juego. Los hilos pueden consultar la cantidad, el orden y la posición de los mensajes."
-      },
+      "title": "Message queues in game memory",
+      "detail": "Send, receive and peek use the buffer supplied by the game. Counts, order and queue position stay visible to waiting threads.",
       "test": "tests.test_message_queue.MessageQueue.test_guest_header_slots_priority_and_peek"
     },
     {
@@ -1314,14 +815,8 @@
       "scope": "auto",
       "since": "0.4.15",
       "kind": "improvement",
-      "title": {
-        "en": "Asynchronous reads and command reuse",
-        "es": "Lecturas asíncronas y reutilización de comandos"
-      },
-      "detail": {
-        "en": "Protects pending command blocks and publishes the result before the callback can reuse the block. Supports queued reads, file position and file information.",
-        "es": "Protege los bloques pendientes y publica el resultado antes de que el juego pueda reutilizarlos en el aviso de finalización. Admite lecturas en cola, posición e información del archivo."
-      },
+      "title": "Asynchronous reads and command reuse",
+      "detail": "Protects pending command blocks and publishes the result before the callback can reuse the block. Supports queued reads, file position and file information.",
       "test": "tests.test_async_blocks.AsyncBlocks.test_exclusion_callback_resubmit_and_result"
     },
     {
@@ -1329,14 +824,8 @@
       "scope": "app",
       "since": "0.4.15",
       "kind": "diagnostic",
-      "title": {
-        "en": "Identify the initial failure in a crash report",
-        "es": "Identificar el fallo inicial de un cierre"
-      },
-      "detail": {
-        "en": "A failed indirect call and its matching thread record are kept separate from a later generic graphics shutdown message.",
-        "es": "Distingue una llamada fallida y el registro del hilo afectado de un aviso genérico posterior del controlador gráfico."
-      },
+      "title": "Identify the initial failure in a crash report",
+      "detail": "A failed indirect call and its matching thread record are kept separate from a later generic graphics shutdown message.",
       "test": "tests.test_branch_abort.BranchAbortDiagnostics.test_unknown_branch_precedes_unspecified_driver_result"
     },
     {
@@ -1344,14 +833,8 @@
       "scope": "app",
       "since": "0.4.15",
       "kind": "improvement",
-      "title": {
-        "en": "Faster PowerPC translation",
-        "es": "Traducción de PowerPC más rápida"
-      },
-      "detail": {
-        "en": "Tracks changes to function boundaries and groups instructions that preserve floating-point registers during analysis. All original instructions are still translated.",
-        "es": "Revisa los límites de función que han cambiado y agrupa las instrucciones que conservan los registros de coma flotante durante el análisis. Se sigue traduciendo cada instrucción original."
-      },
+      "title": "Faster PowerPC translation",
+      "detail": "Tracks changes to function boundaries and groups instructions that preserve floating-point registers during analysis. All original instructions are still translated.",
       "test": "tests.test_precision_graph.PrecisionGraph.test_graph_equivalence"
     },
     {
@@ -1359,14 +842,8 @@
       "scope": "auto",
       "since": "0.4.15",
       "kind": "improvement",
-      "title": {
-        "en": "Progress for waiting threads",
-        "es": "Turno para hilos en espera"
-      },
-      "detail": {
-        "en": "Allows a waiting guest thread a brief turn under sustained load. System services retain priority and the audio clock stays unchanged.",
-        "es": "Permite avanzar a un hilo que lleva mucho tiempo esperando bajo carga. Los servicios conservan su prioridad y la mezcla de audio sigue al mismo ritmo."
-      },
+      "title": "Progress for waiting threads",
+      "detail": "Allows a waiting guest thread a brief turn under sustained load. System services retain priority and the audio clock stays unchanged.",
       "test": "tests.test_worker_suspend.WorkerSuspendTests.test_starved_reader_progress"
     },
     {
@@ -1374,14 +851,8 @@
       "scope": "auto",
       "since": "0.4.16",
       "kind": "improvement",
-      "title": {
-        "en": "Direct index conversion",
-        "es": "Conversión directa de índices"
-      },
-      "detail": {
-        "en": "Converts 16-bit and 32-bit linear index lists directly into the frame buffer for geometry, using ARM vector instructions. Lists with primitive restart or expansion keep the previous path.",
-        "es": "Convierte las listas lineales de índices de 16 y 32 bits directamente en el búfer de geometría del fotograma con instrucciones vectoriales ARM. Las listas con reinicio o expansión de primitivas mantienen la ruta anterior."
-      },
+      "title": "Direct index conversion",
+      "detail": "Converts 16-bit and 32-bit linear index lists directly into the frame buffer for geometry, using ARM vector instructions. Lists with primitive restart or expansion keep the previous path.",
       "test": "tests.test_frame_work.FrameWork.test_linear_index_stream"
     },
     {
@@ -1389,14 +860,8 @@
       "scope": "auto",
       "since": "0.4.16",
       "kind": "improvement",
-      "title": {
-        "en": "Reuse of drawing command buffers",
-        "es": "Reutilización de búferes de órdenes de dibujo"
-      },
-      "detail": {
-        "en": "Transfers a complete block to an empty rendering queue when buffers match, avoiding a copy. Command order, waits and synchronization points are preserved.",
-        "es": "Entrega un bloque completo a la cola de renderizado vacía si los búferes son compatibles. Evita una copia y conserva el orden de las órdenes, las esperas y los puntos de sincronización."
-      },
+      "title": "Reuse of drawing command buffers",
+      "detail": "Transfers a complete block to an empty rendering queue when buffers match, avoiding a copy. Command order, waits and synchronization points are preserved.",
       "test": "tests.test_frame_work.FrameWork.test_queue_order"
     },
     {
@@ -1404,14 +869,8 @@
       "scope": "app",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Check system services before compiling",
-        "es": "Comprobar servicios antes de compilar"
-      },
-      "detail": {
-        "en": "The port builder checks required functions before compiling. If a service is unavailable it saves a report and keeps previous work.",
-        "es": "Al crear el port se comprueban las funciones necesarias antes de compilar. Si falta alguna, se guarda un informe y se conserva el trabajo anterior."
-      },
+      "title": "Check system services before compiling",
+      "detail": "The port builder checks required functions before compiling. If a service is unavailable it saves a report and keeps previous work.",
       "test": "tests.test_service_resolution.ServiceResolution.test_early_stop_and_resume"
     },
     {
@@ -1419,14 +878,8 @@
       "scope": "app",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Resume a blocked port",
-        "es": "Continuar un port pendiente"
-      },
-      "detail": {
-        "en": "Rechecks all dependencies against the installed engine. When they are available the project can resume and reuse validated code.",
-        "es": "Vuelve a comparar las dependencias con el motor instalado. Si están disponibles, el proyecto puede continuar y reutilizar el código verificado."
-      },
+      "title": "Resume a blocked port",
+      "detail": "Rechecks all dependencies against the installed engine. When they are available the project can resume and reuse validated code.",
       "test": "tests.test_service_resolution.ServiceResolution.test_no_false_retry"
     },
     {
@@ -1434,14 +887,8 @@
       "scope": "app",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Resolve system library names",
-        "es": "Resolución de nombres de bibliotecas"
-      },
-      "detail": {
-        "en": "Matches known Wii U library names with different capitalization and verifies the target addresses in the linked executable. Function names must match exactly.",
-        "es": "Reconoce las bibliotecas de Wii U aunque varíen las mayúsculas y verifica las direcciones en el ejecutable. El nombre de cada función debe coincidir exactamente."
-      },
+      "title": "Resolve system library names",
+      "detail": "Matches known Wii U library names with different capitalization and verifies the target addresses in the linked executable. Function names must match exactly.",
       "test": "tests.test_service_resolution.ServiceResolution.test_verified_aliases"
     },
     {
@@ -1449,14 +896,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Shared system services",
-        "es": "Servicios de sistema compartidos"
-      },
-      "detail": {
-        "en": "The automatic engine registers services across titles. Dynamic lookups accept the same system library in different cases without substituting a function from another library.",
-        "es": "El motor registra servicios comunes para distintos títulos. Las búsquedas dinámicas aceptan variantes de mayúsculas en la biblioteca sin sustituir funciones de otras bibliotecas."
-      },
+      "title": "Shared system services",
+      "detail": "The automatic engine registers services across titles. Dynamic lookups accept the same system library in different cases without substituting a function from another library.",
       "test": "tests.test_service_resolution.ServiceResolution.test_service_families"
     },
     {
@@ -1464,14 +905,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "End of file and timestamps",
-        "es": "Fin de archivo y fechas"
-      },
-      "detail": {
-        "en": "Checks the current file position without moving it and converts filesystem timestamps into calendar values.",
-        "es": "Consulta el fin del archivo sin mover el cursor y convierte las fechas del sistema de archivos en valores de calendario."
-      },
+      "title": "End of file and timestamps",
+      "detail": "Checks the current file position without moving it and converts filesystem timestamps into calendar values.",
       "test": "tests.test_cafe_compat.CafeCompat.test_file_services"
     },
     {
@@ -1479,14 +914,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Thread cleanup callbacks",
-        "es": "Funciones de limpieza de hilos"
-      },
-      "detail": {
-        "en": "Runs the guest cleanup callback when a thread exits, including cancellation and reuse.",
-        "es": "Ejecuta la función de limpieza al terminar un hilo y gestiona la cancelación y la reutilización."
-      },
+      "title": "Thread cleanup callbacks",
+      "detail": "Runs the guest cleanup callback when a thread exits, including cancellation and reuse.",
       "test": "tests.test_cafe_compat.CafeCompat.test_thread_cleanup"
     },
     {
@@ -1494,14 +923,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "System state queries",
-        "es": "Consultas del sistema"
-      },
-      "detail": {
-        "en": "Reports locked cache capacity and HOME menu availability.",
-        "es": "Informa de la capacidad de la caché bloqueada y la disponibilidad del menú HOME."
-      },
+      "title": "System state queries",
+      "detail": "Reports locked cache capacity and HOME menu availability.",
       "test": "tests.test_cafe_compat.CafeCompat.test_system_state"
     },
     {
@@ -1509,14 +932,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Wait for a pending frame",
-        "es": "Espera de presentación"
-      },
-      "detail": {
-        "en": "Waits for a pending image to be presented without holding the rendering lock.",
-        "es": "Espera a que se presente una imagen pendiente sin bloquear el renderizador."
-      },
+      "title": "Wait for a pending frame",
+      "detail": "Waits for a pending image to be presented without holding the rendering lock.",
       "test": "tests.test_cafe_compat.CafeCompat.test_flip_wait"
     },
     {
@@ -1524,14 +941,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Legacy voice mixes",
-        "es": "Mezclas de voz anteriores"
-      },
-      "detail": {
-        "en": "Reads the earlier TV and GamePad voice mix formats, including volume changes.",
-        "es": "Lee los formatos anteriores de mezcla de voces para televisor y GamePad, incluidos los cambios de volumen."
-      },
+      "title": "Legacy voice mixes",
+      "detail": "Reads the earlier TV and GamePad voice mix formats, including volume changes.",
       "test": "tests.test_audio_compat.AudioCompat.test_legacy_voice_mix"
     },
     {
@@ -1539,14 +950,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Output channel matrices",
-        "es": "Matrices de canales de salida"
-      },
-      "detail": {
-        "en": "Accepts and queries per-device remix matrices and applies them to matching channel layouts.",
-        "es": "Admite y consulta matrices de mezcla por dispositivo y las aplica a las distribuciones de canales correspondientes."
-      },
+      "title": "Output channel matrices",
+      "detail": "Accepts and queries per-device remix matrices and applies them to matching channel layouts.",
       "test": "tests.test_audio_compat.AudioCompat.test_device_remix"
     },
     {
@@ -1554,14 +959,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Local player identity",
-        "es": "Identidad del jugador local"
-      },
-      "detail": {
-        "en": "Returns a local Player name and avatar without using a console account.",
-        "es": "Devuelve un avatar y el nombre local Player sin usar una cuenta de la consola."
-      },
+      "title": "Local player identity",
+      "detail": "Returns a local Player name and avatar without using a console account.",
       "test": "tests.test_local_compat.LocalCompat.test_local_identity"
     },
     {
@@ -1569,14 +968,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Offline friend queries",
-        "es": "Consultas de amigos sin conexión"
-      },
-      "detail": {
-        "en": "Returns offline status and completes the sign-in callback without contacting a server.",
-        "es": "Devuelve el estado sin conexión y completa la llamada de inicio de sesión sin contactar con un servidor."
-      },
+      "title": "Offline friend queries",
+      "detail": "Returns offline status and completes the sign-in callback without contacting a server.",
       "test": "tests.test_local_compat.LocalCompat.test_friends_offline"
     },
     {
@@ -1584,14 +977,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Disconnected microphone",
-        "es": "Micrófono desconectado"
-      },
-      "detail": {
-        "en": "Reports the microphone as disconnected. No audio is recorded or sent.",
-        "es": "Indica que el micrófono está desconectado. No se graba ni se envía audio."
-      },
+      "title": "Disconnected microphone",
+      "detail": "Reports the microphone as disconnected. No audio is recorded or sent.",
       "test": "tests.test_local_compat.LocalCompat.test_disconnected_microphone"
     },
     {
@@ -1599,14 +986,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Offline Miiverse data",
-        "es": "Datos de Miiverse sin conexión"
-      },
-      "detail": {
-        "en": "Reports external data as unavailable and rejects posts without sending data.",
-        "es": "Informa de que los datos externos no están disponibles y rechaza publicaciones sin enviar datos."
-      },
+      "title": "Offline Miiverse data",
+      "detail": "Reports external data as unavailable and rejects posts without sending data.",
       "test": "tests.test_local_compat.LocalCompat.test_external_data"
     },
     {
@@ -1614,14 +995,8 @@
       "scope": "auto",
       "since": "0.4.17",
       "kind": "improvement",
-      "title": {
-        "en": "Offline resolver callbacks",
-        "es": "Funciones de resolución sin conexión"
-      },
-      "detail": {
-        "en": "Checks the allocator and release callbacks used by the local resolver. Network access stays disabled.",
-        "es": "Comprueba las funciones de reserva y liberación del servicio de resolución local. La red sigue desactivada."
-      },
+      "title": "Offline resolver callbacks",
+      "detail": "Checks the allocator and release callbacks used by the local resolver. Network access stays disabled.",
       "test": "tests.test_local_compat.LocalCompat.test_resolver_callbacks"
     },
     {
@@ -1629,14 +1004,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Shared Wii U imports",
-        "es": "Importaciones de Wii U compartidas"
-      },
-      "detail": {
-        "en": "Count each title once per provider, symbol and kind. Keep internal code separate.",
-        "es": "Cuenta los títulos por proveedor, símbolo y tipo. Las funciones internas se analizan aparte."
-      },
+      "title": "Shared Wii U imports",
+      "detail": "Count each title once per provider, symbol and kind. Keep internal code separate.",
       "test": "tests.test_census.Census.test_two_titles_and_internal"
     },
     {
@@ -1644,14 +1013,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Game libraries",
-        "es": "Bibliotecas del juego"
-      },
-      "detail": {
-        "en": "Keep bundled RPL dependencies out of the system service queue.",
-        "es": "Separa las dependencias de bibliotecas RPL del juego de los servicios del sistema."
-      },
+      "title": "Game libraries",
+      "detail": "Keep bundled RPL dependencies out of the system service queue.",
       "test": "tests.test_census.Census.test_rpl_origin"
     },
     {
@@ -1659,14 +1022,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Replaced libraries",
-        "es": "Bibliotecas sustituidas"
-      },
-      "detail": {
-        "en": "Keep unused dependencies of a replaced library visible without reporting a blocker.",
-        "es": "Muestra dependencias de una biblioteca sustituida sin atribuirlas al juego."
-      },
+      "title": "Replaced libraries",
+      "detail": "Keep unused dependencies of a replaced library visible without reporting a blocker.",
       "test": "tests.test_census.Census.test_replaced_rpl"
     },
     {
@@ -1674,14 +1031,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Link and registration evidence",
-        "es": "Evidencia del enlace y registro"
-      },
-      "detail": {
-        "en": "Preserve the failing stage and symbol when checking linked functions.",
-        "es": "Conserva la fase y el símbolo afectados al verificar el enlace de las funciones."
-      },
+      "title": "Link and registration evidence",
+      "detail": "Preserve the failing stage and symbol when checking linked functions.",
       "test": "tests.test_census.Census.test_single_blocker_and_registration"
     },
     {
@@ -1689,14 +1040,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Local wut reference",
-        "es": "Referencia local de wut"
-      },
-      "detail": {
-        "en": "Compare exact names, data and header declarations. Signatures still need verification.",
-        "es": "Compara nombres exactos, datos y declaraciones de cabeceras. Las firmas aún requieren verificación."
-      },
+      "title": "Local wut reference",
+      "detail": "Compare exact names, data and header declarations. Signatures still need verification.",
       "test": "tests.test_wut_reference.WutReferenceTests.test_exact_module_and_symbol"
     },
     {
@@ -1704,14 +1049,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Library reports",
-        "es": "Informes de biblioteca"
-      },
-      "detail": {
-        "en": "Scan one game or the library. Export bilingual HTML and JSON without a compiler.",
-        "es": "Analiza un juego o la biblioteca y exporta HTML bilingüe y JSON sin compilar."
-      },
+      "title": "Library reports",
+      "detail": "Scan one game or the library. Export bilingual HTML and JSON without a compiler.",
       "test": "tests.test_census.Census.test_desktop_scan"
     },
     {
@@ -1719,14 +1058,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Import references",
-        "es": "Referencias de importación"
-      },
-      "detail": {
-        "en": "Separate declared entries from binary references and report missing files.",
-        "es": "Distingue las declaraciones de las referencias del binario e informa de archivos ausentes."
-      },
+      "title": "Import references",
+      "detail": "Separate declared entries from binary references and report missing files.",
       "test": "tests.test_census.Census.test_offline_export"
     },
     {
@@ -1734,14 +1067,8 @@
       "scope": "app",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Requests and calls",
-        "es": "Peticiones y llamadas"
-      },
-      "detail": {
-        "en": "Keep lookup results separate from observed calls and repair triggers.",
-        "es": "Separa las consultas de símbolos de las llamadas observadas y las reglas de reparación."
-      },
+      "title": "Requests and calls",
+      "detail": "Keep lookup results separate from observed calls and repair triggers.",
       "test": "tests.test_census.Census.test_requests_are_not_calls"
     },
     {
@@ -1749,14 +1076,8 @@
       "scope": "auto",
       "since": "0.4.18",
       "kind": "improvement",
-      "title": {
-        "en": "Dynamic data lookup",
-        "es": "Búsqueda dinámica de datos"
-      },
-      "detail": {
-        "en": "Match module case and the RPL suffix while preserving exact data names and failure results.",
-        "es": "Normaliza el nombre del módulo y el sufijo RPL sin cambiar los nombres de datos ni los resultados de error."
-      },
+      "title": "Dynamic data lookup",
+      "detail": "Match module case and the RPL suffix while preserving exact data names and failure results.",
       "test": "tests.test_dynamic_trace.DynamicTrace.test_unique_bounded_lookups"
     },
     {
@@ -1764,14 +1085,8 @@
       "scope": "auto",
       "since": "0.4.18",
       "kind": "diagnostic",
-      "title": {
-        "en": "Bounded lookup logging",
-        "es": "Registro limitado de búsquedas"
-      },
-      "detail": {
-        "en": "Record unique resolved and unavailable exports separately. A request does not prove a call.",
-        "es": "Registra por separado consultas únicas resueltas y fallidas. Una consulta no demuestra una llamada."
-      },
+      "title": "Bounded lookup logging",
+      "detail": "Record unique resolved and unavailable exports separately. A request does not prove a call.",
       "test": "tests.test_dynamic_trace.DynamicTrace.test_unique_bounded_lookups"
     },
     {
@@ -1779,14 +1094,8 @@
       "scope": "auto",
       "since": "0.4.19",
       "kind": "improvement",
-      "title": {
-        "en": "Shared atomic operations",
-        "es": "Operaciones atómicas compartidas"
-      },
-      "detail": {
-        "en": "Extend 32-bit and 64-bit guest operations with byte order, compare outputs and synchronisation.",
-        "es": "Añade operaciones de 32 y 64 bits con orden de bytes, resultados de comparación y sincronización."
-      },
+      "title": "Shared atomic operations",
+      "detail": "Extend 32-bit and 64-bit guest operations with byte order, compare outputs and synchronisation.",
       "test": "tests.test_coreinit_more.CoreinitMore.test_guest_atomic_operations"
     },
     {
@@ -1794,14 +1103,8 @@
       "scope": "auto",
       "since": "0.4.19",
       "kind": "improvement",
-      "title": {
-        "en": "Compressed streams and checksums",
-        "es": "Compresión y sumas de comprobación"
-      },
-      "detail": {
-        "en": "Handle additional zlib streams, buffers, resets and checksums. Custom guest allocators and z_stream.msg are not supported.",
-        "es": "Amplía zlib con flujos, búferes, reinicio y sumas de comprobación. Quedan fuera los asignadores del juego y z_stream.msg."
-      },
+      "title": "Compressed streams and checksums",
+      "detail": "Handle additional zlib streams, buffers, resets and checksums. Custom guest allocators and z_stream.msg are not supported.",
       "test": "tests.test_zlib_more.ZlibMore.test_zlib_services"
     },
     {
@@ -1809,14 +1112,8 @@
       "scope": "auto",
       "since": "0.4.19",
       "kind": "improvement",
-      "title": {
-        "en": "GX2 register blocks",
-        "es": "Bloques de registros GX2"
-      },
-      "detail": {
-        "en": "Prepare and query blend, depth, viewport and other state blocks. Submit register writes through the existing queue.",
-        "es": "Prepara y consulta bloques de mezcla, profundidad, área de dibujo y otros estados. Envía los cambios mediante la cola existente."
-      },
+      "title": "GX2 register blocks",
+      "detail": "Prepare and query blend, depth, viewport and other state blocks. Submit register writes through the existing queue.",
       "test": "tests.test_gx2_register_io.RegisterIO.test_guest_register_io"
     },
     {
@@ -1824,14 +1121,8 @@
       "scope": "app",
       "since": "0.4.19",
       "kind": "diagnostic",
-      "title": {
-        "en": "New service evidence",
-        "es": "Evidencia de nuevos servicios"
-      },
-      "detail": {
-        "en": "Mark tested operations and limited compression support in the offline inventory.",
-        "es": "Señala las operaciones probadas y las limitaciones de compresión en el inventario local."
-      },
+      "title": "New service evidence",
+      "detail": "Mark tested operations and limited compression support in the offline inventory.",
       "test": "tests.test_extended_coverage.ExtendedCoverage.test_new_imports"
     },
     {
@@ -1839,14 +1130,8 @@
       "scope": "auto",
       "since": "0.4.20",
       "kind": "improvement",
-      "title": {
-        "en": "Launch profiles",
-        "es": "Perfiles de inicio"
-      },
-      "detail": {
-        "en": "Select a bounded preload policy and display layout per game and operation mode.",
-        "es": "Elige precarga con límite de memoria y pantalla por juego y modo de uso."
-      },
+      "title": "Launch profiles",
+      "detail": "Select a bounded preload policy and display layout per game and operation mode.",
       "test": "tests.test_coffee_launcher.Launcher.test_profiles"
     },
     {
@@ -1854,14 +1139,8 @@
       "scope": "auto",
       "since": "0.4.20",
       "kind": "improvement",
-      "title": {
-        "en": "Optional session diagnostics",
-        "es": "Diagnóstico opcional de sesión"
-      },
-      "detail": {
-        "en": "Save presentation timing, read and compiler counters in a local report.",
-        "es": "Guarda tiempos de presentación y contadores de lectura y compilación en un informe local."
-      },
+      "title": "Optional session diagnostics",
+      "detail": "Save presentation timing, read and compiler counters in a local report.",
       "test": "tests.test_coffee_metrics.CoffeeMetrics.test_sessions"
     },
     {
@@ -1869,14 +1148,8 @@
       "scope": "auto",
       "since": "0.4.21",
       "kind": "improvement",
-      "title": {
-        "en": "Graphics profiles and safe startup",
-        "es": "Perfiles gráficos y arranque seguro"
-      },
-      "detail": {
-        "en": "Read legacy profiles and apply separate resolution, copy and display settings for each start mode.",
-        "es": "Lee perfiles anteriores y aplica ajustes de resolución, copias y pantalla con un modo seguro."
-      },
+      "title": "Graphics profiles and safe startup",
+      "detail": "Read legacy profiles and apply separate resolution, copy and display settings for each start mode.",
       "test": "tests.test_coffee_launcher.Launcher.test_profiles"
     },
     {
@@ -1884,14 +1157,8 @@
       "scope": "auto",
       "since": "0.4.21",
       "kind": "improvement",
-      "title": {
-        "en": "Optional file prefetch",
-        "es": "Lectura anticipada opcional"
-      },
-      "detail": {
-        "en": "Overlap warm reads with shaders, limited to 128 MiB. Publish only verified files after the worker finishes.",
-        "es": "Solapa lecturas con shaders hasta 128 MiB. Publica solo archivos verificados tras finalizar la lectura."
-      },
+      "title": "Optional file prefetch",
+      "detail": "Overlap warm reads with shaders, limited to 128 MiB. Publish only verified files after the worker finishes.",
       "test": "tests.test_coffee_launcher.Launcher.test_prefetch"
     },
     {
@@ -1899,14 +1166,8 @@
       "scope": "auto",
       "since": "0.4.21",
       "kind": "improvement",
-      "title": {
-        "en": "Presentation limit and sync",
-        "es": "Límite de presentación y sincronización"
-      },
-      "detail": {
-        "en": "Request 30, 40 or 60 fps without changing the game clock. Use a timer when the output cannot impose a limit.",
-        "es": "Solicita límites de 30, 40 o 60 FPS sin cambiar el reloj del juego. Usa temporización si la salida no aplica el límite."
-      },
+      "title": "Presentation limit and sync",
+      "detail": "Request 30, 40 or 60 fps without changing the game clock. Use a timer when the output cannot impose a limit.",
       "test": "tests.test_coffee_pacing.Pacing.test_display_policy"
     },
     {
@@ -1914,14 +1175,8 @@
       "scope": "auto",
       "since": "0.4.21",
       "kind": "improvement",
-      "title": {
-        "en": "Compatible rendering passes",
-        "es": "Ajustes de imagen compatibles"
-      },
-      "detail": {
-        "en": "Control anisotropy, FXAA and selected depth maps. Leave unclassified targets unchanged.",
-        "es": "Controla la anisotropía, FXAA y mapas de profundidad compatibles. Conserva los destinos sin clasificar."
-      },
+      "title": "Compatible rendering passes",
+      "detail": "Control anisotropy, FXAA and selected depth maps. Leave unclassified targets unchanged.",
       "test": "tests.test_coffee_image.CoffeeImage.test_controls"
     },
     {
@@ -1929,14 +1184,8 @@
       "scope": "auto",
       "since": "0.4.21",
       "kind": "diagnostic",
-      "title": {
-        "en": "Presentation and session statistics",
-        "es": "Estadísticas de presentación y sesión"
-      },
-      "detail": {
-        "en": "Exclude held frames and record percentile estimates, sampled process memory, reads, compiler jobs and unresolved dynamic lookups.",
-        "es": "Excluye imágenes retenidas y registra percentiles estimados, memoria observada del proceso, lecturas, compilaciones y consultas dinámicas sin resolver."
-      },
+      "title": "Presentation and session statistics",
+      "detail": "Exclude held frames and record percentile estimates, sampled process memory, reads, compiler jobs and unresolved dynamic lookups.",
       "test": "tests.test_coffee_metrics.CoffeeMetrics.test_benchmark"
     },
     {
@@ -1947,14 +1196,8 @@
         "mario": "0.1.9"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Shared library location",
-        "es": "Ubicación común de la biblioteca"
-      },
-      "detail": {
-        "en": "Both engines open game data and user files in the matching title folder under switch/CoffeePort/games.",
-        "es": "Ambos motores leen el juego y las partidas desde la carpeta del título dentro de switch/CoffeePort/games."
-      },
+      "title": "Shared library location",
+      "detail": "Both engines open game data and user files in the matching title folder under switch/CoffeePort/games.",
       "test": "tests.test_coffee_game_dir.CoffeeGameDir.test_isolation"
     },
     {
@@ -1962,14 +1205,8 @@
       "scope": "app",
       "since": "0.4.22",
       "kind": "improvement",
-      "title": {
-        "en": "Packages named after the game",
-        "es": "Paquetes con el título del juego"
-      },
-      "detail": {
-        "en": "Use the same readable game name for installation, executable updates and display settings.",
-        "es": "La instalación, las actualizaciones y la configuración de pantalla utilizan el título del juego."
-      },
+      "title": "Packages named after the game",
+      "detail": "Use the same readable game name for installation, executable updates and display settings.",
       "test": "tests.test_sd_layout.SDLayout.test_game_folders"
     },
     {
@@ -1977,14 +1214,8 @@
       "scope": "app",
       "since": "0.4.22",
       "kind": "improvement",
-      "title": {
-        "en": "CoffeePort for Windows",
-        "es": "CoffeePort para Windows"
-      },
-      "detail": {
-        "en": "Install CoffeePort.exe and the matching launcher shortcut in a separate version directory.",
-        "es": "Instala CoffeePort.exe con su acceso directo en una carpeta independiente por versión."
-      },
+      "title": "CoffeePort for Windows",
+      "detail": "Install CoffeePort.exe and the matching launcher shortcut in a separate version directory.",
       "test": "tests.test_windows_brand.WindowsBrand.test_distribution"
     },
     {
@@ -1992,14 +1223,8 @@
       "scope": "app",
       "since": "0.4.22",
       "kind": "diagnostic",
-      "title": {
-        "en": "CoffeePort session reports",
-        "es": "Informes de CoffeePort"
-      },
-      "detail": {
-        "en": "Read current and historical engine logs and recognize complete sessions.",
-        "es": "Admite registros de motores actuales y anteriores y reconoce las sesiones completas."
-      },
+      "title": "CoffeePort session reports",
+      "detail": "Read current and historical engine logs and recognize complete sessions.",
       "test": "tests.test_session_report.SessionReportTest.test_current_brand"
     },
     {
@@ -2007,14 +1232,8 @@
       "scope": "app",
       "since": "0.4.22",
       "kind": "diagnostic",
-      "title": {
-        "en": "Moved installations in Launcher 1.2.1",
-        "es": "Instalaciones trasladadas en el launcher 1.2.1"
-      },
-      "detail": {
-        "en": "Launcher 1.2.1 recognizes earlier executables moved into games, shows when they need an update and prevents launch if the built-in folder points elsewhere. Match the folder and NRO from a Windows 0.4.22 update for the same edition. Preserve game and save.",
-        "es": "El launcher 1.2.1 reconoce ejecutables antiguos trasladados a games e impide arrancar si apuntan a otra carpeta. Usa la carpeta y el NRO de una actualización de la misma edición generada en Windows con 0.4.22. Conserva game y save."
-      },
+      "title": "Moved installations in Launcher 1.2.1",
+      "detail": "Launcher 1.2.1 recognizes earlier executables moved into games, shows when they need an update and prevents launch if the built-in folder points elsewhere. Match the folder and NRO from a Windows 0.4.22 update for the same edition. Preserve game and save.",
       "test": "tests.test_launcher_library.Library.test_detection"
     },
     {
@@ -2022,14 +1241,8 @@
       "scope": "auto",
       "since": "0.4.23",
       "kind": "improvement",
-      "title": {
-        "en": "Thread creation under memory pressure",
-        "es": "Creación de hilos con poca memoria"
-      },
-      "detail": {
-        "en": "Space out failed worker requests and allow other tasks to run before retrying.",
-        "es": "Espacia los reintentos de creación de hilos y permite que otras tareas avancen."
-      },
+      "title": "Thread creation under memory pressure",
+      "detail": "Space out failed worker requests and allow other tasks to run before retrying.",
       "test": "tests.test_worker_suspend.WorkerSuspendTests.test_worker_backoff"
     },
     {
@@ -2040,14 +1253,8 @@
         "mario": "0.1.10"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Maximum preload",
-        "es": "Precarga máxima"
-      },
-      "detail": {
-        "en": "Cache game content up to the available budget, reserving memory for play. Read remaining data from SD.",
-        "es": "Guarda contenido en RAM hasta el presupuesto disponible, con reserva para jugar. Lee el resto desde la SD."
-      },
+      "title": "Maximum preload",
+      "detail": "Cache game content up to the available budget, reserving memory for play. Read remaining data from SD.",
       "test": "tests.test_coffee_launcher.Launcher.test_maximum_preload"
     },
     {
@@ -2058,14 +1265,8 @@
         "mario": "0.1.10"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Shader compiler startup",
-        "es": "Inicio del compilador de shaders"
-      },
-      "detail": {
-        "en": "Run the compiler check before starting helpers and limit retries.",
-        "es": "Comprueba el compilador antes de iniciar las tareas auxiliares y limita los reintentos."
-      },
+      "title": "Shader compiler startup",
+      "detail": "Run the compiler check before starting helpers and limit retries.",
       "test": "tests.test_coffee_launcher.Launcher.test_compiler_start"
     },
     {
@@ -2076,14 +1277,8 @@
         "mario": "0.1.10"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Presented frames",
-        "es": "Fotogramas presentados"
-      },
-      "detail": {
-        "en": "Refresh the FPS estimate twice per second using presented frames.",
-        "es": "Actualiza dos veces por segundo la estimación de FPS con los fotogramas presentados."
-      },
+      "title": "Presented frames",
+      "detail": "Refresh the FPS estimate twice per second using presented frames.",
       "test": "tests.test_coffee_launcher.Launcher.test_present_counter"
     },
     {
@@ -2091,14 +1286,8 @@
       "scope": "app",
       "since": "0.4.23",
       "kind": "improvement",
-      "title": {
-        "en": "Launcher 1.3.0 profiles",
-        "es": "Perfiles del launcher 1.3.0"
-      },
-      "detail": {
-        "en": "Enable maximum preload on automatic 0.4.23 and dedicated 0.1.10. Earlier dedicated builds use their own settings.",
-        "es": "Activa la precarga máxima en los motores automático 0.4.23 y dedicado 0.1.10. Los dedicados anteriores conservan sus propios ajustes."
-      },
+      "title": "Launcher 1.3.0 profiles",
+      "detail": "Enable maximum preload on automatic 0.4.23 and dedicated 0.1.10. Earlier dedicated builds use their own settings.",
       "test": "tests.test_launcher_library.Library.test_startup_support"
     },
     {
@@ -2106,14 +1295,8 @@
       "scope": "app",
       "since": "0.4.23",
       "kind": "improvement",
-      "title": {
-        "en": "CoffeePort icon",
-        "es": "Icono de CoffeePort"
-      },
-      "detail": {
-        "en": "Use one original design for the Windows application and launcher.",
-        "es": "Usa un diseño propio común para el programa de Windows y el launcher."
-      },
+      "title": "CoffeePort icon",
+      "detail": "Use one original design for the Windows application and launcher.",
       "test": "tests.test_windows_brand.WindowsBrand.test_icon_assets"
     },
     {
@@ -2124,15 +1307,18 @@
         "mario": "0.1.10"
       },
       "kind": "improvement",
-      "title": {
-        "en": "Loading instructions in port packages",
-        "es": "Instrucciones de carga en los paquetes"
-      },
-      "detail": {
-        "en": "Explain how to select Max preload in the full and update guides.",
-        "es": "Explica cómo elegir Precarga máxima en las guías de instalación y actualización."
-      },
+      "title": "Loading instructions in port packages",
+      "detail": "Explain how to select Max preload in the full and update guides.",
       "test": "tests.test_launcher_library.Library.test_release_guides"
+    },
+    {
+      "id": "localized_messages",
+      "scope": "app",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Spanish translations for the desktop app",
+      "detail": "CoffeePort reads Spanish messages from separate language files. Translators can update the interface and the change history without editing the application code.",
+      "test": "tests.test_locales.LocaleTests.test_desktop_strings"
     }
   ]
 }

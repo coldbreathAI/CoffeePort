@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from core import presentation, report
 from core.build import store
+from tests.spanish import ES
 
 
 class ProjectView(unittest.TestCase):
@@ -65,13 +66,13 @@ class ProjectView(unittest.TestCase):
         )
         for lang, text in (
             ("en", "one Wii U function"),
-            ("es", "una función de Wii U"),
+            ("es", ES["one_wii_u_function"]),
         ):
             page = self.html(lang)
             self.assertIn(text, page)
             self.assertEqual(page.count(symbol), 1)
             self.assertNotIn("incidental", page)
-            self.assertNotRegex(page.casefold(), r"\.zip|profile|perfil|experimental")
+            self.assertNotRegex(page.casefold(), ES["package_or_profile_pattern"])
 
     def test_display_missing_symbols_as_text(self):
         self.port["missing_imports"] = ["imp_sample_Test", "<script>unsafe()</script>"]
@@ -84,14 +85,14 @@ class ProjectView(unittest.TestCase):
             self.assertNotIn("<script>", page)
             self.assertIn("imp_sample_Test", page)
         self.assertIn("2 Wii U functions", self.html("en"))
-        self.assertIn("2 funciones de Wii U", self.html("es"))
+        self.assertIn(ES["two_wii_u_functions"], self.html("es"))
 
     def test_built_is_not_hardware_validation(self):
         self.package()
         for engine in ("generic", "specific"):
             self.port["engine"] = engine
             for lang, built, warning, mode in [
-                ("es", "Paquete generado", "Falta probar", "Automático"),
+                ("es", ES["package_generated"], ES["testing_required"], ES["automatic"]),
                 ("en", "Package built", "still need testing", "Automatic"),
             ]:
                 page = self.html(lang)
@@ -101,9 +102,9 @@ class ProjectView(unittest.TestCase):
                 self.assertIn("Switch2/Full.zip", page)
                 self.assertIn("Switch2/Update.zip", page)
                 self.assertNotRegex(
-                    page.casefold(), r"port listo|build ready|experimental"
+                    page.casefold(), ES["build_ready_pattern"]
                 )
-        self.assertIn("Falta probar", report.render(self.data, self.folder))
+        self.assertIn(ES["testing_required"], report.render(self.data, self.folder))
         (self.folder / self.port["update_zip"]).unlink()
         self.assertIn("Only the full", self.html("en"))
         self.assertNotIn("Switch2/Update.zip", self.html("es"))
@@ -159,15 +160,15 @@ class ProjectView(unittest.TestCase):
 
         for lang, missing, action in [
             ("en", "Missing functions", "Check again"),
-            ("es", "Faltan funciones", "Comprobar de nuevo"),
+            ("es", ES["missing_functions"], ES["check_again"]),
         ]:
             window.change_lang(lang)
             text = contents()
             self.assertIn(missing, text)
             self.assertIn(action, text)
-            self.assertNotRegex(text.casefold(), "perfil|profile|experimental")
+            self.assertNotRegex(text.casefold(), ES["profile_or_experimental_pattern"])
         with patch("core.memory.resumable", return_value=True):
-            for lang, action in [("en", "Resume port"), ("es", "Continuar port")]:
+            for lang, action in [("en", "Resume port"), ("es", ES["continue_port"])]:
                 window.change_lang(lang)
                 self.assertIn(action, contents())
                 btn = next(
@@ -178,7 +179,7 @@ class ProjectView(unittest.TestCase):
                     btn.click()
                     build.assert_called_once_with(self.folder, self.data, resume=True)
         self.package()
-        for lang, built in [("es", "Paquete generado"), ("en", "Package built")]:
+        for lang, built in [("es", ES["package_generated"]), ("en", "Package built")]:
             window.change_lang(lang)
             self.assertIn(built, contents())
         games = [("A", "A"), ("Long title " * 16, "B")]

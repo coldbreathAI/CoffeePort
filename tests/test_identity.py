@@ -6,14 +6,15 @@ from unittest.mock import patch
 
 import nexo
 from core import identity, ports, tasks
+from tests.spanish import ES
 
 
 class PortIdentity(unittest.TestCase):
     def test_validate_normalizes_printable_utf8_and_rejects_bad_fields(self):
         self.assertEqual(
-            identity.validate_identity(" an\u0303o ", " 1.0 "), ("año", "1.0")
+            identity.validate_identity(" n\u0303-1 ", " 1.0 "), ("\u00f1-1", "1.0")
         )
-        for author in ("A" * 255, "測" * 85, "José de la Peña", "@alias"):
+        for author in ("A" * 255, "測" * 85, "Zoë van der Müller", "@alias"):
             self.assertEqual(identity.validate_identity(author, "")[0], author)
         for author in (
             "A" * 256,
@@ -41,7 +42,7 @@ class PortIdentity(unittest.TestCase):
         ):
             with (
                 self.subTest(version=version),
-                self.assertRaisesRegex(ValueError, "versión"),
+                self.assertRaisesRegex(ValueError, ES["version"]),
             ):
                 identity.validate_identity("", version, "es")
 
@@ -87,7 +88,7 @@ class PortIdentity(unittest.TestCase):
         )
 
     def test_nacp_utf8_all_active_languages_preserve_control_fields(self):
-        title, author, version = "Título ™", "漢" * 85, "2.0-stable"
+        title, author, version = "Title Ω ™", "漢" * 85, "2.0-stable"
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "meta.nacp"
             original = bytearray(0x4000)

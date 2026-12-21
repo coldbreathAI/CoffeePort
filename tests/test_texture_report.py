@@ -4,6 +4,7 @@ import io
 import unittest
 
 from core import memory, review, session_report
+from tests.spanish import ES
 
 _PROFILE = "Wii U 0005000011111111 v0"
 _SPEC = {"log_profile": _PROFILE, "type": "automatic", "release": "0.4.10"}
@@ -29,7 +30,7 @@ class UploadDiagnostics(unittest.TestCase):
         state = review.inspect_sessions([session], _SPEC)
         self.assertEqual(state["fixes"], [])
         self.assertEqual(memory._issues(session, state), [("incomplete", "")])
-        for language, words in (("en", "at least 20"), ("es", "al menos 20")):
+        for language, words in (("en", "at least 20"), ("es", ES["at_least_twenty"])):
             fields = str(session_report.graphics_fields(session, language))
             self.assertIn(words, fields)
             self.assertIn("320 KiB", fields)
@@ -45,7 +46,7 @@ class UploadDiagnostics(unittest.TestCase):
         self.assertFalse(
             memory._issues(session, review.inspect_sessions([session], _SPEC))
         )
-        for language, words in (("en", "1 reused"), ("es", "reutilizados 1")):
+        for language, words in (("en", "1 reused"), ("es", ES["one_reused"])):
             self.assertIn(words, str(session_report.graphics_fields(session, language)))
 
     def test_failed_mapping_survives_later_summary(self):
@@ -56,7 +57,7 @@ class UploadDiagnostics(unittest.TestCase):
         self.assertNotIn("driver_abort", session["gpu"])
         self.assertEqual(session["status"], "unknown")
         self.assertIn(
-            "Falló la reserva", str(session_report.graphics_fields(session, "es"))
+            ES["allocation_failed"], str(session_report.graphics_fields(session, "es"))
         )
 
     def test_incomplete_page_request_and_distinct_driver_result(self):
@@ -71,7 +72,7 @@ class UploadDiagnostics(unittest.TestCase):
             )
             self.assertFalse(state["fixes"])
             fields = str(session_report.graphics_fields(session, "es"))
-            self.assertEqual("Memoria insuficiente" in fields, result == 3)
+            self.assertEqual(ES["out_of_memory"] in fields, result == 3)
             self.assertIn("8192 KiB", fields)
             self.assertIn(
                 f"DkResult {result}", str(session_report.graphics_fields(session, "en"))

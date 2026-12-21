@@ -10,8 +10,10 @@ from core import identity, pipeline, ports, review
 from core.build import digest, read, store
 
 if __package__:
+    from .spanish import ES
     from .test_pipeline import demo, fixture
 else:
+    from spanish import ES
     from test_pipeline import demo, fixture
 
 
@@ -20,15 +22,15 @@ class TestPort(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.dest = self.root / "proyecto con ñ"
+        self.dest = self.root / "Project with Ω"
         self.dest.mkdir()
-        self.kit = self.root / "kits" / "perfil"
+        self.kit = self.root / "kits" / "profile"
         self.kit.mkdir(parents=True)
-        self.game = self.root / "juego"
+        self.game = self.root / "input"
         for name, value in [
             ("code/main.rpx", demo()),
             ("meta/iconTex.tga", b"icon"),
-            ("content/uno", b"data"),
+            ("content/one", b"data"),
         ]:
             p = self.game / name
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -41,13 +43,13 @@ class TestPort(unittest.TestCase):
         }
         self.spec = {
             "format": 1,
-            "name": "Prueba",
+            "name": "Example",
             "title_id": "00050000DEADBEEF",
             "version": 0,
             "sha256": self.sha,
             "rpx": "main.rpx",
-            "folder": "Juego",
-            "title": "Juego",
+            "folder": "Game",
+            "title": "Game",
             "release": "0.1.0",
             "hooks": [],
             "functions": 1,
@@ -122,10 +124,10 @@ class TestPort(unittest.TestCase):
         for name in [
             "save/test",
             "content/../code/main.rpx",
-            "/content/uno",
-            "content//uno",
-            "code\\uno",
-            "content/uno:",
+            "/content/one",
+            "content//one",
+            "code\\one",
+            "content/one:",
         ]:
             index.write_text(f"{self.sha}  {name}\n", encoding="utf-8")
             with self.subTest(name=name), self.assertRaises(ValueError):
@@ -138,9 +140,9 @@ class TestPort(unittest.TestCase):
 
     @staticmethod
     def fake_link(code, work, *args):
-        for name in ("nexo.elf", "nexo.map", "Juego.nro"):
+        for name in ("nexo.elf", "nexo.map", "Game.nro"):
             (work / name).write_bytes(b"test")
-        return work / "Juego.nro"
+        return work / "Game.nro"
 
     def test_packages_and_repeat(self):
         with patch.object(ports, "link", side_effect=self.fake_link) as link:
@@ -150,11 +152,11 @@ class TestPort(unittest.TestCase):
             self.assertEqual(first["status"], "ready")
             with zipfile.ZipFile(first["zip"]) as z:
                 self.assertEqual(len(z.namelist()), 5)
-                self.assertEqual(z.read("switch/CoffeePort/games/Juego/game/content/uno"), b"data")
+                self.assertEqual(z.read("switch/CoffeePort/games/Game/game/content/one"), b"data")
                 self.assertIsNone(z.testzip())
             with zipfile.ZipFile(first["update_zip"]) as z:
                 self.assertEqual(
-                    set(z.namelist()), {"LEEME.txt", "switch/CoffeePort/games/Juego/Juego.nro"}
+                    set(z.namelist()), {"LEEME.txt", "switch/CoffeePort/games/Game/Game.nro"}
                 )
             Path(first["update_zip"]).write_bytes(b"changed")
             with self.assertRaises(RuntimeError):
@@ -169,7 +171,7 @@ class TestPort(unittest.TestCase):
             # Simulate the original layout even with the same kit and code hashes.
             with zipfile.ZipFile(result["update_zip"], "w") as archive:
                 archive.writestr("LEEME.txt", b"legacy")
-                archive.writestr("switch/Juego/Juego.nro", b"test")
+                archive.writestr("switch/Game/Game.nro", b"test")
             old["update_sha256"] = digest(Path(result["update_zip"]))
             store(receipt, old)
             self.assertFalse(review.delivery(self.dest, self.kit, self.spec, {}, lambda: False))
@@ -179,7 +181,7 @@ class TestPort(unittest.TestCase):
             updated = self.run_port()
             self.assertEqual(link.call_count, 2)
             with zipfile.ZipFile(updated["update_zip"]) as archive:
-                self.assertEqual(archive.read("switch/CoffeePort/games/Juego/Juego.nro"), b"test")
+                self.assertEqual(archive.read("switch/CoffeePort/games/Game/Game.nro"), b"test")
             preserved = list(self.dest.glob("Switch2-anterior-*"))
             self.assertEqual(len(preserved), 1)
             self.assertEqual(digest(preserved[0] / old["update"]), old["update_sha256"])
@@ -191,9 +193,9 @@ class TestPort(unittest.TestCase):
             self.assertEqual((initial["author"], initial["version"]), ("CoffeePort", release))
             self.assertEqual(initial["engine_release"], release)
             for number, (author, version) in enumerate((
-                ("Año & 作者", "1.0"),
-                ("Otro autor", "1.0"),
-                ("Otro autor", "2.0-beta"),
+                ("Zoë & 作者", "1.0"),
+                ("Other author", "1.0"),
+                ("Other author", "2.0-beta"),
             ), 2):
                 with identity.port_identity(author, version):
                     result = self.run_port()
@@ -229,21 +231,21 @@ class TestPort(unittest.TestCase):
     def test_never_replace_unknown_output(self):
         d = self.dest / "Switch2"
         d.mkdir()
-        p = d / "mi archivo.txt"
+        p = d / "my document.txt"
         p.write_bytes(b"existing")
         with self.assertRaises(ValueError):
             self.run_port()
         self.assertEqual(p.read_bytes(), b"existing")
 
     def test_incomplete_title_stops_before_linking(self):
-        self.spec["required_files"] = ["content/uno", "content/dos"]
+        self.spec["required_files"] = ["content/one", "content/two"]
         store(self.kit / "runtime.json", self.spec)
         identity = digest(self.kit / "runtime.json")
         self.kit = self.kit.rename(self.kit.with_name(identity))
         ports.ALLOWED.add(identity)
         with (
             patch.object(ports, "link") as link,
-            self.assertRaisesRegex(ValueError, "content/dos"),
+            self.assertRaisesRegex(ValueError, "content/two"),
         ):
             self.run_port()
         link.assert_not_called()
@@ -269,7 +271,7 @@ class TestPort(unittest.TestCase):
         self.assertFalse((self.dest / "Switch2").exists())
 
     def test_unsupported_game_and_dlc(self):
-        p = self.root / "dos.wua"
+        p = self.root / "second.wua"
         p.write_bytes(fixture())
 
         def fake_arm64(dest, tr, log, cancel):
@@ -299,7 +301,7 @@ class TestPort(unittest.TestCase):
         ):
             pipeline.process(p, self.dest, "port", lambda t: None)
         self.assertIn(
-            "cancelado", read(next(self.dest.rglob("manifest.json")))["port"]["message"]
+            ES["cancelled"], read(next(self.dest.rglob("manifest.json")))["port"]["message"]
         )
 
     def test_error_has_priority(self):

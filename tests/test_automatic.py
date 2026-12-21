@@ -14,6 +14,7 @@ from core.presentation import (
     short_progress,
     state_text,
 )
+from tests.spanish import ES
 
 
 class Automatic(unittest.TestCase):
@@ -45,7 +46,7 @@ class Automatic(unittest.TestCase):
     def test_existing_results_are_readable_without_manual_file(self):
         self.data["port"] = {
             "status": "pending",
-            "message": "Falta un perfil para esta edición. Se conserva el trabajo realizado en el proyecto.",
+            "message": ES["missing_profile_work_kept"],
         }
         path = pipeline.publish(self.project, self.data)
         self.assertEqual(project_state(self.data, self.project), "unsupported_edition")
@@ -53,12 +54,12 @@ class Automatic(unittest.TestCase):
             msg = make_report(path, lang).read_text("utf-8")
             self.assertIn(state_text("unsupported_edition", lang), msg)
             self.assertIn(readable(report.UNSUPPORTED_MESSAGE, lang), msg)
-            self.assertNotRegex(msg.lower(), "perfil|profile|nxprofile")
+            self.assertNotRegex(msg.lower(), ES["profile_or_nxprofile_pattern"])
             self.assertNotIn(".zip", msg.lower())
-        self.assertNotIn("perfil", path.read_text("utf-8").lower())
+        self.assertNotIn(ES["profile"], path.read_text("utf-8").lower())
 
     def test_cancelled_and_incomplete_inputs_are_distinct(self):
-        self.data["port"] = {"status": "pending", "message": "Proceso cancelado."}
+        self.data["port"] = {"status": "pending", "message": ES["process_cancelled"]}
         self.assertEqual(project_state(self.data, self.project), "pending")
         for kind, state in [("dlc", "dlc"), ("update", "update"), ("module", "module")]:
             self.data["kind"] = kind
@@ -66,12 +67,12 @@ class Automatic(unittest.TestCase):
 
     def test_missing_engine_is_installation_error(self):
         with patch.object(ports, "KITS", self.project):
-            with self.assertRaisesRegex(ValueError, "Reinstala CoffeePort"):
+            with self.assertRaisesRegex(ValueError, ES["reinstall"]):
                 ports.find_profile(self.data, self.data["modules"][0])
             self.assertEqual(list(review.screen_games(self.output)), [])
             with (
                 patch.object(tasks.portable, "verify"),
-                self.assertRaisesRegex(ValueError, "Reinstala CoffeePort"),
+                self.assertRaisesRegex(ValueError, ES["reinstall"]),
             ):
                 tasks.run_task(None, self.output, "tools", print, lambda: False)
 
@@ -97,15 +98,15 @@ class Automatic(unittest.TestCase):
 
     def test_no_profile_prompt_on_partial_title(self):
         for lang in ("en", "es"):
-            notice = short_progress("Solo análisis · Edición aún no compatible.", lang)
-            self.assertNotRegex(notice.lower(), "perfil|profile")
-            self.assertIn("only" if lang == "en" else "análisis", notice)
+            notice = short_progress(ES["analysis_only_unsupported"], lang)
+            self.assertNotRegex(notice.lower(), ES["profile_pattern"])
+            self.assertIn("only" if lang == "en" else ES["analysis"], notice)
         self.data["port"] = ports.diagnose(
             self.project, self.data, self.data["modules"][0]
         )
         self.assertEqual(project_state(self.data, self.project), "missing_imports")
         self.assertEqual(self.data["port"]["missing_imports"], ["imp_snd_core_foo"])
-        self.assertNotRegex(self.data["port"]["message"].lower(), "perfil|profile")
+        self.assertNotRegex(self.data["port"]["message"].lower(), ES["profile_pattern"])
         self.assertIn(
             "snd_core", (self.project / "Diagnostico-port.json").read_text("utf-8")
         )

@@ -1,4 +1,4 @@
-"""Reconstrucción de sectores WUX0 e importación local de discos de Wii U."""
+"""Reconstruct WUX0 sectors and import Wii U discs locally."""
 
 import os
 import shutil
@@ -8,6 +8,8 @@ from array import array
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from core.locales import spanish
+
 from .archives import _REPARSE, _Member, _validate
 from .volumes import identify
 
@@ -15,17 +17,13 @@ _HEADER = struct.Struct("<4sII4xQ8x")
 _MAX_IMAGE = 32 << 30
 _MAX_MAP = 4 << 20
 _BLOCK = 4 << 20
-_UNAVAILABLE = (
-    "El lector local de discos no está disponible o no ha podido abrir "
-    "la imagen con su configuración actual. Importa una copia ya extraída "
-    "con las carpetas code, content y meta."
-)
+_UNAVAILABLE = spanish("diagnostics", "disc.reader_missing")
 
 
 def _read(stream, size):
     data = stream.read(size)
     if len(data) != size:
-        raise RuntimeError("La imagen WUX está incompleta.")
+        raise RuntimeError(spanish("diagnostics", "disc.invalid_image"))
     return data
 
 
@@ -33,29 +31,27 @@ def _wux_layout(stream):
     stream.seek(0)
     magic, tag, sector, size = _HEADER.unpack(_read(stream, _HEADER.size))
     if (magic, tag) != (b"WUX0", 0x1099D02E):
-        raise RuntimeError("La imagen no es un WUX0 compatible.")
+        raise RuntimeError(spanish("diagnostics", "disc.unsupported_wux"))
     if not 32 <= sector <= 1 << 20 or sector & (sector - 1):
-        raise RuntimeError("Tamaño de sector WUX no válido.")
+        raise RuntimeError(spanish("diagnostics", "disc.invalid_wux_sector_size"))
     count = (size + sector - 1) // sector
     if not 0 < size <= _MAX_IMAGE or count > _MAX_MAP:
-        raise RuntimeError(
-            "El tamaño del disco o su mapa de sectores WUX no es válido."
-        )
+        raise RuntimeError(spanish("diagnostics", "disc.sector_size"))
     base = ((_HEADER.size + 4 * count + sector - 1) // sector) * sector
     payload = stream.seek(0, os.SEEK_END) - base
     stream.seek(_HEADER.size)
     if not 0 < payload <= count * sector:
-        raise RuntimeError("El tamaño del archivo no coincide con el mapa WUX.")
+        raise RuntimeError(spanish("diagnostics", "disc.block_size"))
     index = array("I")
     index.frombytes(_read(stream, 4 * count))
     if sys.byteorder != "little":
         index.byteswap()
     full, tail = divmod(payload, sector)
-    # Un último sector sin relleno solo puede alimentar el final del disco lógico.
+    # An unpadded final sector can supply data only at the end of the logical disc.
     if tail and (tail != size % sector or index[-1] != full or index.count(full) != 1):
-        raise RuntimeError("El último sector físico del WUX está incompleto.")
+        raise RuntimeError(spanish("diagnostics", "disc.last_block"))
     if max(index) >= full + bool(tail):
-        raise RuntimeError("El mapa WUX apunta a un sector fuera del archivo.")
+        raise RuntimeError(spanish("diagnostics", "disc.sector_map"))
     return size, sector, base, index
 
 
@@ -64,10 +60,10 @@ def image_stem(source):
 
 
 def expand_wux(source: Path, dest: Path, log=print) -> None:
-    """Escribe un archivo WUD nuevo, sin interpretar el contenido de los sectores."""
+    """Write a new WUD file without interpreting the sector contents."""
     source, dest = Path(source), Path(dest)
     if os.path.lexists(dest):
-        raise RuntimeError("El archivo WUD de destino ya existe. Elige otro nombre.")
+        raise RuntimeError(spanish("diagnostics", "disc.destination_exists"))
     parts = identify(source)
     with parts.open() as stream:
         before = parts.snapshot()
@@ -75,9 +71,9 @@ def expand_wux(source: Path, dest: Path, log=print) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(dest.parent).free < size:
             raise RuntimeError(
-                f"Falta espacio para el WUD. Se necesitan {size / 2**30:.2f} GiB."
+                spanish("diagnostics", "disc.space", f"{size / 2**30:.2f}")
             )
-        log(f"Reconstruyendo el WUD · {size / 2**30:.2f} GiB")
+        log(spanish("diagnostics", "disc.rebuilding", f"{size / 2**30:.2f}"))
         with TemporaryDirectory(dir=dest.parent, prefix=".wux-") as tmp:
             staging = Path(tmp) / "disc.wud"
             i = written = percent = 0
@@ -85,7 +81,7 @@ def expand_wux(source: Path, dest: Path, log=print) -> None:
                 while i < len(index):
                     physical = index[i]
                     repeat = i + 1 < len(index) and index[i + 1] == physical
-                    # Agrupa tanto sectores idénticos como lecturas secuenciales.
+                    # Group identical sectors and sequential reads.
                     stop = min(len(index), i + _BLOCK // sector)
                     j = i + 1
                     while j < stop and index[j] == (
@@ -103,11 +99,11 @@ def expand_wux(source: Path, dest: Path, log=print) -> None:
                     i = j
                     progress = written * 100 // size
                     if progress > percent:
-                        log(f"Reconstrucción WUD · {progress} %")
+                        log(spanish("diagnostics", "disc.rebuilt", progress))
                         percent = progress
             if before != identify(source).snapshot() or staging.stat().st_size != size:
-                raise RuntimeError("La imagen cambió o el WUD quedó incompleto.")
-            # rename en Windows falla si el destino apareció durante el proceso.
+                raise RuntimeError(spanish("diagnostics", "disc.image_error"))
+            # On Windows, rename fails if the destination appeared during the operation.
             if os.name == "nt":
                 staging.rename(dest)
             else:
@@ -119,7 +115,7 @@ def _members(gm, staging):
     total = 0
     for i, entry in enumerate(gm.entries):
         if i >= 500_000:
-            raise RuntimeError("El índice del disco supera las 500 000 entradas.")
+            raise RuntimeError(spanish("diagnostics", "disc.too_many_entries"))
         path = entry.path
         if (not path and entry.is_dir) or getattr(entry, "flags", 0) & 0x80:
             continue
@@ -133,28 +129,24 @@ def _members(gm, staging):
                 for part in path.split("/")
             )
         ):
-            raise RuntimeError("El disco contiene una ruta no válida para Windows.")
+            raise RuntimeError(spanish("diagnostics", "disc.invalid_windows_path"))
         folder, _, rest = path.partition("/")
         if folder.casefold() not in ("code", "content", "meta"):
             continue
         if not rest and not entry.is_dir:
-            raise RuntimeError(
-                "El disco contiene un archivo en lugar de una carpeta de juego."
-            )
-        # En las carpetas FST, size indica el fin del subárbol, no bytes en disco.
+            raise RuntimeError(spanish("diagnostics", "disc.disc_contents"))
+        # For FST directories, size marks the end of the subtree rather than an on-disk byte count.
         size = 0 if entry.is_dir else entry.size
         total += size
         if size < 0 or total > _MAX_IMAGE:
-            raise RuntimeError(
-                "El tamaño declarado por la partición de juego no es válido."
-            )
+            raise RuntimeError(spanish("diagnostics", "disc.declared_size"))
         entries.append(entry)
         members.append(_Member(path, entry.is_dir, size))
     return zip(entries, _validate(members, staging)), total
 
 
 class _Output:
-    """Limita cada lectura al tamaño FST y conserva la cancelación del usuario."""
+    """Bound each read by the FST size and allow the user to cancel."""
 
     def __init__(self, total, log):
         self.total = total
@@ -164,7 +156,7 @@ class _Output:
 
     def write(self, data):
         if len(data) > self.remaining:
-            raise RuntimeError("El lector devolvió más datos de los declarados.")
+            raise RuntimeError(spanish("diagnostics", "disc.reader_failed"))
         amount = self.target.write(data)
         self.remaining -= amount
         self.written += amount
@@ -172,7 +164,7 @@ class _Output:
         if progress > self.percent:
             self.percent = progress
             try:
-                self.log(f"Importación del disco · {progress} %")
+                self.log(spanish("diagnostics", "disc.import_percent", progress))
             except Exception:
                 self.cancelled = True
                 raise
@@ -186,16 +178,13 @@ class _Output:
             except (Exception, SystemExit):
                 if self.cancelled:
                     raise
-                raise RuntimeError(
-                    "No se pudo leer un archivo del disco. Comprueba la "
-                    "integridad de la imagen o importa una copia ya extraída."
-                ) from None
+                raise RuntimeError(spanish("diagnostics", "disc.open_failed")) from None
         if self.remaining:
-            raise RuntimeError("La lectura de un archivo del disco quedó incompleta.")
+            raise RuntimeError(spanish("diagnostics", "disc.read_failed"))
 
 
 def unpack(source: Path, dest: Path, log=print) -> None:
-    """Importa la partición de juego mediante el lector local ya configurado."""
+    """Import the game partition using the configured local reader."""
     source, dest = Path(source), Path(dest)
     if os.path.lexists(dest) and (
         dest.is_symlink()
@@ -203,15 +192,15 @@ def unpack(source: Path, dest: Path, log=print) -> None:
         or not dest.is_dir()
         or any(dest.iterdir())
     ):
-        raise RuntimeError("Elige una carpeta nueva o vacía para importar el disco.")
+        raise RuntimeError(spanish("diagnostics", "disc.select_destination"))
     parts = identify(source)
     before = parts.snapshot()
     with parts.open() as stream:
         if stream.read(4) == b"WUX0":
             _wux_layout(stream)
         elif not 0 < stream.seek(0, os.SEEK_END) <= _MAX_IMAGE:
-            raise RuntimeError("El tamaño de la imagen WUD no es válido.")
-    log("Abriendo la partición de juego…")
+            raise RuntimeError(spanish("diagnostics", "disc.image_size"))
+    log(spanish("diagnostics", "disc.opening"))
     joined = parts.open() if parts.joined else None
     try:
         from wudextract import open_disc
@@ -229,7 +218,7 @@ def unpack(source: Path, dest: Path, log=print) -> None:
         with TemporaryDirectory(dir=dest, prefix=".disc-") as tmp:
             staging = Path(tmp)
             pairs, total = _members(gm, staging)
-            log(f"Importando la partición de juego · {total / 2**20:.1f} MiB")
+            log(spanish("diagnostics", "disc.importing", f"{total / 2**20:.1f}"))
             output = _Output(total, log)
             for entry, member in pairs:
                 path = staging / member.name
@@ -239,11 +228,9 @@ def unpack(source: Path, dest: Path, log=print) -> None:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     output.extract(gm, entry, path)
             if any(path != staging for path in dest.iterdir()):
-                raise RuntimeError(
-                    "La carpeta de destino cambió durante la importación."
-                )
+                raise RuntimeError(spanish("diagnostics", "disc.output_folder"))
             if before != identify(source).snapshot():
-                raise RuntimeError("La imagen cambió durante la importación.")
+                raise RuntimeError(spanish("diagnostics", "disc.image_changed"))
             for child in list(staging.iterdir()):
                 child.rename(dest / child.name)
     finally:

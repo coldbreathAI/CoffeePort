@@ -16,6 +16,7 @@ from . import (
     rpx,
 )
 from . import wut_reference as wut
+from .locales import spanish
 
 # Registered single-definition no-op or constant bodies. Require explicit verification.
 _PROVISIONAL = frozenset(
@@ -668,7 +669,10 @@ def scan(output, selected=None, log=lambda msg: None, cancelled=lambda: False):
     if selected is not None:
         games = [(f, d) for f, d in games if f == Path(selected)]
         if not games:
-            raise ValueError("Project unavailable / Proyecto no disponible")
+            raise ValueError(
+                "Project unavailable / "
+                + spanish("diagnostics", "census.project_unavailable")
+            )
     for i, (folder, d) in enumerate(games, 1):
         if cancelled():
             raise InterruptedError()

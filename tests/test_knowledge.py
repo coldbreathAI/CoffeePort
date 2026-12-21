@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from core import knowledge, knowledge_stamp, memory, ports, tasks
 from core.build import store
 from gui import Studio
+from tests.spanish import ES
 from tools import learn
 
 
@@ -76,26 +77,105 @@ class CatalogTests(unittest.TestCase):
             ValueError, learn.local_tests, {"tests.test_unknown.Case.test_missing"}
         )
 
-    def test_registration_rolls_back_after_failing_tests(self):
+    def test_catalog_translations_are_bound_to_entry_ids_and_the_seal(self):
+        raw = knowledge.CATALOG.read_bytes()
+        translated = knowledge.SPANISH_CATALOG.read_bytes()
+        self.assertNotIn(b"\r", raw)
+        self.assertNotIn(b"\r", translated)
+        entries = knowledge.load()
+        english = json.loads(raw)["entries"]
+        spanish = json.loads(translated)["entries"]
+        self.assertEqual(set(entries), set(spanish))
+        for item in english:
+            key = item["id"]
+            self.assertEqual(set(spanish[key]), {"title", "detail"})
+            for field in ("title", "detail"):
+                self.assertIsInstance(item[field], str)
+                self.assertEqual(
+                    entries[key][field], {"en": item[field], "es": spanish[key][field]}
+                )
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            catalog = root / "catalog.json"
-            stamp = root / "stamp.py"
-            raw = knowledge.CATALOG.read_bytes()
-            catalog.write_bytes(raw)
-            stamp.write_bytes(b"unchanged")
-            new = dict(knowledge.load()["repeat_guard"], id="test_new_entry")
-            entry = root / "entry.json"
-            store(entry, new)
-            with (
-                patch.object(knowledge, "CATALOG", catalog),
-                patch.object(learn, "STAMP", stamp),
-                patch.object(learn, "run_tests", side_effect=ValueError("test failed")),
-                self.assertRaisesRegex(ValueError, "test failed"),
-            ):
-                learn.process(True, entry)
-            self.assertEqual(catalog.read_bytes(), raw)
-            self.assertEqual(stamp.read_bytes(), b"unchanged")
+            path = Path(tmp) / "catalog.json"
+            with patch.object(knowledge, "SPANISH_CATALOG", path):
+                data = json.loads(translated)
+                data["entries"]["light_map"]["title"] = "Changed title"
+                store(path, data)
+                self.assertRaises(ValueError, knowledge.load)
+                self.assertEqual(
+                    knowledge.load(sealed=False)["light_map"]["title"]["es"],
+                    "Changed title",
+                )
+                data["entries"]["unknown"] = data["entries"].pop("light_map")
+                store(path, data)
+                self.assertRaises(ValueError, knowledge.load, sealed=False)
+                path.write_bytes(
+                    translated.replace(b'"labels":', b'"labels": {}, "labels":')
+                )
+                self.assertRaises(ValueError, knowledge.load, sealed=False)
+
+    def registration(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        entry = root / "entry.json"
+        new = dict(knowledge.load()["repeat_guard"], id="test_new_entry")
+        store(entry, new)
+        originals = {}
+        for module, name, filename in (
+            (knowledge, "CATALOG", "catalog.json"),
+            (knowledge, "SPANISH_CATALOG", "catalog.es.json"),
+            (learn, "STAMP", "stamp.py"),
+        ):
+            path = root / filename
+            originals[path] = getattr(module, name).read_bytes()
+            path.write_bytes(originals[path])
+            self.enterContext(patch.object(module, name, path))
+        return entry, originals
+
+    def test_registration_rolls_back_after_failing_tests(self):
+        entry, originals = self.registration()
+
+        def fail(entries):
+            self.assertEqual(entries["test_new_entry"], json.loads(entry.read_bytes()))
+            for path in (knowledge.CATALOG, knowledge.SPANISH_CATALOG):
+                self.assertNotEqual(path.read_bytes(), originals[path])
+                self.assertNotIn(b"\r", path.read_bytes())
+            raise ValueError("test failed")
+
+        with (
+            patch.object(learn, "run_tests", side_effect=fail),
+            self.assertRaisesRegex(ValueError, "test failed"),
+        ):
+            learn.process(True, entry)
+        for path, before in originals.items():
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_registration_rolls_back_if_writing_the_translation_fails(self):
+        entry, originals = self.registration()
+        write = learn.atomic_write
+
+        def fail_translation(path, data):
+            if path == knowledge.SPANISH_CATALOG:
+                catalog = knowledge.CATALOG
+                self.assertNotEqual(catalog.read_bytes(), originals[catalog])
+                raise OSError("translation write failed")
+            write(path, data)
+
+        with (
+            patch.object(learn, "atomic_write", side_effect=fail_translation),
+            self.assertRaisesRegex(OSError, "translation write failed"),
+        ):
+            learn.process(True, entry)
+        for path, before in originals.items():
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_registration_rejects_an_incomplete_translation(self):
+        entry, originals = self.registration()
+        item = json.loads(entry.read_bytes())
+        del item["detail"]["es"]
+        store(entry, item)
+        with self.assertRaisesRegex(ValueError, "English and Spanish"):
+            learn.process(True, entry)
+        for path, before in originals.items():
+            self.assertEqual(path.read_bytes(), before)
 
     def test_same_service_for_different_games_without_exporting_private_data(self):
         import io
@@ -122,6 +202,7 @@ class CatalogTests(unittest.TestCase):
                 ["erreula_dynamic"],
             )
             self.assertNotIn(tid, knowledge.CATALOG.read_text("utf-8"))
+            self.assertNotIn(tid, knowledge.SPANISH_CATALOG.read_text("utf-8"))
 
 
 class MemoryScreen(unittest.TestCase):
@@ -161,17 +242,17 @@ class MemoryScreen(unittest.TestCase):
                     b.click()
                     self.app.processEvents()
 
-                click("Memoria de correcciones")
+                click(ES["repair_history"])
                 self.assertEqual(w.page, "knowledge")
                 self.assertTrue(
                     any(
-                        "Personajes apagados" in l.text()
+                        ES["dim_characters"] in l.text()
                         for l in w.centralWidget().findChildren(QLabel)
                     )
                 )
-                click("Reparaciones")
-                click("Todos los cambios")
-                click("Siguiente")
+                click(ES["repairs"])
+                click(ES["all_changes"])
+                click(ES["next"])
                 self.assertEqual(w.memory_page, 1)
                 w.change_lang("en")
                 click("Previous")

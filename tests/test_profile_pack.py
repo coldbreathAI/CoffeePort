@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from core import ports, profile_pack
 from core.build import digest, store
+from tests.spanish import ES
 
 
 class TestProfilePack(unittest.TestCase):
@@ -18,7 +19,7 @@ class TestProfilePack(unittest.TestCase):
         base = Path(area.name)
         self.kit = base / "kit"
         self.kit.mkdir()
-        self.root = base / "instalación"
+        self.root = base / "Installation Ω"
         self.package = base / "example.nxprofile"
         self.manifest = self.kit / "runtime.json"
         self.object = self.kit / "demo.o"
@@ -52,7 +53,7 @@ class TestProfilePack(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             profile_pack.create(self.kit, other)
         self.object.write_bytes(b"changed")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.create(self.kit, self.package.with_name("changed.nxprofile"))
 
     def test_reuse_verified_install_and_no_rehash_in_ui(self):
@@ -66,33 +67,33 @@ class TestProfilePack(unittest.TestCase):
         self.assertEqual(before.st_mtime_ns, obj.stat().st_mtime_ns)
         self.assertEqual(list(self.root.iterdir()), [self.folder])
         obj.write_bytes(b"changed")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             self.install()
         self.assertEqual(obj.read_bytes(), b"changed")
 
     def test_unapproved_or_edited_manifest(self):
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.install(self.package, self.root, set())
         self.assertFalse(self.root.exists())
         self.install()
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.validate(self.folder, set())
         wrong_name = self.folder.with_name("different")
         self.folder.rename(wrong_name)
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.validate(wrong_name, {self.key})
         wrong_name.rename(self.folder)
         (self.folder / "runtime.json").write_bytes(self.manifest.read_bytes() + b" ")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.validate(self.folder, {self.key})
 
     def test_no_partial_profile_on_bad_payload(self):
         self.repack("demo.o", b"changed")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             self.install()
         self.assertEqual(list(self.root.iterdir()), [])
         self.package.write_bytes(b"truncated")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             self.install()
         self.assertFalse(self.folder.exists())
 
@@ -102,13 +103,13 @@ class TestProfilePack(unittest.TestCase):
         for info in (symlink, "extra.log", "../demo.o", "C:demo.o", "DEMO.O"):
             with self.subTest(info=info):
                 self.repack(info, self.object.read_bytes())
-                with self.assertRaisesRegex(ValueError, "motor"):
+                with self.assertRaisesRegex(ValueError, ES["engine"]):
                     self.install()
         self.repack("demo.o", self.object.read_bytes())
         with warnings.catch_warnings(), zipfile.ZipFile(self.package, "a") as archive:
             warnings.simplefilter("ignore", UserWarning)
             archive.writestr("demo.o", self.object.read_bytes())
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             self.install()
         self.assertFalse(self.folder.exists())
 
@@ -117,7 +118,7 @@ class TestProfilePack(unittest.TestCase):
             with self.subTest(name=name):
                 self.spec["files"] = {name: digest(self.object)}
                 store(self.manifest, self.spec)
-                with self.assertRaisesRegex(ValueError, "motor"):
+                with self.assertRaisesRegex(ValueError, ES["engine"]):
                     profile_pack.create(
                         self.kit, self.package.with_name("bad.nxprofile")
                     )
@@ -126,11 +127,11 @@ class TestProfilePack(unittest.TestCase):
         self.install()
         extra = self.folder / "other.o"
         extra.write_bytes(b"ignored")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.validate(self.folder, {self.key})
         extra.unlink()
         (self.root / "other.o").hardlink_to(self.folder / "demo.o")
-        with self.assertRaisesRegex(ValueError, "motor"):
+        with self.assertRaisesRegex(ValueError, ES["engine"]):
             profile_pack.validate(self.folder, {self.key})
 
     def test_size_limits(self):
@@ -138,7 +139,7 @@ class TestProfilePack(unittest.TestCase):
             with (
                 self.subTest(limit=limit),
                 patch.object(profile_pack, limit, 2),
-                self.assertRaisesRegex(ValueError, "motor"),
+                self.assertRaisesRegex(ValueError, ES["engine"]),
             ):
                 self.install()
         self.assertFalse(self.folder.exists())

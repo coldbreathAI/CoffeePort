@@ -6,20 +6,22 @@ import re
 import stat
 from pathlib import Path
 
+from core.locales import spanish
+
 from .catalog import linked
 
 _MANIFEST = "runtime.json"
 _MAX_MANIFEST = 4 << 20
 _MAX_TOTAL = 256 << 20
 _MAX_FILES = 1024
-_INVALID = "El motor integrado está incompleto o dañado."
-_UNKNOWN = "El motor integrado no corresponde a esta versión de CoffeePort."
+_INVALID = spanish("diagnostics", "engine_verify.invalid_bundle")
+_UNKNOWN = spanish("diagnostics", "engine_verify.invalid_version")
 _RESERVED = re.compile(r"(?:con|nul|prn|aux|com[0-9]|lpt[0-9])\.", re.IGNORECASE)
 
 
 def _plain(path):
     if any(linked(p) for p in (path, *path.absolute().parents)):
-        raise ValueError("La ruta del motor no admite enlaces.")
+        raise ValueError(spanish("diagnostics", "engine_verify.invalid_path"))
 
 
 def _size(path):

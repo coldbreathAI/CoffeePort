@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from core import presentation, session_report
+from tests.spanish import ES
 
 _HEADER = "[nexo] Wii U 0005000000000000 v0, Nexo 0.4.3, build Jan 1 2026 10:00:00\n"
 _QUEUE = (
@@ -177,14 +178,14 @@ class ShaderReportTests(unittest.TestCase):
                 source, folder / "reports", lambda _: None, lambda: False
             )
             es = (
-                "Cola de la GPU",
-                "Interrumpido en el fotograma 854",
-                "722,6 ms de 920 ms",
-                "fotograma 776",
-                "Tiempo de espera de la GPU agotado",
-                "12 en caché",
-                "3 pendientes",
-                "El juego continuó",
+                ES["gpu_queue"],
+                ES["interrupted_frame_854"],
+                ES["gpu_wait_duration"],
+                ES["frame_776"],
+                ES["gpu_wait_timeout"],
+                ES["twelve_cached"],
+                ES["three_pending"],
+                ES["game_continued"],
                 "384 ms",
             )
             en = (
@@ -207,4 +208,4 @@ class ShaderReportTests(unittest.TestCase):
                 for text in items:
                     self.assertIn(text, html)
                 self.assertNotIn("repaired", html.lower())
-                self.assertNotIn("reparado", html.lower())
+                self.assertNotIn(ES["repaired"], html.lower())

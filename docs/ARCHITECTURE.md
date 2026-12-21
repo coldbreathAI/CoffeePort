@@ -26,7 +26,7 @@ The desktop is implemented in [PySide6](../gui.py). The historical name in [nexo
 
 ## What a diagnosis means
 
-The catalog contains 138 entries in this snapshot. **101 improvements** describe changes already incorporated, **31 diagnostics** help classify an observation and **6 repairs** describe known repair paths. Rules may depend on the precise edition and engine. A new log cannot implement a missing service.
+The catalog contains 139 entries in this snapshot. **102 improvements** describe changes already incorporated, **31 diagnostics** help classify an observation and **6 repairs** describe known repair paths. Rules may depend on the precise edition and engine. A new log cannot implement a missing service.
 
 The automatic engine registers 1,010 function exports. This count includes limited implementations and explicit unavailable responses. It measures the size of the interface. Runtime behavior needs separate tests.
 

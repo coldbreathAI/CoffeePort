@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from core.locales import spanish
+
 GAMES = "switch/CoffeePort/games"
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
 _DEVICE = re.compile(
@@ -16,7 +18,7 @@ def game_name(spec):
     title = spec.get("title") or ""
     tid = spec.get("title_id") or ""
     if not isinstance(title, str) or not isinstance(tid, str):
-        raise TypeError("Nombre de juego incorrecto.")
+        raise TypeError(spanish("diagnostics", "sd_layout.invalid_name"))
     if tid and re.fullmatch(r"[a-fA-F0-9]{16}", tid):
         title = re.sub(rf"\s*\[{tid}\]\s*$", "", title, flags=re.IGNORECASE)
     text = unicodedata.normalize("NFC", title)
@@ -26,7 +28,7 @@ def game_name(spec):
     text = " ".join(_FORBIDDEN.sub(" ", text).split()).strip(" .")
     if not text:
         if not re.fullmatch(r"[a-fA-F0-9]{16}", tid):
-            raise ValueError("Falta el nombre o identificador del juego.")
+            raise ValueError(spanish("diagnostics", "sd_layout.missing_name"))
         return "Game " + tid.upper()
     if _DEVICE.match(text):
         text = "_" + text
@@ -69,13 +71,10 @@ def instructions(info, lang):
     if not path:
         return ""
     if lang == "es":
-        note = f"El ZIP completo instala el juego en «{path}»."
+        note = spanish("diagnostics", "sd_layout.full_install", path)
         if info.get("update_zip"):
-            note += (
-                " Para actualizar la misma edición, respalda las partidas. "
-                f"Si el juego está directamente en switch, mueve su carpeta completa a {GAMES} "
-                f"y renómbrala exactamente «{path.split('/')[-2]}». Sustituye solo el .nro "
-                "anterior por el del ZIP de actualización. Conserva los demás archivos."
+            note += spanish(
+                "diagnostics", "sd_layout.update", GAMES, path.split("/")[-2]
             )
     else:
         note = f"The full ZIP installs the game in “{path}”."

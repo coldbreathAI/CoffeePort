@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from core import delivery, pipeline, ports, presentation, report
 from core.build import digest, store
 from core.presentation import ZIP_STAGES, ZipMeter, short_progress, zip_step
+from tests.spanish import ES
 
 
 class ZipProgress(unittest.TestCase):
@@ -24,7 +25,7 @@ class ZipProgress(unittest.TestCase):
             self.assertNotIn("100%", result)
             self.assertNotIn("compiled", result)
             self.assertIn("GFD", result)
-            self.assertNotIn("files" if lang == "en" else "archivos", result)
+            self.assertNotIn("files" if lang == "en" else ES["files"], result)
 
     def test_shader_receipt(self):
         full, update = self.package()
@@ -57,8 +58,8 @@ class ZipProgress(unittest.TestCase):
             "format": "Folders",
         }
         path = pipeline.publish(self.dest, data)
-        self.assertIn("Preparación gráfica", path.read_text("utf-8"))
-        for lang, label in (("en", "Pixel sources"), ("es", "Fuentes de píxel")):
+        self.assertIn(ES["graphics_preparation"], path.read_text("utf-8"))
+        for lang, label in (("en", "Pixel sources"), ("es", ES["pixel_sources"])):
             page = presentation.make_report(path, lang).read_text("utf-8")
             self.assertIn(label, page)
             self.assertIn("315", page)
@@ -137,7 +138,7 @@ class ZipProgress(unittest.TestCase):
                     self.assertNotIn("5/5", text)
                 else:
                     self.assertTrue(
-                        text.endswith(("Game files 5/5", "Archivos del juego 5/5"))
+                        text.endswith(("Game files 5/5", ES["game_files_complete"]))
                     )
         for path, size in ((full, 7), (update, 2)):
             with zipfile.ZipFile(path) as z:

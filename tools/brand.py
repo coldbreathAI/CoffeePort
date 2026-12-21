@@ -9,7 +9,7 @@ from PySide6.QtGui import QImage, QPainter, QPainterPath
 from PySide6.QtSvg import QSvgRenderer
 
 ROOT = Path(__file__).resolve().parents[1]
-MARK = ROOT / "coffee_assets/marca/CoffeePort.svg"
+MARK = ROOT / "coffee_assets/brand/CoffeePort.svg"
 SIZES = (16, 20, 24, 32, 36, 40, 48, 64, 96, 128, 256)
 
 

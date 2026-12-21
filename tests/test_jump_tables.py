@@ -1,4 +1,4 @@
-"""Tablas de saltos PowerPC sintéticas en memoria, sin RPX ni archivos de juegos."""
+"""Build synthetic PowerPC jump tables in memory without RPX files or game data."""
 
 import struct
 import sys
@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-# Los módulos del recompilador añaden sus directorios al inicio de sys.path.
+# The recompiler modules prepend their directories to sys.path.
 with patch.object(sys, "path", sys.path.copy()):
     from vendor.recomp import analyze, recomp
 
@@ -24,7 +24,7 @@ def branch(delta):
 
 
 def program(words, refs, entry=TEXT):
-    """Simula sólo el lector ELF. Program recibe palabras big-endian y reubicaciones."""
+    """Mock only the ELF reader. Program receives big-endian words and relocations."""
     data = struct.pack(f">{len(words)}I", *words)
     text = SimpleNamespace(addr=TEXT, data=data, size=len(data))
     relocs = []
@@ -37,7 +37,7 @@ def program(words, refs, entry=TEXT):
 
 
 def fixture(count=16, distance=48, prefix=16):
-    """Devuelve instrucciones, dirección de tabla y reubicación del inmediato."""
+    """Return the instructions, table address and immediate relocation."""
     base = TEXT + prefix + distance
     words = [NOP] * ((base - TEXT) // 4)
     words[prefix // 4] = 0x38C60000 | (base & 0xFFFF)  # addi r6,r6,lo
@@ -45,7 +45,7 @@ def fixture(count=16, distance=48, prefix=16):
     words[prefix // 4 + 2] = MTCTR_R6
     words[-2] = 0x8143000C  # lwz r10,12(r3)
     words[-1] = BCTR
-    # Las dos primeras entradas comparten destino. El resto apunta a casos distintos.
+    # The first two entries share a target. The remaining entries point to distinct cases.
     for index in range(count):
         target = count + max(0, index - 1)
         words.append(branch(4 * (target - index)))
@@ -67,7 +67,7 @@ class TestJumpTables(unittest.TestCase):
         p = program(words, refs)
         self.assertEqual(p.discover(), [TEXT])
         self.assertEqual(p.jump_tables, {base - 4: (base, 16)})
-        # Comprobar la salida del generador además del reconocimiento de la tabla.
+        # Check the generated output as well as jump table recognition.
         engine = recomp.Recompiler.__new__(recomp.Recompiler)
         engine.p = p
         engine.entries = set(p.entries)
@@ -117,7 +117,7 @@ class TestJumpTables(unittest.TestCase):
             with self.subTest(insn=hex(insn)):
                 words, base, refs = fixture()
                 words[(base - 44 - TEXT) // 4] = insn
-                words[(base - 8 - TEXT) // 4] = 0x80C30008  # lwz r6 tras mtctr
+                words[(base - 8 - TEXT) // 4] = 0x80C30008  # lwz r6 after mtctr
                 p = program(words, refs)
                 self.assertEqual(p.discover(), [TEXT])
                 self.assertEqual(p.jump_tables, {base - 4: (base, 16)})
@@ -168,7 +168,7 @@ class TestJumpTables(unittest.TestCase):
 
     def test_lookback_limit_and_text_end(self):
         words, base, refs = fixture(count=2, distance=128, prefix=0)
-        # Dos saltos hacia atrás al final exacto del segmento.
+        # Two backward branches at the very end of the segment.
         words[-4:] = [branch(TEXT - base), branch(TEXT - base - 4)]
         p = program(words, refs)
         p.discover()

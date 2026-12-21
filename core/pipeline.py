@@ -1,4 +1,4 @@
-"""Importación por fases. Los originales nunca se usan como carpeta de salida."""
+"""Import in stages and keep the output directory separate from the original files."""
 
 import hashlib
 import os
@@ -7,6 +7,8 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+
+from core.locales import spanish
 
 from . import archives, catalog, disc, library, packages, ports, report, wua, wuhb
 from .build import ROOT, arm64, digest, generate_c, read, store, write
@@ -47,7 +49,7 @@ def convert(kind, src, output, log, cancelled, revision=""):
     name = (pkg["title_id"] if pkg else kind) + "-" + token[:16]
     if revision:
         if not re.fullmatch(r"[a-f0-9]{12}", revision):
-            raise ValueError("Identificador de revisión incorrecto.")
+            raise ValueError(spanish("diagnostics", "pipeline.invalid_revision_id"))
         name += "-r" + revision
     cache = output / "Datos" / name
     data = cache / "Juego"
@@ -59,11 +61,9 @@ def convert(kind, src, output, log, cancelled, revision=""):
                 and state.get("input") == token
                 and state.get("result") == stamp(data)
             ):
-                log(f"{kind} · conversión anterior verificada.")
+                log(spanish("diagnostics", "pipeline.convert", kind))
                 return data, pkg
-        raise RuntimeError(
-            f"La conversión guardada en {name} está incompleta o ha cambiado. Elige otra carpeta de salida para conservarla."
-        )
+        raise RuntimeError(spanish("diagnostics", "pipeline.conversion_changed", name))
     cache.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".entrada-", dir=cache.parent) as tmp:
         stage = Path(tmp) / "salida"
@@ -74,19 +74,15 @@ def convert(kind, src, output, log, cancelled, revision=""):
         else:
             FORMATS[kind](src, dest, log)
         if cancelled():
-            raise InterruptedError("Cancelado por el usuario.")
+            raise InterruptedError(spanish("diagnostics", "pipeline.cancelled"))
         if stamp(src) != token:
-            raise RuntimeError(
-                "La entrada cambió durante la conversión. Vuelve a abrir la copia estable."
-            )
+            raise RuntimeError(spanish("diagnostics", "pipeline.input_changed"))
         if not dest.is_dir() or not any(dest.iterdir()):
-            raise ValueError("El contenedor está vacío.")
+            raise ValueError(spanish("diagnostics", "pipeline.empty_container"))
         if kind in ("WUP", "WUD", "WUX"):
             check = catalog.inspect(dest, kind)
             if pkg and check["title_id"] and check["title_id"] != pkg["title_id"]:
-                raise ValueError(
-                    "El identificador del contenido convertido no coincide con el paquete."
-                )
+                raise ValueError(spanish("diagnostics", "pipeline.id_changed"))
         store(
             stage / "estado.json",
             {"input": token, "result": stamp(dest), "format": kind},
@@ -111,16 +107,14 @@ def verify_files(root, dest, log, cancelled, *, total=None):
     lines = []
     for f in files:
         if cancelled():
-            raise InterruptedError("Verificación cancelada.")
+            raise InterruptedError(spanish("diagnostics", "pipeline.verifying"))
         with f.open("rb") as stream:
             checksum = progress.digest(stream, cancelled)
         lines.append(f"{checksum}  {f.relative_to(base).as_posix()}\n")
         progress.file_done()
     content = "".join(lines)
     if index.exists() and index.read_text(encoding="utf-8") != content:
-        raise ValueError(
-            "Los datos ya no coinciden con el índice de archivos guardado. Usa otro destino para conservar ambos resultados."
-        )
+        raise ValueError(spanish("diagnostics", "pipeline.data_changed"))
     if not index.exists():
         write(index, content)
     checksum = digest(index)
@@ -159,9 +153,18 @@ def service_preflight(dest, data, module, log):
     data["port"] = ports.diagnose(dest, data, module)
     data["port"]["preflight"] = True
     if data["port"].get("guest_libraries"):
-        log("Bibliotecas RPL pendientes · " + str(len(data["port"]["guest_libraries"])))
+        log(
+            spanish("diagnostics", "pipeline.pending_rpl")
+            + str(len(data["port"]["guest_libraries"]))
+        )
     if data["port"].get("missing_imports"):
-        log(f"Servicios pendientes · {len(data['port']['missing_imports'])}")
+        log(
+            spanish(
+                "diagnostics",
+                "pipeline.pending_services",
+                len(data["port"]["missing_imports"]),
+            )
+        )
     return True
 
 
@@ -170,7 +173,7 @@ def prepare(
 ):
     data = catalog.inspect(path, fmt)
     if data["kind"] == "homebrew" and mode == "port":
-        log("WUHB · Análisis de la aplicación homebrew sin generar un NRO.")
+        log(spanish("diagnostics", "pipeline.homebrew"))
         mode = "prepare"
     modules = [m for m in data["modules"] if m["name"].lower().endswith(".rpx")]
     if path.is_file() and fmt.split(" → ")[-1] == "RPX":
@@ -179,9 +182,7 @@ def prepare(
         modules = [m for m in modules if m["name"] == data["main_module"]]
         log("RPX · " + data["main_module"] + " · code/cos.xml")
     elif len(modules) > 1:
-        data["warnings"].append(
-            "Hay varios RPX. Para traducir un ejecutable concreto ábrelo por separado."
-        )
+        data["warnings"].append(spanish("diagnostics", "pipeline.multiple_modules"))
     module = modules[0] if len(modules) == 1 else None
     if module and any(m.get("function_exports") for m in data["modules"]):
         chosen = ports.find_profile(data, module)
@@ -194,10 +195,8 @@ def prepare(
     if expected is not None:
         match = ports.find_profile(data, module)
         if not match or match[1]["sha256"] != expected:
-            raise ValueError(
-                "El registro y el juego no corresponden a la misma edición."
-            )
-    log(f"{data['title']} · {data['files']} archivos")
+            raise ValueError(spanish("diagnostics", "pipeline.invalid_log"))
+    log(spanish("diagnostics", "pipeline.file_count", data["title"], data["files"]))
     if package:
         data["package"] = package
     ver = data["version"]
@@ -208,7 +207,7 @@ def prepare(
         match = ports.find_profile(data, module)
         if revision:
             if not re.fullmatch(r"[a-f0-9]{12}", revision):
-                raise ValueError("Identificador de revisión incorrecto.")
+                raise ValueError(spanish("diagnostics", "pipeline.invalid_revision_id"))
             folder += "-r" + revision
         else:
             # Reuse an already repaired revision when its runtime and game are identical.
@@ -228,7 +227,7 @@ def prepare(
                         continue
                 if choices:
                     folder = max(choices)[1]
-                    log("Revisión · " + match[1]["release"])
+                    log(spanish("diagnostics", "pipeline.review") + match[1]["release"])
     dest = output / "Proyectos" / folder
     if (
         mode == "port"
@@ -260,16 +259,17 @@ def prepare(
     if mode == "port":
         data["port"] = {
             "status": "pending",
-            "message": "Preparando el juego y comprobando la compatibilidad.",
+            "message": spanish("diagnostics", "pipeline.preparing"),
         }
         if not module or data["kind"] in ("update", "dlc"):
             data["port"] = ports.diagnose(dest, data, module)
-            log("Compatibilidad · " + data["port"]["message"])
+            log(
+                spanish("diagnostics", "pipeline.compatibility")
+                + data["port"]["message"]
+            )
             return publish(dest, data)
         if data["kind"] == "base" and not match:
-            log(
-                "Solo análisis · Esta edición aún no admite un port jugable. Se conservará el código que se pueda generar."
-            )
+            log(spanish("diagnostics", "pipeline.analysis_only"))
     resume = None
     if mode in ("prepare", "port") and (dest / "manifest.json").is_file():
         prev = read(dest / "manifest.json")
@@ -277,9 +277,7 @@ def prepare(
             prev.get(field) is not None and not isinstance(prev[field], dict)
             for field in ("port", "translation")
         ):
-            raise ValueError(
-                "El manifiesto guardado está incompleto. Elige otra carpeta de salida para conservarlo."
-            )
+            raise ValueError(spanish("diagnostics", "pipeline.manifest"))
         if (
             mode == "prepare"
             and prev.get("translation")
@@ -310,34 +308,37 @@ def prepare(
         data["translation"] = {k: v for k, v in info.items() if k != "integrity"}
         if info.get("unhandled"):
             data["warnings"].append(
-                f"El traductor ha señalado {info['unhandled']} posiciones. Consulta Codigo/report.txt para ver el detalle."
+                spanish("diagnostics", "pipeline.translator", info["unhandled"])
             )
         log(
-            f"{info['functions']} funciones candidatas · {info['unhandled']} posiciones marcadas en C"
+            spanish(
+                "diagnostics",
+                "pipeline.functions",
+                info["functions"],
+                info["unhandled"],
+            )
         )
         if not resume:
             publish(dest, data)
         if mode in ("arm64", "port") or (dest / "Codigo/arm64.json").exists():
             arm64(dest, data["translation"], log, cancelled)
             if info.get("unhandled") and not data["translation"]["has_unimplemented"]:
-                data["warnings"][-1] = (
-                    f"El traductor señaló {info['unhandled']} posiciones en el código C. El compilador descartó todas esas llamadas al generar el código ARM64."
+                data["warnings"][-1] = spanish(
+                    "diagnostics", "pipeline.failed_translation", info["unhandled"]
                 )
             if mode == "port":
-                log("Compatibilidad · Comprobando la edición del juego…")
+                log(spanish("diagnostics", "pipeline.checked"))
                 data["port"] = ports.build_port(
                     path, dest, data, module, log, cancelled
                 )
                 log("Port · " + data["port"]["message"])
             else:
-                log(
-                    "Biblioteca ARM64 comprobada. Queda integrar el entorno de ejecución."
-                )
+                log(spanish("diagnostics", "pipeline.library"))
     except InterruptedError:
         if mode == "port":
             data["port"] = {
                 "status": "pending",
-                "message": "Proceso cancelado. Vuelve a seleccionar el juego para reanudarlo.",
+                "message": spanish("diagnostics", "pipeline.cancelled_stage"),
             }
             publish(dest, resume or data)
         raise
@@ -345,7 +346,7 @@ def prepare(
         if mode == "port":
             data["port"] = ports.diagnose(dest, data, module, error=exc)
         data["warnings"].append(str(exc))
-        log(f"Etapa pendiente · {exc}")
+        log(spanish("diagnostics", "pipeline.pending_stage", exc))
     return publish(dest, data)
 
 
@@ -360,13 +361,13 @@ def process(
     revision="",
 ):
     if mode not in ("arm64", "c", "prepare", "wud", "port", "logs"):
-        raise ValueError("Modo de preparación desconocido.")
+        raise ValueError(spanish("diagnostics", "pipeline.unknown_preparation_mode"))
     src = Path(source).expanduser().resolve()
     out = Path(output).expanduser().resolve()
     if not src.exists():
-        raise ValueError(f"No se encuentra {src.name}.")
+        raise ValueError(spanish("diagnostics", "pipeline.missing_input", src.name))
     if out == src or src in out.parents:
-        raise ValueError("Elige un destino fuera de la carpeta de entrada.")
+        raise ValueError(spanish("diagnostics", "pipeline.select_output"))
     if mode == "logs":
         from .session_report import analyze
 
@@ -378,7 +379,7 @@ def process(
         and (src.parent == out or src.parent in out.parents)
         and catalog._title_subfolder(src)
     ):
-        raise ValueError("La salida no puede estar dentro de los datos del juego.")
+        raise ValueError(spanish("diagnostics", "pipeline.invalid_output"))
     if src.is_file() and (
         src.name.lower()
         in ("title.tmd", "title.tik", "title.cert", "meta.xml", "cos.xml", "app.xml")
@@ -392,34 +393,34 @@ def process(
         if (
             (real_root / "content").exists() or (real_root / "title.tmd").exists()
         ) and (out == real_root or real_root in out.parents):
-            raise ValueError("La salida no puede estar dentro de los datos del juego.")
+            raise ValueError(spanish("diagnostics", "pipeline.invalid_output"))
 
     def say(text):
         if cancelled():
-            raise InterruptedError("Cancelado. Las fases terminadas se conservan.")
+            raise InterruptedError(spanish("diagnostics", "pipeline.cancelled_search"))
         log(text)
 
-    say("Buscando títulos y comprobando los formatos…")
+    say(spanish("diagnostics", "pipeline.searching"))
     out.mkdir(parents=True, exist_ok=True)
     results, errors = [], []
 
     def warn(msg):
         errors.append(msg)
-        say("Omitido · " + msg)
+        say(spanish("diagnostics", "pipeline.skipped") + msg)
 
     def visit(path, trail=(), package=None):
         if len(trail) > 5:
-            raise ValueError("Se han encontrado demasiados contenedores anidados.")
+            raise ValueError(
+                spanish("diagnostics", "pipeline.too_many_nested_containers")
+            )
         found = list(dict.fromkeys(catalog.discover(path, out, warn=warn)))
         if not found:
-            raise ValueError(f"No se encontraron juegos compatibles en {path.name}.")
+            raise ValueError(spanish("diagnostics", "pipeline.no_matches", path.name))
         for kind, item in found:
             try:
                 say(f"{kind} · {item.name}")
                 if item == out or item in out.parents:
-                    raise ValueError(
-                        "Elige una carpeta de destino fuera del juego original."
-                    )
+                    raise ValueError(spanish("diagnostics", "pipeline.choose_folder"))
                 if mode == "wud":
                     if kind == "WUX":
                         dest = out / (disc.image_stem(item) + ".wud")
@@ -456,10 +457,8 @@ def process(
             library.update(out)
     if not results:
         raise RuntimeError(
-            errors[0] if errors else "Selecciona una imagen WUX para crear un WUD."
+            errors[0] if errors else spanish("diagnostics", "pipeline.select_input")
         )
     if errors:
-        say(
-            f"Hay {len(errors)} avisos en el registro. Se conservan los resultados correctos."
-        )
+        say(spanish("diagnostics", "pipeline.warnings", len(errors)))
     return results

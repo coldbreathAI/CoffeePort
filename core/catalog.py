@@ -1,10 +1,12 @@
-"""Identificación por contenido, recorridos de bibliotecas y metadatos de Cafe."""
+"""Identify files by content, scan libraries and read Cafe metadata."""
 
 import os
 import re
 import tarfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from core.locales import spanish
 
 from .rpx import compare_hle, inspect_rpx
 from .volumes import RAW_EXTENSIONS, identify, part_candidate
@@ -92,7 +94,9 @@ def _sniff(parts):
         head = f.read(512)
         if head.startswith(b"WUHB"):
             if len(head) < 80 or int.from_bytes(head[4:8], "big") != 80:
-                raise ValueError(f"{path.name} tiene una cabecera WUHB no válida.")
+                raise ValueError(
+                    spanish("diagnostics", "catalog.invalid_wuhb_header", path.name)
+                )
             return "WUHB"
         f.seek(0, 2)
         n = f.tell()
@@ -127,7 +131,7 @@ def _sniff(parts):
     if _lzma_header(head, path.suffix.casefold()):
         return "LZMA"
     raise ValueError(
-        f"{parts.primary.name} no es un contenedor reconocido. Comprueba que la copia esté completa. También puedes abrir la carpeta code/content/meta."
+        spanish("diagnostics", "catalog.invalid_input", parts.primary.name)
     )
 
 
@@ -185,7 +189,7 @@ def _component(path):
         return "WUP", path.parent
     xml_folder = _XML_DIR.get(path.name.casefold())
     if xml_folder == path.parent.name.casefold() or _game_module(path):
-        return "Carpeta", path.parent.parent
+        return spanish("diagnostics", "catalog.folder"), path.parent.parent
     return None
 
 
@@ -250,7 +254,7 @@ def grouped_selection(jobs, cancelled=lambda: False):
 def discover(path, ignore=None, strict=True, warn=lambda msg: None):
     """Stop at a title root so that its in-game ZIPs do not become new inputs."""
     if not path.exists():
-        raise ValueError(f"No se encuentra {path}.")
+        raise ValueError(spanish("diagnostics", "catalog.missing", path))
     if linked(path) or ignore == path:
         return
     if path.is_file():
@@ -268,7 +272,7 @@ def discover(path, ignore=None, strict=True, warn=lambda msg: None):
             yield kind, parts.primary
         return
     if strict and _title_subfolder(path):
-        yield "Carpeta", path.parent
+        yield spanish("diagnostics", "catalog.folder"), path.parent
         return
     entries = ordered(path)
     names = {f.name.lower() for f in entries if f.is_file() and not linked(f)}
@@ -283,7 +287,7 @@ def discover(path, ignore=None, strict=True, warn=lambda msg: None):
         yield "WUP", path
         return
     if ("code" in folders or "meta" in folders) and _title_root(path):
-        yield "Carpeta", path
+        yield spanish("diagnostics", "catalog.folder"), path
         return
     seen = set()
     for f in entries:
@@ -315,16 +319,16 @@ def parse_xml(path):
     if not path.exists():
         return {}
     if linked(path) or not path.is_file():
-        raise ValueError(f"{path.name} no es un archivo normal.")
+        raise ValueError(spanish("diagnostics", "catalog.wrong_type", path.name))
     if path.stat().st_size > 4 * 1024**2:
-        raise ValueError(f"{path.name} es demasiado grande.")
+        raise ValueError(spanish("diagnostics", "catalog.too_large", path.name))
     return parse_xml_bytes(path.read_bytes(), path.name)
 
 
 def parse_xml_bytes(raw, name):
     """Use the same bounded metadata parser for local files and archive previews."""
     if len(raw) > 4 * 1024**2:
-        raise ValueError(f"{name} es demasiado grande.")
+        raise ValueError(spanish("diagnostics", "catalog.too_large", name))
     try:
         # Trim padding only after decoding wide characters. A byte-level
         # rstrip would remove the last half of the UTF-16LE closing bracket.
@@ -340,17 +344,19 @@ def parse_xml_bytes(raw, name):
             xml = raw.rstrip(b"\0")
             check = xml.decode("latin-1").upper()
         if "\0" in check or "<!DOCTYPE" in check or "<!ENTITY" in check:
-            raise ValueError(
-                f"El XML de {name} contiene declaraciones no admitidas."
-            )
+            raise ValueError(spanish("diagnostics", "catalog.xml_invalid", name))
         tree = ET.fromstring(xml)
     except (ET.ParseError, UnicodeError, LookupError) as exc:
-        raise ValueError(f"No se pudo interpretar {name}.") from exc
+        raise ValueError(
+            spanish("diagnostics", "catalog.xml_unreadable", name)
+        ) from exc
     fields = {}
     for f in tree:
         tag = f.tag.split("}")[-1]
         if tag in fields and tag in ("title_id", "title_version", "argstr"):
-            raise ValueError(f"{name} contiene más de un campo {tag}.")
+            raise ValueError(
+                spanish("diagnostics", "catalog.duplicate_xml_field", name, tag)
+            )
         text = f.text or ""
         fields[tag] = text.strip() if tag == "argstr" else " ".join(text.split())
     return fields
@@ -388,7 +394,7 @@ def inventory(root):
         base = Path(parent)
         for name in folders + names:
             if linked(base / name):
-                raise ValueError(f"Se encontró un enlace en la entrada. Revisa {name}.")
+                raise ValueError(spanish("diagnostics", "catalog.input_link", name))
         files.extend(base / name for name in names)
     return sorted(files, key=lambda x: str(x).casefold())
 
@@ -410,15 +416,13 @@ def inspect(root, fmt):
     ids = {x["title_id"].upper() for x in (app, meta) if x.get("title_id")}
     title_id = app.get("title_id", "").upper() or meta.get("title_id", "").upper()
     if title_id and not re.fullmatch("[0-9A-F]{16}", title_id):
-        raise ValueError("Identificador de título incorrecto.")
+        raise ValueError(spanish("diagnostics", "catalog.invalid_id"))
     kind = "module" if single else _KINDS.get(title_id[:8], "unknown")
     try:
         app_ver = int(app["title_version"], 16) if app.get("title_version") else None
         meta_ver = int(meta["title_version"]) if meta.get("title_version") else None
     except ValueError as exc:
-        raise ValueError(
-            "El campo title_version del juego no tiene un número válido."
-        ) from exc
+        raise ValueError(spanish("diagnostics", "catalog.bad_title")) from exc
     ver = app_ver if app_ver is not None else meta_ver
     if len(ids) > 1:
         # A patch can retain the base title ID in meta.xml. Require corroborating
@@ -433,9 +437,7 @@ def inspect(root, fmt):
             and 0 < app_ver == meta_ver
         )
         if not patch_pair:
-            raise ValueError(
-                "Los identificadores de app.xml y meta.xml no coinciden. Comprueba la carpeta."
-            )
+            raise ValueError(spanish("diagnostics", "catalog.id_mismatch"))
     title = next(
         (
             meta[k]
@@ -453,21 +455,17 @@ def inspect(root, fmt):
     )
     warn = []
     if app_ver is not None and meta_ver is not None and app_ver != meta_ver:
-        warn.append(
-            "Las versiones de app.xml y meta.xml no coinciden. Verifica si hay archivos de una actualización mezclados con la base."
-        )
+        warn.append(spanish("diagnostics", "catalog.version_mismatch"))
         ver = None
     if homebrew:
         from . import wuhb
 
         kind = "homebrew"
         title = wuhb.title(root)
-        warn.append(
-            "WUHB de Wii U. El análisis de esta aplicación homebrew no genera un NRO para Switch 2."
-        )
+        warn.append(spanish("diagnostics", "catalog.wuhb"))
     if single:
         mods = [root]
-        warn.append("Módulo suelto. Faltan los datos de la carpeta de juego.")
+        warn.append(spanish("diagnostics", "catalog.loose_module"))
     else:
         mods = [
             p
@@ -475,18 +473,16 @@ def inspect(root, fmt):
             if p.parent == root / "code" and p.suffix.lower() in (".rpx", ".rpl")
         ]
         if not homebrew and not (root / "content").is_dir():
-            warn.append("Falta la carpeta content.")
+            warn.append(spanish("diagnostics", "catalog.missing_directory"))
         if not homebrew and not meta:
-            warn.append("No se ha encontrado meta.xml.")
+            warn.append(spanish("diagnostics", "catalog.missing_meta_xml"))
         if not any(p.suffix.lower() == ".rpx" for p in mods) and kind not in (
             "update",
             "dlc",
         ):
-            raise ValueError("La carpeta no contiene un RPX de juego reconocible.")
+            raise ValueError(spanish("diagnostics", "catalog.incomplete_folder"))
         if kind in ("update", "dlc"):
-            warn.append(
-                "Este contenido complementario queda separado. Necesita el juego base correspondiente."
-            )
+            warn.append(spanish("diagnostics", "catalog.content_type"))
     modules = []
     mods.sort(key=lambda p: (p.suffix.lower() != ".rpx", p.name.casefold()))
     for mod in mods:

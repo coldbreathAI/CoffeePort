@@ -3,6 +3,8 @@
 import secrets
 from pathlib import Path
 
+from core.locales import spanish
+
 from . import knowledge, pipeline, portable, review
 from .build import read
 from .presentation import make_report
@@ -12,11 +14,11 @@ def damaged_result(message):
     return any(
         s in message
         for s in (
-            "El código guardado ha cambiado",
-            "No se pudo verificar la biblioteca guardada",
-            "Un paquete ha cambiado.",
-            "Ya hay una carpeta Switch2 ajena o incompleta",
-            "La conversión guardada en ",
+            spanish("diagnostics", "tasks.code_changed"),
+            spanish("diagnostics", "tasks.library_changed"),
+            spanish("diagnostics", "tasks.package_changed"),
+            spanish("diagnostics", "tasks.folder_conflict"),
+            spanish("diagnostics", "tasks.conversion_changed"),
         )
     )
 
@@ -67,7 +69,7 @@ def run_task(source, output, mode, log, cancelled, lang="en", game=None):
         except RuntimeError as exc:
             if mode != "port" or not damaged_result(str(exc)):
                 raise
-            log("Revisión · Regenerando extracción en una carpeta nueva.")
+            log(spanish("diagnostics", "tasks.review"))
             paths = pipeline.process(
                 source, output, "port", log, cancelled, revision=secrets.token_hex(6)
             )
@@ -81,9 +83,7 @@ def run_task(source, output, mode, log, cancelled, lang="en", game=None):
                 if previous.get("status") == "error" and damaged_result(
                     previous.get("message", "")
                 ):
-                    log(
-                        "Revisión · Regenerando archivos derivados en una carpeta nueva."
-                    )
+                    log(spanish("diagnostics", "tasks.reviewing"))
                     paths = pipeline.process(
                         source,
                         output,

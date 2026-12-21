@@ -17,7 +17,7 @@ The command stages `CoffeePort.exe` and its complete `_internal` folder in
 `local\candidateCoffee\dist\CoffeePort`. It writes one installer to
 `local\candidateCoffee\CoffeePort-Setup-0.4.24.exe` and refuses to overwrite an existing installer.
 
-The [icon source](../../coffee_assets/marca/CoffeePort.svg) embeds the original banner textures. See the [artwork notice](../../resources/artwork/NOTICE.txt). The app, installer and uninstaller share
+The [icon source](../../coffee_assets/brand/CoffeePort.svg) embeds the original banner textures. See the [artwork notice](../../resources/artwork/NOTICE.txt). The app, installer and uninstaller share
 the 16–256 px variants. Run `tools/pack.py --icon-only` to refresh the ICO
 and `tools/brand.py --header` to refresh the launcher header after a change.
 The brand files include SVG wordmarks, Lucide icons, Nunito fonts, the UI palette and both

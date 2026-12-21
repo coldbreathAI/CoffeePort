@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core import memory, review, session_report
+from tests.spanish import ES
 
 PROFILE = "Wii U 0005000011111111 v0"
 SPEC = {"log_profile": PROFILE, "release": "0.4.12", "sha256": "a" * 64}
@@ -21,7 +22,7 @@ CACHED = (
     "[prep] nothing pending\n"
     "[prep] compile jobs=0 worker_ms=0 elapsed_ms=0\n"
 )
-LAUNCH = "[nexo] lanzando titulo\n"
+LAUNCH = ES["legacy_launch_line"]
 START = '[thread] start "QueuedThread" core 2 prio 16 affinity 4\n'
 WAIT = (
     "[watchdog] no frame for 3.0 s (swap 0). Render thread: waiting for commands; "
@@ -53,7 +54,7 @@ class WorkerDiagnostics(unittest.TestCase):
                 result["fixes"] or result["repeated"] or result["followup"]
             )
             self.assertEqual(memory._issues(session, result), [("startup_workers", "")])
-            for lang, words in (("en", "first frame"), ("es", "primer fotograma")):
+            for lang, words in (("en", "first frame"), ("es", ES["first_frame"])):
                 details = str(session_report.graphics_fields(session, lang))
                 self.assertIn(words, details)
                 self.assertIn("257", details)
@@ -120,7 +121,7 @@ class WorkerDiagnostics(unittest.TestCase):
         self.assertEqual(result["status"], "clear")
         self.assertTrue(result["followup"])
         self.assertFalse(memory._issues(session, result))
-        for lang, words in (("en", "43 reused"), ("es", "43 reutilizados")):
+        for lang, words in (("en", "43 reused"), ("es", ES["forty_three_reused"])):
             self.assertIn(words, str(session_report.graphics_fields(session, lang)))
 
     def test_summary_only_startup_does_not_require_per_thread_logging(self):
@@ -133,7 +134,7 @@ class WorkerDiagnostics(unittest.TestCase):
         self.assertEqual(memory._issues(session, result), [("startup_workers", "")])
         self.assertEqual(result["status"], "unknown")
         self.assertFalse(result["fixes"] or result["repeated"])
-        for lang, words in (("en", "first frame"), ("es", "primer fotograma")):
+        for lang, words in (("en", "first frame"), ("es", ES["first_frame"])):
             details = str(session_report.graphics_fields(session, lang))
             self.assertIn(words, details)
             self.assertIn("320", details)
@@ -158,7 +159,7 @@ class WorkerDiagnostics(unittest.TestCase):
         self.assertFalse(session.get("startup_workers"))
         for lang, words in (
             ("en", "Host thread creation"),
-            ("es", "Creación de hilos en la consola"),
+            ("es", ES["console_thread_creation"]),
         ):
             self.assertIn(words, str(session_report.graphics_fields(session, lang)))
 
@@ -198,7 +199,7 @@ class WorkerDiagnostics(unittest.TestCase):
             for n, prep in enumerate((COLD, CACHED)):
                 (logs / f"{n}.log").write_text(HEADER + prep + BURST, encoding="utf-8")
             report = session_report.analyze(logs, output, lambda s: None, lambda: False)
-            self.assertIn("primer fotograma", report.read_text(encoding="utf-8"))
+            self.assertIn(ES["first_frame"], report.read_text(encoding="utf-8"))
             with patch.object(review, "library_engines", return_value=[(None, SPEC)]):
                 cases = memory.Journal(output).cases(output)
             self.assertEqual(

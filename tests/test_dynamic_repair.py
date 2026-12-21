@@ -10,13 +10,14 @@ from unittest.mock import patch
 
 from core import automatic, pipeline, ports, review, session_report, tasks
 from core.build import digest, read, store
+from tests.spanish import ES
 
 CREATE = (
     "ErrEulaCreate__3RplFPUcQ3_2nn7erreula10RegionTypeQ3_2nn7erreula8LangTypeP8FSClient"
 )
 DESTROY = "ErrEulaDestroy__3RplFv"
 KEY = "erreula_dynamic"
-LABELS = ["Error dialog", "Diálogo de error"]
+LABELS = ["Error dialog", ES["error_dialog"]]
 PROFILE = "Wii U 0005000011111111 v0"
 SYMBOL = f"erreula.{CREATE} (func)"
 KIT = {

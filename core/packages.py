@@ -1,4 +1,4 @@
-"""Validación estructural de paquetes de instalación y adaptador local para CDecrypt."""
+"""Validate the structure of installation packages and interface with the local CDecrypt tool."""
 
 import hashlib
 import shutil
@@ -7,6 +7,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from core.locales import spanish
+
 from .catalog import linked
 
 
@@ -14,54 +16,52 @@ def check_package(path: Path):
     files = {}
     for f in path.iterdir():
         if linked(f):
-            raise ValueError(f"Se encontró un enlace en el paquete. Revisa {f.name}.")
+            raise ValueError(spanish("diagnostics", "packages.linked_entry", f.name))
         if not f.is_file():
             continue
         key = f.name.casefold()
         if key in files:
             raise ValueError(
-                f"El paquete tiene nombres de archivo ambiguos. Revisa {f.name}."
+                spanish("diagnostics", "packages.ambiguous_filenames", f.name)
             )
         files[key] = f
     tmd = files.get("title.tmd")
     if not tmd or tmd.stat().st_size > 8 * 1024**2:
-        raise ValueError("Falta title.tmd o tiene un tamaño inesperado.")
+        raise ValueError(spanish("diagnostics", "packages.missing_tmd"))
     data = tmd.read_bytes()
     if len(data) < 0xB04:
-        raise ValueError("title.tmd está incompleto.")
+        raise ValueError(spanish("diagnostics", "packages.bad_tmd"))
     title = data[0x18C:0x194].hex().upper()
     version, n = struct.unpack_from(">HH", data, 0x1DC)
     if n == 0 or len(data) < 0xB04 + n * 48:
-        raise ValueError("La tabla de contenidos de title.tmd está vacía o truncada.")
+        raise ValueError(spanish("diagnostics", "packages.content_table"))
     ids, indices, total, tables = set(), set(), 0, 0
     for i in range(n):
         cid, idx, flags, size, digest = struct.unpack_from(
             ">IHHQ32s", data, 0xB04 + i * 48
         )
         if cid in ids or idx in indices:
-            raise ValueError("El paquete contiene entradas repetidas.")
+            raise ValueError(spanish("diagnostics", "packages.duplicate_entries"))
         ids.add(cid)
         indices.add(idx)
         name = f"{cid:08x}"
         app = files.get(name + ".app")
         if not app:
-            raise ValueError(f"Falta {name}.app. Vuelve a copiar el paquete completo.")
+            raise ValueError(spanish("diagnostics", "packages.missing_file", name))
         if app.stat().st_size not in (size, (size + 15) // 16 * 16):
-            raise ValueError(f"{app.name} tiene un tamaño distinto al de title.tmd.")
+            raise ValueError(spanish("diagnostics", "packages.wrong_size", app.name))
         total += size
         if flags & 2:
             h = files.get(name + ".h3")
             if not h or not 0 < h.stat().st_size <= 8 * 1024**2:
                 raise ValueError(
-                    f"Falta la tabla de integridad {name}.h3 o está dañada."
+                    spanish("diagnostics", "packages.missing_or_damaged_h3", name)
                 )
             if hashlib.sha1(h.read_bytes()).digest() != digest[:20]:
-                raise ValueError(f"{h.name} no coincide con title.tmd.")
+                raise ValueError(spanish("diagnostics", "packages.wrong_hash", h.name))
             tables += 1
     if "title.tik" not in files or files["title.tik"].stat().st_size == 0:
-        raise ValueError(
-            "El paquete está incompleto. Falta title.tik o está vacío. También puedes abrir la carpeta ya extraída."
-        )
+        raise ValueError(spanish("diagnostics", "packages.incomplete"))
     return {
         "title_id": title,
         "version": version,
@@ -74,18 +74,22 @@ def check_package(path: Path):
 def convert(path, dest, tool, log=print, cancelled=lambda: False):
     info = check_package(path)
     log(
-        f"{info['title_id']} · {info['contents']} contenidos · {info['tables']} tablas H3 verificadas"
+        spanish(
+            "diagnostics",
+            "packages.summary",
+            info["title_id"],
+            info["contents"],
+            info["tables"],
+        )
     )
     if not Path(tool).is_file():
-        raise RuntimeError(
-            "Falta tools/cdecrypt/cdecrypt.exe. Abre una copia extraída o restaura el conversor local."
-        )
+        raise RuntimeError(spanish("diagnostics", "packages.tool_missing"))
     if shutil.disk_usage(dest.parent).free < info["bytes"] + 64 * 1024**2:
-        raise RuntimeError("Libera espacio en el destino o elige otra unidad.")
+        raise RuntimeError(spanish("diagnostics", "packages.free_space"))
     dest.mkdir(exist_ok=True)
     if linked(dest) or any(dest.iterdir()):
-        raise RuntimeError("El destino temporal debe estar vacío.")
-    log("Convirtiendo el paquete de instalación…")
+        raise RuntimeError(spanish("diagnostics", "packages.output"))
+    log(spanish("diagnostics", "packages.converting"))
     with subprocess.Popen(
         [str(Path(tool).resolve()), str(path.resolve()), str(dest.resolve())],
         cwd=dest,
@@ -97,9 +101,17 @@ def convert(path, dest, tool, log=print, cancelled=lambda: False):
             start = last = time.monotonic()
             while proc.poll() is None:
                 if cancelled():
-                    raise InterruptedError("Conversión cancelada.")
+                    raise InterruptedError(
+                        spanish("diagnostics", "packages.conversion_cancelled")
+                    )
                 if time.monotonic() - last >= 10:
-                    log(f"Extrayendo archivos · {int(time.monotonic() - start)} s")
+                    log(
+                        spanish(
+                            "diagnostics",
+                            "packages.extracting",
+                            int(time.monotonic() - start),
+                        )
+                    )
                     last = time.monotonic()
                 time.sleep(0.2)
         finally:
@@ -108,8 +120,8 @@ def convert(path, dest, tool, log=print, cancelled=lambda: False):
                 proc.wait()
         if proc.returncode:
             raise RuntimeError(
-                f"El conversor no pudo completar el paquete (código {proc.returncode}). Comprueba la copia o abre la versión extraída."
+                spanish("diagnostics", "packages.conversion_error", proc.returncode)
             )
     if not (dest / "content").is_dir():
-        raise RuntimeError("El conversor terminó sin generar la carpeta content.")
+        raise RuntimeError(spanish("diagnostics", "packages.missing_output_content"))
     return info

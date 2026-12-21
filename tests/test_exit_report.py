@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from core import presentation, session_report
+from tests.spanish import ES
 
 HEADER = "[nexo] Wii U 0005000000000000 v0, Nexo 0.4.14, build Jan 1 2026 10:00:00\n"
 STOP = "[exit] reason=applet-stop phase=game host_code=0\n"
@@ -40,7 +41,7 @@ class ExitReport(unittest.TestCase):
                 {"reason": "guest", "api": "_Exit", "code": -7, "lr": "023AF010"},
             )
             for lang, label, skip in (
-                ("es", "Código de salida del juego", "con el mando"),
+                ("es", ES["game_exit_code"], ES["using_controller"]),
                 ("en", "Game exit code", "with the controller"),
             ):
                 html = presentation.make_report(report, lang).read_text("utf-8")
@@ -51,13 +52,13 @@ class ExitReport(unittest.TestCase):
 
     def test_host_stop_is_inconclusive_even_with_frames(self):
         for marker, english, spanish in (
-            (STOP, "Console requested", "La consola solicitó"),
+            (STOP, "Console requested", ES["console_requested"]),
             (
                 STOP.replace("applet-stop", "host-quit"),
                 "Application requested",
-                "La aplicación solicitó",
+                ES["app_requested"],
             ),
-            ("", "Host loop ended", "Terminó el bucle"),
+            ("", "Host loop ended", ES["loop_finished"]),
         ):
             s = parse("[dk] 30.0 fps\n" * 4 + marker + FRAME)
             self.assertEqual(s["status"], "unknown")
@@ -71,14 +72,14 @@ class ExitReport(unittest.TestCase):
         self.assertEqual(boot["status"], "unknown")
         self.assertIn("during startup", str(session_report.graphics_fields(boot, "en")))
         self.assertIn(
-            "durante el arranque", str(session_report.graphics_fields(boot, "es"))
+            ES["during_startup"], str(session_report.graphics_fields(boot, "es"))
         )
         self.assertFalse(parse(SKIP)["exit_detail"])
 
     def test_legacy_and_partial_sessions(self):
         for line in (
             RETURN,
-            RETURN + "[nexo] fin del hilo principal\n",
+            RETURN + ES["legacy_thread_end_line"],
             "[game] exit(0)\n",
             GUEST.replace("-7", "0"),
         ):

@@ -17,9 +17,11 @@ from unittest.mock import patch
 from core import archives, catalog, pipeline, volumes, wua
 
 if __package__:
+    from .spanish import ES
     from .test_formats3 import _quiet, _zip
     from .test_pipeline import demo, fixture
 else:
+    from spanish import ES
     from test_formats3 import _quiet, _zip
     from test_pipeline import demo, fixture
 
@@ -87,7 +89,7 @@ class FormatDetection(unittest.TestCase):
             for padding in (b"", b"\0", bytes(64)):
                 with self.subTest(codec=codec, padding=len(padding)):
                     self.write("meta/meta.xml", sample.encode(codec) + padding)
-                    result = catalog.inspect(self.src, "Carpeta")
+                    result = catalog.inspect(self.src, ES["folder"])
                     self.assertEqual(result["title"], "테스트")
                     self.assertEqual(result["title_id"], "0005000012345678")
 
@@ -95,12 +97,12 @@ class FormatDetection(unittest.TestCase):
         for codec in ("utf-16", "utf-16-le", "utf-16-be"):
             with (
                 self.subTest(codec=codec),
-                self.assertRaisesRegex(ValueError, "declaraciones"),
+                self.assertRaisesRegex(ValueError, ES["declarations"]),
             ):
                 catalog.parse_xml(
                     self.write("meta.xml", "<!DOCTYPE a><a/>".encode(codec))
                 )
-        with self.assertRaisesRegex(ValueError, "interpretar"):
+        with self.assertRaisesRegex(ValueError, ES["interpret"]):
             catalog.parse_xml(
                 self.write(
                     "meta.xml", b'<?xml version="1.0" encoding="no-such-codec"?><a/>'
@@ -115,10 +117,10 @@ class FormatDetection(unittest.TestCase):
             with self.subTest(prefix=prefix):
                 xml = f"<app><argstr>  '{prefix}main  file.rpx' --opt </argstr></app>"
                 self.write("code/cos.xml", xml.encode("utf-16"))
-                data = catalog.inspect(self.src, "Carpeta")
+                data = catalog.inspect(self.src, ES["folder"])
                 self.assertEqual(data["main_module"], main.name)
                 self.assertEqual(data["title"], main.stem)
-                self.assertEqual(list(catalog.discover(main)), [("Carpeta", self.src)])
+                self.assertEqual(list(catalog.discover(main)), [(ES["folder"], self.src)])
                 self.assertEqual(
                     list(catalog.discover(secondary)), [("RPX", secondary)]
                 )
@@ -126,7 +128,7 @@ class FormatDetection(unittest.TestCase):
             "code/cos.xml", b"<app><argstr>'code/../code/Main  File.rpx'</argstr></app>"
         )
         self.assertEqual(list(catalog.discover(main)), [("RPX", main)])
-        self.assertIsNone(catalog.inspect(self.src, "Carpeta")["main_module"])
+        self.assertIsNone(catalog.inspect(self.src, ES["folder"])["main_module"])
 
     def test_compressed_old_tar_and_header_checksum(self):
         raw = _v7(fixture())
@@ -138,7 +140,7 @@ class FormatDetection(unittest.TestCase):
             with self.subTest(name=name):
                 data = lzma.compress(raw, format=lzma.FORMAT_ALONE)
                 path = self.write(name, data)
-                self.check_route(path, "LZMA → TAR → WUA → Carpeta")
+                self.check_route(path, ES["lzma_tar_wua_folder"])
 
     def test_lzma_alone_size_bounds_and_incomplete_inputs(self):
         data = lzma.compress(fixture(), format=lzma.FORMAT_ALONE)
@@ -152,7 +154,7 @@ class FormatDetection(unittest.TestCase):
             self.assertFalse(self.out.exists() and any(self.out.iterdir()))
         path = self.write("valid.bin", data)
         with patch("core.archives._CHUNK", 127):
-            self.check_route(path, "LZMA → WUA → Carpeta")
+            self.check_route(path, ES["lzma_wua_folder"])
 
     def test_compressed_aliases_and_numbering(self):
         raw = fixture()
@@ -185,7 +187,7 @@ class FormatDetection(unittest.TestCase):
                 self.assertEqual(volumes.identify(b).name.name, name)
                 self.assertEqual(list(catalog.discover(b)), [(kind, a)])
                 self.check_route(
-                    b, ("" if kind == "WUA" else kind + " → ") + "WUA → Carpeta"
+                    b, ("" if kind == "WUA" else kind + " → ") + ES["wua_folder"]
                 )
                 expected.append((kind, a))
         self.assertCountEqual(list(catalog.discover(self.src)), expected)
@@ -195,7 +197,7 @@ class FormatDetection(unittest.TestCase):
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("./", b"")
             archive.writestr("././sample.wua", fixture())
-        self.check_route(path, "ZIP → WUA → Carpeta")
+        self.check_route(path, ES["zip_wua_folder"])
         for name in ("./../outside.wua", ".//outside.wua", "sample.wua"):
             with self.subTest(name=name):
                 with zipfile.ZipFile(path, "w") as archive:

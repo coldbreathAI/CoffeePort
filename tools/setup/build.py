@@ -16,11 +16,11 @@ TEMP = Path(tempfile.gettempdir())
 VERSION = "0.4.24"
 ASSETS = PROJECT / "coffee_assets"
 ASSET_FILES = (
-    "medidas-y-colores.json",
+    "design.json",
     "lucide/LICENSE.txt",
     "nunito/OFL.txt",
-    "marca/CoffeePort-claro.svg",
-    "marca/CoffeePort-oscuro.svg",
+    "brand/CoffeePort-light.svg",
+    "brand/CoffeePort-dark.svg",
     *(f"nunito/Nunito-{weight}.ttf" for weight in (600, 700, 800, 900)),
     *(
         f"lucide/{icon}.svg"
@@ -172,7 +172,11 @@ def inventory(source):
                     "_internal/portable/manifest.json",
                     "_internal/vendor/hle.json",
                     "_internal/core/knowledge_catalog.json",
-                    "_internal/coffee_assets/medidas-y-colores.json",
+                    "_internal/resources/es/desktop.json",
+                    "_internal/resources/es/diagnostics.json",
+                    "_internal/resources/es/reports.json",
+                    "_internal/resources/es/catalog.json",
+                    "_internal/coffee_assets/design.json",
                 }
             )
             or (
@@ -222,7 +226,7 @@ def render_brand(target):
     from PySide6.QtGui import QImage, QPainter
     from PySide6.QtSvg import QSvgRenderer
 
-    svg = QSvgRenderer(str(ASSETS / "marca/CoffeePort-oscuro.svg"))
+    svg = QSvgRenderer(str(ASSETS / "brand/CoffeePort-dark.svg"))
     if not svg.isValid():
         raise ValueError("Invalid CoffeePort wordmark")
     image = QImage(svg.defaultSize() * 3, QImage.Format_ARGB32_Premultiplied)
@@ -271,6 +275,7 @@ def compile_exe(work, name, index, env, payload=None, *, smoke=False):
         )
         args.extend(["/resource:" + str(payload) + ",coffeeport.package", str(digest)])
     args.extend(str(HERE / item) for item in ["Engine.cs", "Shell.cs", "Setup.cs"])
+    args.append(str(PROJECT / "resources/es/SetupStrings.cs"))
     result = subprocess.run(
         args,
         cwd=work,

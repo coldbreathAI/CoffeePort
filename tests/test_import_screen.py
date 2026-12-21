@@ -65,21 +65,21 @@ class ImportScreen(unittest.TestCase):
             w.home.folder_button.click()
         self.assertIsNone(w.worker)
         self.assertTrue(w.home.create.isEnabled())
-        w.home.author.setText("José")
+        w.home.author.setText("Zoë")
         w.home.version.setText("1.2-a")
         w.change_lang("es")
         w.set_theme("light")
         with patch(
-            "gui.QFileDialog.getExistingDirectory", return_value=str(self.root / "otro")
+            "gui.QFileDialog.getExistingDirectory", return_value=str(self.root / "other")
         ):
             w.home.browse.click()
         with patch.object(w, "launch") as launch:
             w.home.create.click()
             launch.assert_called_once_with([self.game], "port")
         self.assertEqual(
-            (w.home.author.text(), w.home.version.text()), ("José", "1.2-a")
+            (w.home.author.text(), w.home.version.text()), ("Zoë", "1.2-a")
         )
-        self.assertEqual(w.destination, (self.root / "otro").resolve())
+        self.assertEqual(w.destination, (self.root / "other").resolve())
         self.assertEqual(w.output, self.root / "Workspace")
         self.assertNotIn(str(self.game), self.config.read_text("utf8"))
         w.clear_sources()
@@ -107,7 +107,7 @@ class ImportScreen(unittest.TestCase):
 
     def test_worker_identity_and_failed_export_keep_valid_package(self):
         job = Worker(
-            [(self.game, "port", None)], self.root, "en", "Author ñ", "1.0", self.out
+            [(self.game, "port", None)], self.root, "en", "Author Ω", "1.0", self.out
         )
         outputs = []
         job.outcome.connect(outputs.append)
@@ -115,7 +115,7 @@ class ImportScreen(unittest.TestCase):
         def run(*args):
             self.assertEqual(
                 identity.resolve({"release": "orig"}),
-                {"author": "Author ñ", "version": "1.0"},
+                {"author": "Author Ω", "version": "1.0"},
             )
             return [{"kind": "game", "data": {"port": {"status": "ready"}}}]
 

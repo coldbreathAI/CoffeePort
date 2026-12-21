@@ -5,6 +5,8 @@ import unicodedata
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from core.locales import spanish
+
 _selection = ContextVar("port_identity", default=("", ""))
 DEFAULT_AUTHOR = "CoffeePort"
 
@@ -13,7 +15,7 @@ def validate_identity(author="", version="", lang="en"):
     """Keep NACP strings terminated and the version safe as a filename component."""
     if not all(isinstance(value, str) for value in (author, version)):
         raise ValueError(
-            "El autor y la versión deben ser texto."
+            spanish("diagnostics", "identity.invalid_fields")
             if lang == "es"
             else "Author and version must be text."
         )
@@ -21,13 +23,13 @@ def validate_identity(author="", version="", lang="en"):
     version = version.strip(" ")
     if not author.isprintable() or len(author.encode("utf-8")) > 255:
         raise ValueError(
-            "El autor debe ocupar como máximo 255 bytes en UTF-8, sin saltos de línea ni caracteres de control."
+            spanish("diagnostics", "identity.author_limit")
             if lang == "es"
             else "Use at most 255 UTF-8 bytes for the author, with no line breaks or control characters."
         )
     if version and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}", version):
         raise ValueError(
-            "Usa hasta 15 caracteres para la versión. Empieza por una letra de A a Z o un número. Se admiten puntos, guiones y guiones bajos."
+            spanish("diagnostics", "identity.version_format")
             if lang == "es"
             else "Use up to 15 characters for the version. Start with A–Z or a digit. Dots, hyphens and underscores are allowed."
         )
@@ -67,7 +69,7 @@ def _nacp_record(title, author):
         or len(author) >= 0x100
         or b"\0" in author
     ):
-        raise ValueError("El título o el autor exceden el formato de la consola.")
+        raise ValueError(spanish("diagnostics", "identity.title_limit"))
     return title.ljust(0x200, b"\0") + author.ljust(0x100, b"\0")
 
 
@@ -81,9 +83,7 @@ def write_nacp(invoke, tool, path, title, author, version):
     marker = _nacp_record("Game", "Author")
     record = _nacp_record(title, author)
     if len(meta) != 0x4000 or not meta.startswith(marker):
-        raise ValueError(
-            "Los metadatos de la aplicación tienen un formato desconocido."
-        )
+        raise ValueError(spanish("diagnostics", "identity.invalid_metadata"))
     for offset in range(0, 0x3000, 0x300):
         if meta.startswith(marker, offset):
             meta[offset : offset + 0x300] = record

@@ -786,7 +786,7 @@ std::vector<ComposeQuad> screen_quads_mono(Screen& screen,VkExtent2D target,int&
   }
   return quads;
  }
- // no plan (outside swap): the picture scaled to fit (Codex's presentation)
+ // Scale the image to fit when presenting outside the swap chain.
  const auto rect=present_rect(scan_display_extent(screen),target,filter);
  ComposeQuad q;q.image=screen.scan.get();q.sourceLinear=screen.scanSrgb;q.box={rect.x,rect.y,rect.width,rect.height};quads.push_back(q);
  return quads;

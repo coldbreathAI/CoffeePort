@@ -11,6 +11,11 @@ from unittest.mock import patch
 
 from core.archives import _seven_members, find_sevenzip, unpack
 
+if __package__:
+    from .spanish import ES
+else:
+    from spanish import ES
+
 _SEVEN = find_sevenzip()
 _RAR = Path(os.environ.get("ProgramFiles", "/nonexistent")) / "WinRAR" / "Rar.exe"
 
@@ -46,18 +51,18 @@ class ArchiveTests(unittest.TestCase):
             self.dest = self.root / ("target" + suffix)
             self.dest.mkdir()
             self.pack(
-                ("Café/code/main.rpx", b"abcd"),
-                ("Café/", b""),
-                ("Café/meta/", b""),
-                ("Café\\content\\empty", b""),
+                ("Zoë/code/main.rpx", b"abcd"),
+                ("Zoë/", b""),
+                ("Zoë/meta/", b""),
+                ("Zoë\\content\\empty", b""),
                 ("do-not-run.cmd", b"exit /B 1"),
             )
             original = self.source.read_bytes()
             with patch("core.archives.subprocess.Popen", side_effect=AssertionError):
                 unpack(self.source, self.dest, _quiet)
-            self.assertEqual((self.dest / "Café/code/main.rpx").read_bytes(), b"abcd")
-            self.assertTrue((self.dest / "Café/meta").is_dir())
-            self.assertEqual((self.dest / "Café/content/empty").read_bytes(), b"")
+            self.assertEqual((self.dest / "Zoë/code/main.rpx").read_bytes(), b"abcd")
+            self.assertTrue((self.dest / "Zoë/meta").is_dir())
+            self.assertEqual((self.dest / "Zoë/content/empty").read_bytes(), b"")
             self.assertEqual(self.source.read_bytes(), original)
 
     def test_bad_paths(self):
@@ -81,7 +86,7 @@ class ArchiveTests(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.pack(("good", b"data"), (name, b"fail"))
-                self.reject("Ruta")
+                self.reject(ES["path"])
                 self.assertFalse((self.root / "escape").exists())
 
     def test_ambiguous_names(self):
@@ -90,13 +95,13 @@ class ArchiveTests(unittest.TestCase):
             ("a", "a/b"),
             ("a/b", "a"),
             ("A/X", "a/Y"),
-            ("é.bin", "e\u0301.bin"),
+            ("\u00e9.bin", "e\u0301.bin"),
             ("a/b", "a\\b"),
         ):
             with self.subTest(a=a, b=b), warnings.catch_warnings():
                 warnings.filterwarnings("ignore", "Duplicate name", UserWarning)
                 self.pack((a, b""), (b, b""))
-                self.reject("Rutas")
+                self.reject(ES["paths"])
 
     def test_link_and_reparse(self):
         for attrs in ((stat.S_IFLNK | 0o777) << 16, 0x400):
@@ -104,22 +109,22 @@ class ArchiveTests(unittest.TestCase):
             info.create_system = 3
             info.external_attr = attrs
             self.pack((info, b"../escape"))
-            self.reject("enlace")
+            self.reject(ES["link"])
 
     def test_nonempty_dest(self):
         self.dest.mkdir()
         data = self.dest / "kept"
         data.write_bytes(b"keep")
         self.pack(("kept", b"overwrite"))
-        with self.assertRaisesRegex(RuntimeError, "vacía"):
+        with self.assertRaisesRegex(RuntimeError, ES["empty_feminine"]):
             unpack(self.source, self.dest, _quiet)
         self.assertEqual(data.read_bytes(), b"keep")
 
     def test_empty_invalid_corrupt(self):
         self.pack()
-        self.reject("vacío")
+        self.reject(ES["empty"])
         self.source.write_bytes(b"invalid")
-        self.reject("Formato")
+        self.reject(ES["format"])
         self.pack(("ok", b"data"), ("bad", b"change_me"))
         self.source.write_bytes(self.source.read_bytes().replace(b"change_me", b"changed_!"))
         self.reject()
@@ -128,7 +133,7 @@ class ArchiveTests(unittest.TestCase):
         self.pack(("ok", b"data"))
         with patch("core.archives.shutil.disk_usage") as usage:
             usage.return_value.free = 2
-            self.reject("espacio")
+            self.reject(ES["space"])
 
     def test_seven_list_links_and_ambiguity(self):
         for field in (
@@ -153,14 +158,14 @@ class ArchiveTests(unittest.TestCase):
         for suffix in (".part02.rar", ".7z.002"):
             self.source = self.root / ("game" + suffix)
             self.source.write_bytes(b"partial")
-            self.reject("primera parte")
+            self.reject(ES["first_part"])
 
     def make_external(self, suffix, options):
-        folder = self.root / "Café - game"
+        folder = self.root / "Zoë - game"
         sample = {
             "a.txt": b"a" * 2048,
             "b.bin": os.urandom(5000),
-            "nested/ñ.dat": b"data",
+            "nested/Ω.dat": b"data",
             "nested/empty.bin": b"",
             "hello.txt": b"x" * 24,
         }
@@ -168,7 +173,7 @@ class ArchiveTests(unittest.TestCase):
         (folder / "empty").mkdir()
         for name, content in sample.items():
             (folder / name).write_bytes(content)
-        self.source = self.root / ("Juego nº 1" + suffix)
+        self.source = self.root / ("Game Nº 1" + suffix)
         subprocess.run(
             [*options, self.source, folder.name],
             check=True,
@@ -191,26 +196,26 @@ class ArchiveTests(unittest.TestCase):
         for path, content in sample.items():
             self.assertEqual((self.dest / name / path).read_bytes(), content)
 
-    @unittest.skipUnless(_SEVEN, "7-Zip no disponible")
+    @unittest.skipUnless(_SEVEN, ES["seven_zip_missing"])
     def test_seven(self):
         self.check_external(".7z", [_SEVEN, "a", "-ms=on"])
 
-    @unittest.skipUnless(_SEVEN, "7-Zip no disponible")
+    @unittest.skipUnless(_SEVEN, ES["seven_zip_missing"])
     def test_seven_split(self):
         self.check_external(".7z", [_SEVEN, "a", "-v1024b"], split=True)
 
-    @unittest.skipUnless(_SEVEN, "7-Zip no disponible")
+    @unittest.skipUnless(_SEVEN, ES["seven_zip_missing"])
     def test_seven_missing_part(self):
         self.make_external(".7z", [_SEVEN, "a", "-v1024b"])
         self.source = self.source.with_suffix(".7z.001")
         self.source.with_suffix(".002").unlink()
         self.reject()
 
-    @unittest.skipUnless(_SEVEN and _RAR.is_file(), "Rar.exe o 7-Zip no disponible")
+    @unittest.skipUnless(_SEVEN and _RAR.is_file(), ES["rar_or_seven_zip_missing"])
     def test_rar(self):
         self.check_external(".rar", [_RAR, "a", "-idq", "-cfg-", "-s"])
 
-    @unittest.skipUnless(_SEVEN and _RAR.is_file(), "Rar.exe o 7-Zip no disponible")
+    @unittest.skipUnless(_SEVEN and _RAR.is_file(), ES["rar_or_seven_zip_missing"])
     def test_rar_split(self):
         data = os.urandom(180000)
         (self.root / "sample.bin").write_bytes(data)

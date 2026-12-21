@@ -8,6 +8,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from core.locales import spanish
+
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / "vendor"
 LIMITS = {
@@ -65,7 +67,7 @@ def seed_startup(program):
         if not fn:
             continue
         if found or not program.in_text(fn):
-            raise ValueError("La inicialización del RPX está duplicada o fuera del código traducible.")
+            raise ValueError(spanish("diagnostics", "translate.initialization"))
         program.code_refs.setdefault(fn, [])
         found = fn
     return found
@@ -73,7 +75,7 @@ def seed_startup(program):
 
 def generate(path: Path, dest: Path, title_id: str, expected: str):
     if not re.fullmatch("[0-9A-Fa-f]{16}", title_id):
-        raise ValueError("Identificador de título incorrecto.")
+        raise ValueError(spanish("diagnostics", "translate.invalid_title_id"))
     for key in list(os.environ):
         if key.startswith("WWHD_RECOMP_"):
             del os.environ[key]
@@ -88,9 +90,9 @@ def generate(path: Path, dest: Path, title_id: str, expected: str):
         def __init__(self, path):
             super().__init__(path, rpx_limits=LIMITS)
             if self.rpx.buffer_sha256 != expected:
-                raise ValueError("El RPX ha cambiado durante la preparación.")
+                raise ValueError(spanish("diagnostics", "translate.rpx_changed"))
             if self.entry % 4 or not self.in_text(self.entry):
-                raise ValueError("La entrada del RPX está fuera del código traducible.")
+                raise ValueError(spanish("diagnostics", "translate.invalid_entry"))
             self.preinit_user = seed_startup(self)
             select_imports(self.rpx)
             for symbol in self.rpx.symbols:
@@ -98,7 +100,7 @@ def generate(path: Path, dest: Path, title_id: str, expected: str):
                     for part in (symbol.import_lib, symbol.name):
                         if not re.fullmatch(r"[-A-Za-z0-9_.$@?]+", part):
                             raise ValueError(
-                                "El módulo contiene un nombre de importación no admitido."
+                                spanish("diagnostics", "translate.invalid_module")
                             )
 
     recomp.Program = CheckedProgram
@@ -111,7 +113,7 @@ def generate(path: Path, dest: Path, title_id: str, expected: str):
     profile.name = "RPX-" + expected[:12]
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
-        raise RuntimeError("Carpeta de generación ocupada.")
+        raise RuntimeError(spanish("diagnostics", "translate.directory"))
     with (
         (dest / "generation.log").open("w", encoding="utf-8") as stream,
         contextlib.redirect_stdout(stream),
@@ -119,7 +121,7 @@ def generate(path: Path, dest: Path, title_id: str, expected: str):
     ):
         engine = recomp.Recompiler(str(path), build=profile, preserve_registers=True)
         if engine.hooks or engine.sites:
-            raise RuntimeError("El traductor requiere una configuración neutra.")
+            raise RuntimeError(spanish("diagnostics", "translate.translator"))
         engine.run(str(dest), 36000)
     from . import jump_context
 

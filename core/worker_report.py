@@ -2,6 +2,8 @@
 
 import re
 
+from core.locales import spanish
+
 _SUMMARY = re.compile(
     r"\[threads\] workers starts=(?P<starts>[0-9]{1,20}) reused=(?P<reused>[0-9]{1,20}) "
     r"active=(?P<active>[0-9]{1,20}) peak=(?P<peak>[0-9]{1,20}) "
@@ -116,7 +118,10 @@ class Workers:
                     )
                 ):
                     self.snapshot = counts
-        elif line in ("[coffeeport] lanzando titulo", "[nexo] lanzando titulo"):
+        elif line in (
+            spanish("reports", "worker_report.coffee_launch"),
+            spanish("reports", "worker_report.legacy_launch"),
+        ):
             self.launched = _prepared(prep)
             self.before_launch = self.snapshot.get("starts", 0)
             self.queued = 0
@@ -156,29 +161,33 @@ def fields(session, lang):
     if crash := session.get("branch_abort"):
         frame = crash["frame"]
         details = [
-            f"El salto indirecto falló antes de abort() en el fotograma {frame}."
+            spanish("reports", "worker_report.branch_abort", frame)
             if es
             else f"The indirect branch failed before abort() at frame {frame}."
         ]
         if crash["guest_lr_matches"]:
             details.append(
-                "El LR del hilo del juego coincide con el del salto."
+                spanish("reports", "worker_report.indirect_branch_failed_before_abort")
                 if es
                 else "The guest thread and the branch report the same LR."
             )
         if crash["render_waiting"]:
             details.append(
-                "El hilo de renderizado estaba en espera."
+                spanish("reports", "worker_report.guest_thread_branch_report_same")
                 if es
                 else "The render thread was waiting."
             )
         details.append(
-            "El controlador registró DkResult 1 después. Este código genérico no identifica la causa."
+            spanish("reports", "worker_report.render_thread_waiting")
             if es
             else "The driver reported DkResult 1 afterwards. This generic code does not identify the cause."
         )
         yield (
-            "Secuencia del cierre" if es else "Recorded failure sequence",
+            spanish(
+                "reports", "worker_report.driver_reported_dkresult_afterwards_generic"
+            )
+            if es
+            else "Recorded failure sequence",
             " ".join(details),
         )
     if startup := session.get("startup_workers"):
@@ -186,23 +195,26 @@ def fields(session, lang):
         if "queued_starts" in startup:
             count = startup["queued_starts"]
             detail = (
-                f"{count} inicios de QueuedThread"
+                spanish("reports", "worker_report.startup_workers", count)
                 if es
                 else f"{count} QueuedThread starts"
             )
         else:
             count = startup["worker_starts"]
             detail = (
-                f"{count} inicios de hilos de trabajo"
+                spanish("reports", "worker_report.queuedthread_starts", count)
                 if es
                 else f"{count} worker starts"
             )
         yield (
-            "Inicio del juego" if es else "Game startup",
+            spanish("reports", "worker_report.worker_starts") if es else "Game startup",
             (
-                f"Tras {seconds.replace('.', ',')} s sin fotogramas, la cola de dibujo estaba vacía. "
-                f"Se registraron {detail}. "
-                "El registro termina sin mostrar el primer fotograma ni la causa."
+                spanish(
+                    "reports",
+                    "worker_report.game_startup",
+                    seconds.replace(".", ","),
+                    detail,
+                )
                 if es
                 else f"After {seconds} s without a frame, the render queue was empty. "
                 f"The log shows {detail} and ends without recording "
@@ -212,19 +224,32 @@ def fields(session, lang):
     if stats := session.get("workers"):
         if stats["failed"]:
             yield (
-                "Creación de hilos en la consola" if es else "Host thread creation",
+                spanish("reports", "worker_report.workers")
+                if es
+                else "Host thread creation",
                 (
-                    f"Intentos fallidos al iniciar hilos de trabajo · {stats['failed']}"
+                    spanish(
+                        "reports", "worker_report.host_thread_creation", stats["failed"]
+                    )
                     if es
                     else f"Failed attempts to start worker threads · {stats['failed']}"
                 ),
             )
         yield (
-            "Hilos de trabajo" if es else "Worker threads",
+            spanish("reports", "worker_report.failed_attempts_start_worker_threads")
+            if es
+            else "Worker threads",
             (
-                f"{stats['starts']} inicios · {stats['reused']} reutilizados · "
-                f"{stats['active']} activos · máximo {stats['peak']} · "
-                f"{stats['finished']} finalizados · {stats['failed']} fallos"
+                spanish(
+                    "reports",
+                    "worker_report.worker_threads",
+                    stats["starts"],
+                    stats["reused"],
+                    stats["active"],
+                    stats["peak"],
+                    stats["finished"],
+                    stats["failed"],
+                )
                 if es
                 else f"{stats['starts']} starts · {stats['reused']} reused · "
                 f"{stats['active']} active · peak {stats['peak']} · "

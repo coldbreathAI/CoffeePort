@@ -1,4 +1,4 @@
-"""Inspección estática de ejecutables y bibliotecas de Wii U, sin ejecutarlos."""
+"""Inspect Wii U executables and libraries without running them."""
 
 import hashlib
 import itertools
@@ -9,9 +9,11 @@ import zlib
 from pathlib import Path
 from typing import BinaryIO, NamedTuple
 
+from core.locales import spanish
+
 
 class RPXError(ValueError):
-    """Formato de RPX/RPL no reconocido, incompleto o fuera de los límites."""
+    """The RPX/RPL format is unknown, incomplete or outside the supported limits."""
 
 
 _ELF = struct.Struct(">16sHHIIIIIHHHHHH")
@@ -47,13 +49,13 @@ class _Section(NamedTuple):
 def _read(stream: BinaryIO, size: int) -> bytes:
     data = stream.read(size)
     if len(data) != size:
-        raise RPXError("Archivo RPX/RPL truncado.")
+        raise RPXError(spanish("diagnostics", "rpx.truncated_module"))
     return data
 
 
 def _headers(stream: BinaryIO, size: int) -> tuple[int, list[_Section], int]:
     if size > _MAX_FILE:
-        raise RPXError("El archivo RPX/RPL supera el límite de 512 MiB.")
+        raise RPXError(spanish("diagnostics", "rpx.file_too_large"))
     (
         ident,
         kind,
@@ -76,9 +78,9 @@ def _headers(stream: BinaryIO, size: int) -> tuple[int, list[_Section], int]:
         or version != 1
         or header_size != _ELF.size
     ):
-        raise RPXError("Se esperaba un ELF PowerPC de 32 bits en orden big-endian.")
+        raise RPXError(spanish("diagnostics", "rpx.format"))
     if kind != 0xFE01 and not (kind in (2, 3) and ident[7:9] == b"\xca\xfe"):
-        raise RPXError("El ELF no tiene el formato de un módulo de Wii U.")
+        raise RPXError(spanish("diagnostics", "rpx.elf"))
     if (
         stride != _SH.size
         or not 1 < count <= 4096
@@ -86,27 +88,27 @@ def _headers(stream: BinaryIO, size: int) -> tuple[int, list[_Section], int]:
         or offset < header_size
         or offset + count * stride > size
     ):
-        raise RPXError("Tabla de secciones RPX/RPL inválida o truncada.")
+        raise RPXError(spanish("diagnostics", "rpx.section_table"))
     stream.seek(offset)
     sections = [_Section(*_SH.unpack(_read(stream, stride))) for _ in range(count)]
     if sections[0].kind != 0 or sections[names].kind != _STRTAB:
-        raise RPXError("Cabecera de sección o índice de nombres inválido.")
+        raise RPXError(spanish("diagnostics", "rpx.header"))
     ranges = [(0, header_size), (offset, offset + count * stride)]
     for section in sections:
         if section.kind == _NOBITS or not section.size:
             continue
         end = section.offset + section.size
         if end > size:
-            raise RPXError("Una sección del RPX/RPL queda fuera del archivo.")
+            raise RPXError(spanish("diagnostics", "rpx.incomplete_section"))
         ranges.append((section.offset, end))
     ranges.sort()
     if any(right > start for (_, right), (start, _) in itertools.pairwise(ranges)):
-        raise RPXError("Hay secciones superpuestas en el RPX/RPL.")
+        raise RPXError(spanish("diagnostics", "rpx.overlap"))
     return entry, sections, names
 
 
 def _inflate(stream: BinaryIO, packed: int, expected: int, keep: bool) -> bytes:
-    """Valida también el código comprimido, sin conservarlo entero en memoria."""
+    """Also validate compressed code without keeping it all in memory."""
     inflater = zlib.decompressobj()
     result = bytearray()
     remaining = expected
@@ -118,14 +120,14 @@ def _inflate(stream: BinaryIO, packed: int, expected: int, keep: bool) -> bytes:
                 chunk = inflater.decompress(block, min(remaining + 1, _MIB))
                 remaining -= len(chunk)
                 if remaining < 0 or inflater.unused_data:
-                    raise RPXError("Sección zlib con datos sobrantes.")
+                    raise RPXError(spanish("diagnostics", "rpx.compressed_section"))
                 if keep:
                     result.extend(chunk)
                 block = inflater.unconsumed_tail
     except zlib.error as exc:
-        raise RPXError("Sección zlib dañada en el RPX/RPL.") from exc
+        raise RPXError(spanish("diagnostics", "rpx.compression_error")) from exc
     if remaining or not inflater.eof:
-        raise RPXError("La longitud de la sección zlib no coincide con la declarada.")
+        raise RPXError(spanish("diagnostics", "rpx.compressed_length"))
     return bytes(result)
 
 
@@ -134,7 +136,7 @@ def _tables(stream: BinaryIO, sections: list[_Section]) -> dict[int, bytes]:
     expanded = retained = symbols = relocations = 0
     for index, section in enumerate(sections):
         if section.kind == _NOBITS:
-            # .bss ocupa memoria al cargar el juego, pero no bytes en disco.
+            # The loader allocates memory for .bss. The section occupies no disk space.
             continue
         compressed = section.flags & _ZLIB
         keep = section.kind in (_SYMTAB, _DYNSYM, _STRTAB)
@@ -142,32 +144,34 @@ def _tables(stream: BinaryIO, sections: list[_Section]) -> dict[int, bytes]:
         stream.seek(section.offset)
         if compressed:
             if size < 4:
-                raise RPXError("Cabecera zlib incompleta.")
+                raise RPXError(spanish("diagnostics", "rpx.zlib_header"))
             size = int.from_bytes(_read(stream, 4), "big")
         expanded += size
         retained += size if keep else 0
         if expanded > _MAX_EXPANDED or retained > _MAX_TABLES:
-            raise RPXError("El contenido descomprimido excede el límite de análisis.")
+            raise RPXError(spanish("diagnostics", "rpx.decompression_limit"))
         if section.kind in (_SYMTAB, _DYNSYM):
             if section.entsize not in (0, _SYM.size) or size % _SYM.size:
-                raise RPXError("Longitud incorrecta de la tabla de símbolos.")
+                raise RPXError(spanish("diagnostics", "rpx.length"))
             if section.link >= len(sections) or sections[section.link].kind != _STRTAB:
-                raise RPXError("La tabla de símbolos no apunta a una tabla de cadenas.")
+                raise RPXError(
+                    spanish("diagnostics", "rpx.invalid_symbol_string_table")
+                )
             symbols += size // _SYM.size
             if symbols > _MAX_SYMBOLS:
-                raise RPXError("Demasiados símbolos en el RPX/RPL.")
+                raise RPXError(spanish("diagnostics", "rpx.too_many_symbols"))
         if section.kind == _SHT_RELA:
             if section.entsize not in (0, _RELA.size) or size % _RELA.size:
-                raise RPXError("Longitud incorrecta de la tabla de reubicaciones.")
+                raise RPXError(spanish("diagnostics", "rpx.bad_length"))
             if (
                 section.link >= len(sections)
                 or sections[section.link].kind not in (_SYMTAB, _DYNSYM)
                 or section.info >= len(sections)
             ):
-                raise RPXError("Índices incorrectos en la tabla de reubicaciones.")
+                raise RPXError(spanish("diagnostics", "rpx.invalid_indices"))
             relocations += size // _RELA.size
             if relocations > _MAX_RELOCATIONS:
-                raise RPXError("Demasiadas reubicaciones en el RPX/RPL.")
+                raise RPXError(spanish("diagnostics", "rpx.too_many_relocations"))
             # Separate cap. Don't consume the string/symbol table allowance.
             keep = True
         if compressed:
@@ -182,9 +186,7 @@ def _tables(stream: BinaryIO, sections: list[_Section]) -> dict[int, bytes]:
 def _name(table: bytes, offset: int) -> str:
     end = table.find(b"\0", offset, offset + 4097)
     if end == -1:
-        raise RPXError(
-            "Nombre fuera de la tabla de cadenas, demasiado largo o sin terminador."
-        )
+        raise RPXError(spanish("diagnostics", "rpx.name_offset"))
     return table[offset:end].decode("utf-8", errors="replace")
 
 
@@ -205,7 +207,7 @@ def _references(sections, tables, libraries):
         for _, info, _ in _RELA.iter_unpack(tables[index]):
             symbol = info >> 8
             if symbol >= count:
-                raise RPXError("Una reubicación apunta a un símbolo inexistente.")
+                raise RPXError(spanish("diagnostics", "rpx.relocation"))
             if not symbol or not (info & 0xFF):
                 continue  # STN_UNDEF or R_PPC_NONE.
             if marked is None:
@@ -233,7 +235,7 @@ def _imports(
         if name.startswith((".fimport_", ".dimport_")):
             library = name.split("_", 1)[1]
             if not library or len(library) > 256:
-                raise RPXError("Nombre inválido de biblioteca importada.")
+                raise RPXError(spanish("diagnostics", "rpx.invalid_name"))
             libraries[index] = (library, name[1] == "d")
             imports.setdefault(library, set())
     used, whole_sections = _references(sections, tables, libraries)
@@ -249,14 +251,14 @@ def _imports(
             _SYM.iter_unpack(tables[index])
         ):
             if len(sections) <= target < 0xFF00:
-                raise RPXError("Un símbolo apunta a una sección inexistente.")
+                raise RPXError(spanish("diagnostics", "rpx.invalid_symbol"))
             if target not in libraries or not offset or info & 0xF == 3:
-                continue  # STT_SECTION y los símbolos anónimos no son importaciones.
+                continue  # Exclude STT_SECTION entries and anonymous symbols from imports.
             library, is_data = libraries[target]
             symbol = _name(strings, offset)
             budget -= len(symbol) + 1
             if budget < 0:
-                raise RPXError("Se ha superado el límite de nombres importados.")
+                raise RPXError(spanish("diagnostics", "rpx.limit"))
             if symbol:
                 declared.add((library, symbol))
                 if inventory:
@@ -377,18 +379,18 @@ def _function_exports(stream, sections, names):
 def preinit_symbol(raw: bytes, entry: int) -> int:
     """An RPX may export a startup function without a direct caller or relocation."""
     if len(raw) < 8 or len(raw) > 16 * _MIB:
-        raise RPXError("Tamaño incorrecto de la tabla de funciones exportadas.")
+        raise RPXError(spanish("diagnostics", "rpx.export_table_size"))
     count = int.from_bytes(raw[:4], "big")
     names = 8 + 8 * count
     if names > len(raw):
-        raise RPXError("Tabla de funciones exportadas incompleta.")
+        raise RPXError(spanish("diagnostics", "rpx.function_table"))
     result = 0
     for i in range(count):
         address, offset = struct.unpack_from(">II", raw, 8 + 8 * i)
         if offset & 0x80000000:
             continue
         if not names <= offset < len(raw):
-            raise RPXError("Nombre fuera de la tabla de exportaciones.")
+            raise RPXError(spanish("diagnostics", "rpx.name_range"))
         if raw.startswith(b"__preinit_user\0", offset):
             if (
                 result
@@ -396,7 +398,7 @@ def preinit_symbol(raw: bytes, entry: int) -> int:
                 or address & 3
                 or not 0x02000000 <= address < 0x10000000
             ):
-                raise RPXError("Entrada de inicialización no válida o duplicada.")
+                raise RPXError(spanish("diagnostics", "rpx.invalid_entry"))
             result = address
     return result
 
@@ -414,9 +416,7 @@ def _preinit(stream, sections, entry):
         if not size:
             continue
         if size > 16 * _MIB:
-            raise RPXError(
-                "La tabla de funciones exportadas supera el límite de análisis."
-            )
+            raise RPXError(spanish("diagnostics", "rpx.export_table_limit"))
         raw = (
             _inflate(stream, section.size - 4, size, True)
             if compressed
@@ -424,7 +424,7 @@ def _preinit(stream, sections, entry):
         )
         found = preinit_symbol(raw, entry)
         if result and found:
-            raise RPXError("Inicialización duplicada en el ejecutable.")
+            raise RPXError(spanish("diagnostics", "rpx.initialization"))
         result = result or found
     return result
 
@@ -442,7 +442,7 @@ def translated_startup(code: Path, address: int) -> bool:
 
 
 def inspect_rpx(path: Path, *, inventory=False) -> dict:
-    """Devuelve metadatos serializables. La huella identifica los bytes originales."""
+    """Return serializable metadata. The digest identifies the original bytes."""
     with Path(path).open("rb") as stream:
         before = os.fstat(stream.fileno())
         entry, sections, names = _headers(stream, before.st_size)
@@ -466,7 +466,7 @@ def inspect_rpx(path: Path, *, inventory=False) -> dict:
             digest.update(_read(stream, min(_MIB, before.st_size - offset)))
         after = os.fstat(stream.fileno())
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
-            raise RPXError("El archivo cambió durante el análisis.")
+            raise RPXError(spanish("diagnostics", "rpx.file_changed"))
     return {
         "sha256": digest.hexdigest(),
         "size": before.st_size,
@@ -488,7 +488,7 @@ _ALIAS = re.compile(
 
 
 def reference(runtime_src: Path) -> set:
-    """Busca macros declaradas en el código fuente local de referencia de OunceWakerHD."""
+    """Find macro declarations in the local OunceWakerHD reference source."""
     root = Path(runtime_src)
     declarations = set()
     for folder in (root, root / "hle", root / "gx2"):
@@ -502,9 +502,7 @@ def reference(runtime_src: Path) -> set:
                     (library, name) for name in re.findall(pattern, code, re.MULTILINE)
                 )
     if not declarations:
-        raise RPXError(
-            "No se encontraron declaraciones HLE en el directorio de referencia."
-        )
+        raise RPXError(spanish("diagnostics", "rpx.not_found"))
     return declarations
 
 
@@ -558,9 +556,9 @@ def compare_hle(report: dict, runtime_src: Path | None = None) -> dict:
         "unmatched": unmatched,
         "data_imports": data,
         "note": (
-            "La comparación usa los símbolos del motor automático incluido. "
+            spanish("diagnostics", "rpx.comparison_failed")
             if exports is not None
-            else "La comparación usa las declaraciones de referencia. "
+            else spanish("diagnostics", "rpx.comparison_interrupted")
         )
-        + "Las coincidencias no garantizan que el juego funcione.",
+        + spanish("diagnostics", "rpx.matches"),
     }

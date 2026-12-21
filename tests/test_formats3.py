@@ -18,10 +18,12 @@ from unittest.mock import patch
 from core import archives, catalog, disc, packages, pipeline, volumes, wua
 
 if __package__:
+    from .spanish import ES
     from .test_catalog import _tmd
     from .test_disc import _A, _B, _wux
     from .test_pipeline import demo, fixture
 else:
+    from spanish import ES
     from test_catalog import _tmd
     from test_disc import _A, _B, _wux
     from test_pipeline import demo, fixture
@@ -30,11 +32,11 @@ else:
 def _zip(data):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as archive:
-        archive.writestr("Paquete/Copia.wua", data)
+        archive.writestr("Package/Copy.wua", data)
     return buf.getvalue()
 
 
-def _tar(data, kind=tarfile.REGTYPE, name="./Paquete/Copia.wua"):
+def _tar(data, kind=tarfile.REGTYPE, name="./Package/Copy.wua"):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as archive:
         folder = tarfile.TarInfo("./")
@@ -56,9 +58,9 @@ class VolumeTest(unittest.TestCase):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.root = Path(td.name)
-        self.source = self.root / "Colección de prueba"
+        self.source = self.root / "Test collection Ω"
         self.source.mkdir()
-        self.out = self.root / "Proyectos generados"
+        self.out = self.root / "Generated projects"
 
     def split(self, pattern, data, offsets, start=1):
         self.assertTrue(offsets and len(data) > offsets[-1])
@@ -73,9 +75,9 @@ class VolumeTest(unittest.TestCase):
 
     def test_seek_and_read_overlap(self):
         raw = bytes(range(256)) * 4096
-        paths = self.split("prueba.wud.{:03d}", raw, [7, 413, 1367, 100001, 900005])
+        paths = self.split("sample.wud.{:03d}", raw, [7, 413, 1367, 100001, 900005])
         family = volumes.identify(paths[3])
-        self.assertEqual(family.name.name, "prueba.wud")
+        self.assertEqual(family.name.name, "sample.wud")
         self.assertEqual(family.parts, tuple(paths))
         with family.open() as stream:
             for offset in (0, 5, 7, 410, 413, 100010, 99990, 900002, 1200000):
@@ -90,7 +92,7 @@ class VolumeTest(unittest.TestCase):
 
     def test_last_wua_part_selected_and_footer_split(self):
         data = fixture()
-        paths = self.split("Juego.wua.{:03d}", data, [6, len(data) - 87, len(data) - 3])
+        paths = self.split("Game.wua.{:03d}", data, [6, len(data) - 87, len(data) - 3])
         self.assertEqual(catalog.sniff(paths[-1]), "WUA")
         self.assertEqual(list(catalog.discover(self.source)), [("WUA", paths[0])])
         self.assertEqual(list(catalog.discover(paths[-1])), [("WUA", paths[0])])
@@ -108,19 +110,19 @@ class VolumeTest(unittest.TestCase):
         data = _wux([1, 0, 1, 1, 0], _A + _B)
         for i, (pattern, start) in enumerate(
             [
-                ("Muestra.wux.{:03}", 1),
-                ("Muestra.wux.{}", 0),
-                ("Muestra_part{}.wux", 1),
-                ("Muestra.wux.part{}", 1),
-                ("Muestra.part{:02d}.wux", 1),
-                ("Muestra.wux_{:02}", 0),
+                ("Sample.wux.{:03}", 1),
+                ("Sample.wux.{}", 0),
+                ("Sample_part{}.wux", 1),
+                ("Sample.wux.part{}", 1),
+                ("Sample.part{:02d}.wux", 1),
+                ("Sample.wux_{:02}", 0),
             ]
         ):
             with self.subTest(pattern=pattern):
-                parts = self.split(f"Grupo{i}" + pattern, data, [2, 34, 73, 691], start)
+                parts = self.split(f"Group{i}" + pattern, data, [2, 34, 73, 691], start)
                 out = self.out / str(i)
                 [disc_image] = pipeline.process(parts[-1], out, "wud", _quiet)
-                self.assertEqual(disc_image.name, f"Grupo{i}Muestra.wud")
+                self.assertEqual(disc_image.name, f"Group{i}Sample.wud")
                 self.assertEqual(disc_image.read_bytes(), _B + _A + _B + _B + _A)
 
     def test_vendor_sector_reader_accepts_split_stream(self):
@@ -138,32 +140,32 @@ class VolumeTest(unittest.TestCase):
 
     def test_ordinary_divided_wud_signature(self):
         data = bytes(65536) + bytes.fromhex("cc549eb9") + bytes(512)
-        parts = self.split("Juego_part{}.wud", data, [2, 16, 65538])
+        parts = self.split("Game_part{}.wud", data, [2, 16, 65538])
         self.assertEqual(list(catalog.discover(self.source)), [("WUD", parts[0])])
         with patch("wudextract.open_disc", side_effect=ValueError("test")) as stub:
-            with self.assertRaisesRegex(RuntimeError, "copia ya extraída"):
+            with self.assertRaisesRegex(RuntimeError, ES["already_extracted"]):
                 disc.unpack(parts[-1], self.out, _quiet)
-            self.assertEqual(stub.call_args.args[0], str(self.source / "Juego.wud"))
+            self.assertEqual(stub.call_args.args[0], str(self.source / "Game.wud"))
             self.assertTrue(stub.call_args.kwargs["stream"].closed)
             self.assertFalse(self.out.exists())
 
     def test_missing_and_duplicate_parts_are_not_imported(self):
-        parts = self.split("prueba.wua.{:03d}", fixture(), [6, 112, 1024])
+        parts = self.split("sample.wua.{:03d}", fixture(), [6, 112, 1024])
         parts[1].unlink()
-        with self.assertRaisesRegex(ValueError, "parte 2"):
+        with self.assertRaisesRegex(ValueError, ES["second_part"]):
             list(catalog.discover(parts[0]))
         parts[1].write_bytes(b"pad")
-        (self.source / "prueba.wua.2").write_bytes(b"different")
-        with self.assertRaisesRegex(ValueError, "duplicada"):
+        (self.source / "sample.wua.2").write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, ES["duplicate"]):
             list(catalog.discover(parts[-1]))
         self.assertFalse(self.out.exists())
 
     def test_split_gaps_do_not_swallow_sibling(self):
-        broken = self.split("Copia.part{}.wua", fixture(), [128, 512])
+        broken = self.split("Copy.part{}.wua", fixture(), [128, 512])
         broken[0].unlink()
-        valid = self.source / "Copia.wua"
+        valid = self.source / "Copy.wua"
         valid.write_bytes(fixture())
-        other = self.source / "Copia_.zip"
+        other = self.source / "Copy_.zip"
         other.write_bytes(_zip(fixture()))
         problems = []
         self.assertEqual(
@@ -193,7 +195,7 @@ class VolumeTest(unittest.TestCase):
             manifest = json.loads(
                 report.with_name("manifest.json").read_text(encoding="utf-8")
             )
-            self.assertEqual(manifest["format"], "ZIP → WUA → Carpeta")
+            self.assertEqual(manifest["format"], ES["zip_wua_folder"])
 
     @unittest.skipUnless(archives.find_sevenzip(), "Requires 7-Zip")
     def test_deflate64_zip_with_original_crc(self):
@@ -236,13 +238,13 @@ class VolumeTest(unittest.TestCase):
         self.assertEqual((self.out / "sample.bin").read_bytes(), data)
 
     def test_changed_volume_is_rejected(self):
-        pieces = self.split("Copia.zip.{:03d}", _zip(fixture()), [125, 250])
+        pieces = self.split("Copy.zip.{:03d}", _zip(fixture()), [125, 250])
 
         def modify(_):
             st = pieces[1].stat()
             os.utime(pieces[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10000000))
 
-        with self.assertRaisesRegex(RuntimeError, "cambió"):
+        with self.assertRaisesRegex(RuntimeError, ES["changed"]):
             archives.unpack(pieces[0], self.out, modify)
         self.assertFalse(any(self.out.iterdir()))
 
@@ -263,15 +265,15 @@ class VolumeTest(unittest.TestCase):
         self.assertEqual(list(catalog.discover(first)), [("ZIP", last)])
         self.assertEqual(list(catalog.discover(self.source)), [("ZIP", last)])
         archives.unpack(first, self.out, _quiet)
-        self.assertEqual((self.out / "Paquete/Copia.wua").read_bytes(), fixture())
+        self.assertEqual((self.out / "Package/Copy.wua").read_bytes(), fixture())
 
     def test_rar_legacy_parts(self):
         names = [
-            "juego.rar",
-            "juego.r00",
-            "juego.r01",
-            "juego.part1.rar",
-            "juego.part2.rar",
+            "game.rar",
+            "game.r00",
+            "game.r01",
+            "game.part1.rar",
+            "game.part2.rar",
         ]
         files = [self.source / n for n in names]
         for f in files:
@@ -291,7 +293,7 @@ class VolumeTest(unittest.TestCase):
             ("txz", "XZ", lzma.compress),
         ]:
             with self.subTest(ext=ext):
-                path = self.source / ("Juego." + ext)
+                path = self.source / ("Game." + ext)
                 path.write_bytes(encode(raw) if encode else raw)
                 reports = pipeline.process(path, self.out / ext, "prepare", _quiet)
                 self.assertEqual(len(reports), 2)
@@ -299,7 +301,7 @@ class VolumeTest(unittest.TestCase):
                     manifest = json.loads(
                         report.with_name("manifest.json").read_text(encoding="utf-8")
                     )
-                    route = (kind + " → " if kind else "") + "TAR → WUA → Carpeta"
+                    route = (kind + " → " if kind else "") + ES["tar_wua_folder"]
                     self.assertEqual(manifest["format"], route)
 
     @unittest.skipUnless(
@@ -320,7 +322,7 @@ class VolumeTest(unittest.TestCase):
 
     def test_nested_split_wrapper_by_content(self):
         data = gzip.compress(_zip(fixture()))
-        files = self.split("Mis datos.iso.{}", data, [5, 60])
+        files = self.split("My files.iso.{}", data, [5, 60])
         reports = pipeline.process(files[-1], self.out, "prepare", _quiet)
         self.assertEqual(len(reports), 2)
 
@@ -392,12 +394,12 @@ class VolumeTest(unittest.TestCase):
             "<argstr>",
         ):
             (code / "cos.xml").write_text(f"<app>{field}</app>", encoding="utf-8")
-            data = catalog.inspect(self.source, "Carpeta")
+            data = catalog.inspect(self.source, ES["folder"])
             self.assertIsNone(data["main_module"])
         [report] = pipeline.process(self.source, self.out, "c", _quiet)
         info = json.loads(report.with_name("manifest.json").read_text(encoding="utf-8"))
         self.assertNotIn("translation", info)
-        self.assertTrue(any("varios RPX" in msg for msg in info["warnings"]))
+        self.assertTrue(any(ES["multiple_rpx"] in msg for msg in info["warnings"]))
 
     def test_conflicting_versions_can_never_match_a_profile(self):
         code = self.multi()
@@ -409,15 +411,15 @@ class VolumeTest(unittest.TestCase):
         meta.write_text(
             "<app><title_version>42</title_version></app>", encoding="utf-8"
         )
-        data = catalog.inspect(self.source, "Carpeta")
+        data = catalog.inspect(self.source, ES["folder"])
         self.assertIsNone(data["version"])
-        self.assertTrue(any("no coinciden" in msg for msg in data["warnings"]))
+        self.assertTrue(any(ES["mismatch"] in msg for msg in data["warnings"]))
         meta.write_text(
             "<app><title_version>0</title_version><title_version>5</title_version></app>",
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "title_version"):
-            catalog.inspect(self.source, "Carpeta")
+            catalog.inspect(self.source, ES["folder"])
 
     def test_unknown_extensions_recognized_by_content(self):
         path = self.source / "Demo.bin"

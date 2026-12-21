@@ -18,7 +18,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 ASSETS = Path(__file__).resolve().with_name("coffee_assets")
-DESIGN = json.loads((ASSETS / "medidas-y-colores.json").read_text(encoding="utf-8"))
+DESIGN = json.loads((ASSETS / "design.json").read_text(encoding="utf-8"))
 _mode = "light"
 _loaded = False
 
@@ -67,7 +67,7 @@ def _raster(name, tint, w, h):
 
 
 def brand():
-    return _raster("marca/CoffeePort-" + ("oscuro" if dark() else "claro"), "", 212, 54)
+    return _raster("brand/CoffeePort-" + ("dark" if dark() else "light"), "", 212, 54)
 
 
 def glyph(name, tint, size=20):

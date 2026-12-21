@@ -25,6 +25,11 @@ def audit(root, extra):
     catalog = files.get("_internal/core/knowledge_catalog.json")
     if catalog is None or sha(catalog) != sha(ROOT / "core/knowledge_catalog.json"):
         raise ValueError("Missing or changed compatibility catalog.")
+    for group in ("catalog", "desktop", "diagnostics", "reports"):
+        resource = f"resources/es/{group}.json"
+        bundled = files.get(f"_internal/{resource}")
+        if bundled is None or sha(bundled) != sha(ROOT / resource):
+            raise ValueError(f"Missing or changed language resource: {resource}")
     if sha(files["_internal/tools/shaders/coffee-shaders.exe"]) != shader_prep.HOST_SHA:
         raise ValueError("Unexpected shader translator")
     engines = root / "_internal/engines"

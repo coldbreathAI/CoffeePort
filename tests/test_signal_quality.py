@@ -7,6 +7,7 @@ from pathlib import Path
 
 from core import review, session_report
 from core.build import read
+from tests.spanish import ES
 
 SPEC = {
     "log_profile": "Test EUR v0",
@@ -93,7 +94,7 @@ class SignalQuality(unittest.TestCase):
         self.assertEqual(check(OLD, HEADER + FORMAT, zero)["status"], "regression")
 
     def test_missing_data_has_no_versioned_fix_to_confirm(self):
-        bad = HEADER + "FATAL: Nexo: falta game/code/test.rpx\n"
+        bad = HEADER + ES["legacy_missing_rpx_line"]
         for logs in ((bad, HEADER + FPS + END), (HEADER + FPS + END, bad)):
             result = check(*logs)
             self.assertEqual(result["status"], "available")
@@ -109,7 +110,7 @@ class SignalQuality(unittest.TestCase):
             logs = root / "logs"
             logs.mkdir()
             (logs / "mixed.log").write_text(HEADER + OLD, encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "varias sesiones"):
+            with self.assertRaisesRegex(ValueError, ES["multiple_sessions"]):
                 session_report.analyze(
                     logs, root / "out", lambda _: None, lambda: False
                 )

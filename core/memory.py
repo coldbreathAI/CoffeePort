@@ -8,6 +8,8 @@ import hashlib
 import re
 from collections import Counter, defaultdict
 
+from core.locales import spanish
+
 from . import catalog
 from .build import read
 
@@ -35,8 +37,13 @@ def _events(folder):
             or any(
                 not isinstance(s.get(k, {}), dict)
                 for k in (
-                    "gpu", "shader_prep", "shader_hitches", "file_check", "texture_uploads",
-                    "workers", "startup_workers",
+                    "gpu",
+                    "shader_prep",
+                    "shader_hitches",
+                    "file_check",
+                    "texture_uploads",
+                    "workers",
+                    "startup_workers",
                 )
             )
             or any(
@@ -106,7 +113,7 @@ class Journal:
         remaining = 64 << 20
         for folder in folders:
             if cancelled():
-                raise InterruptedError("Proceso cancelado.")
+                raise InterruptedError(spanish("reports", "memory.cancelled"))
             try:
                 if catalog.linked(folder):
                     raise ValueError("Linked report")
@@ -263,13 +270,18 @@ def _issues(s, state):
     gpu = s.get("gpu", {})
     prep = s.get("shader_prep", {})
     if not any(k == "vertex_commands" for _, k in items) and (
-        gpu.get("queue_fault") or gpu.get("error") or gpu.get("notification") or gpu.get("driver_abort")
+        gpu.get("queue_fault")
+        or gpu.get("error")
+        or gpu.get("notification")
+        or gpu.get("driver_abort")
     ):
         code = gpu.get("driver_abort")
         if type(code) is int and 1 <= code <= 9:
             items.append(("gpu", f"DkResult {code}"))
         else:
-            items.append(("gpu", str(gpu.get("error") or gpu.get("notification") or "GX2")[:52]))
+            items.append(
+                ("gpu", str(gpu.get("error") or gpu.get("notification") or "GX2")[:52])
+            )
     if prep.get("failed") or prep.get("timeout") or prep.get("invalid_list"):
         items.append(("prep", ""))
     if (s.get("file_check") or {}).get("errors"):
@@ -278,7 +290,9 @@ def _issues(s, state):
         items.append(("worker_failure", ""))
     elif state.get("startup_workers"):
         items.append(("startup_workers", ""))
-    if state["other"] and not any(k in ("gpu", "prep", "files", "worker_failure") for k, _ in items):
+    if state["other"] and not any(
+        k in ("gpu", "prep", "files", "worker_failure") for k, _ in items
+    ):
         branch = s.get("branch") or {}
         signals = s.get("dynamic_imports", []) + s.get("gx2_formats", [])
         evidence = [branch.get("target"), branch.get("lr"), *signals]
@@ -293,11 +307,18 @@ def resumable(data):
     from . import ports, report, review
 
     try:
-        if data.get("kind") != "base" or data.get("port", {}).get("status") != "pending":
+        if (
+            data.get("kind") != "base"
+            or data.get("port", {}).get("status") != "pending"
+        ):
             return False
         missing = report.missing_functions(data)
         module = review.library_module(data)
-        if not missing or not module or data.get("translation", {}).get("has_unimplemented"):
+        if (
+            not missing
+            or not module
+            or data.get("translation", {}).get("has_unimplemented")
+        ):
             return False
         pair = ports.find_profile(data, module)
         if not pair or pair[1].get("type") != "automatic":
@@ -350,43 +371,52 @@ def case_labels(lang):
     labels = {
         "startup_workers": (
             "Repeated worker starts · log ends without recording the first frame",
-            "Inicios repetidos de hilos · el registro termina sin mostrar el primer fotograma",
+            spanish("reports", "memory.repeated_worker_starts_log_ends"),
         ),
         "worker_failure": (
             "The engine reported a failed worker start",
-            "El motor registró un fallo al iniciar un hilo de trabajo",
+            spanish("reports", "memory.engine_reported_failed_worker_start"),
         ),
         "files": (
             "Some game files could not be verified",
-            "No se pudieron comprobar algunos archivos del juego",
+            spanish("reports", "memory.some_game_files_could_not"),
         ),
         "retry_build": (
             "All required functions are available. Resume this port from its project.",
-            "Ya están todas las funciones. Puedes continuar el port desde su proyecto.",
+            spanish("reports", "memory.all_required_functions_available_resume"),
         ),
         "blocked_build": (
             "Build waiting for Wii U functions",
-            "Compilación pendiente de funciones de Wii U",
+            spanish("reports", "memory.build_waiting_for_wii_u"),
         ),
         "observed": (
             "No repeat in a session on the updated engine",
-            "Sin repetición en una sesión con el motor actualizado",
+            spanish("reports", "memory.no_repeat_session_updated_engine"),
         ),
-        "repeated": ("Seen again after a fix", "Reapareció tras la corrección"),
+        "repeated": (
+            "Seen again after a fix",
+            spanish("reports", "memory.seen_again_after_fix"),
+        ),
         "available": (
             "Matching fix in this release",
-            "Corrección disponible en esta versión",
+            spanish("reports", "memory.matching_fix_release"),
         ),
-        "gpu": ("GPU fault · cause under review", "Fallo de GPU · causa en estudio"),
+        "gpu": (
+            "GPU fault · cause under review",
+            spanish("reports", "memory.gpu_fault_cause_under_review"),
+        ),
         "prep": (
             "Shader preparation needs review",
-            "Revisar la preparación de shaders",
+            spanish("reports", "memory.shader_preparation_needs_review"),
         ),
-        "unknown": ("No matching repair", "Sin reparación conocida"),
-        "incomplete": ("Incomplete log", "Registro incompleto"),
+        "unknown": (
+            "No matching repair",
+            spanish("reports", "memory.no_matching_repair"),
+        ),
+        "incomplete": ("Incomplete log", spanish("reports", "memory.incomplete_log")),
         "unbound": (
             "Edition could not be matched",
-            "No se pudo identificar la edición",
+            spanish("reports", "memory.edition_could_not_be_matched"),
         ),
     }
     return {k: v[int(lang == "es")] for k, v in labels.items()}
@@ -403,13 +433,17 @@ def notes(state, lang):
     hist = state.get("history", {})
     if hist.get("sessions"):
         lines.append(
-            ("Otros registros de esta edición" if es else "Other logs for this edition")
+            (
+                spanish("reports", "memory.other_logs")
+                if es
+                else "Other logs for this edition"
+            )
             + " · "
             + str(hist["sessions"])
         )
     if state.get("partial_history"):
         lines.append(
-            "Parte del historial no se pudo leer."
+            spanish("reports", "memory.other_logs_for_edition")
             if es
             else "Some session history could not be read."
         )

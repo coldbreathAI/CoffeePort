@@ -6,6 +6,7 @@ from pathlib import Path
 
 from core.edition import VERSION
 from native.package_guides import GUIDES, RESOURCES, runtime_guide
+from tests.spanish import ES
 from tools.pack import stage_guides
 
 
@@ -37,9 +38,9 @@ class PackagedGuides(unittest.TestCase):
                     self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
                     text = data.decode("utf-8")
                     self.assertEqual(text.count("Max preload"), 1)
-                    self.assertEqual(text.count("Precarga máxima"), 1)
+                    self.assertEqual(text.count(ES["maximum_preload"]), 1)
                     self.assertLess(
-                        text.index("Max preload"), text.index("Precarga máxima")
+                        text.index("Max preload"), text.index(ES["maximum_preload"])
                     )
 
     def test_english_resources_have_no_mixed_navigation(self):
@@ -47,5 +48,5 @@ class PackagedGuides(unittest.TestCase):
             with self.subTest(name=source.name):
                 self.assertNotRegex(
                     source.read_text("utf-8"),
-                    r"Español|Para leer|INSTALACIÓN|ACTUALIZACIÓN|Precarga máxima",
+                    ES["guide_language_pattern"],
                 )

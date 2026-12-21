@@ -6,6 +6,8 @@ import re
 import time
 from urllib.parse import quote
 
+from core.locales import spanish
+
 from . import knowledge, memory, report, sd_layout
 from .build import read, write
 from .session_report import graphics_fields
@@ -19,7 +21,7 @@ def resume_note(lang):
     return tr(
         lang,
         "This version supports the missing functions. Select Resume port in the project. CoffeePort checks the game and reuses verified work.",
-        "Esta versión ya incluye las funciones pendientes. Pulsa Continuar port en el proyecto. CoffeePort comprobará el juego y reutilizará el trabajo verificado.",
+        spanish("reports", "presentation.resume"),
     )
 
 
@@ -29,26 +31,34 @@ def missing_note(data, lang):
         return tr(
             lang,
             "CoffeePort checked the game's requirements before compiling. "
-            + ("One Wii U function is missing." if n == 1 else f"{n} Wii U functions are missing.")
+            + (
+                "One Wii U function is missing."
+                if n == 1
+                else f"{n} Wii U functions are missing."
+            )
             + " The project is saved. No package was created.",
-            "CoffeePort comprobó los requisitos del juego antes de compilar. "
-            + ("Falta una función de Wii U." if n == 1 else f"Faltan {n} funciones de Wii U.")
-            + " El proyecto está guardado. No se generó ningún paquete.",
+            spanish("reports", "presentation.checked")
+            + (
+                spanish("reports", "presentation.missing_one")
+                if n == 1
+                else spanish("reports", "presentation.missing_many", n)
+            )
+            + spanish("reports", "presentation.saved"),
         )
     if n == 1:
         return tr(
             lang,
             "The built-in engine lacks one Wii U function this game needs. CoffeePort kept your work but could not create a Switch 2 package.",
-            "Al motor de CoffeePort le falta una función de Wii U que necesita el juego. Se ha conservado el trabajo, pero no se ha podido crear el paquete para Switch 2.",
+            spanish("reports", "presentation.missing_function"),
         )
     return tr(
         lang,
         "The built-in engine lacks "
         + (str(n) if n else "some")
         + " Wii U functions this game needs. CoffeePort kept your work but could not create a Switch 2 package.",
-        "Al motor de CoffeePort le faltan "
-        + (str(n) if n else "algunas")
-        + " funciones de Wii U que necesita el juego. Se ha conservado el trabajo, pero no se ha podido crear el paquete para Switch 2.",
+        spanish("reports", "presentation.engine_lacks")
+        + (str(n) if n else spanish("reports", "presentation.some"))
+        + spanish("reports", "presentation.functions_needed"),
     )
 
 
@@ -56,7 +66,7 @@ def package_note(lang):
     return tr(
         lang,
         "Files checked on PC. Startup, graphics, sound and controls still need testing on Switch 2.",
-        "Archivos comprobados en el PC. Falta probar en Switch 2 el arranque, la imagen, el sonido y los controles.",
+        spanish("reports", "presentation.files_checked"),
     )
 
 
@@ -67,18 +77,18 @@ def install_note(info, lang):
         return tr(
             lang,
             "Use the full ZIP for a new installation. If you already installed this edition with CoffeePort, use only the update.",
-            "Usa el ZIP completo para instalar desde cero. Si ya instalaste esta edición con CoffeePort, usa solo la actualización.",
+            spanish("reports", "presentation.full_zip"),
         )
     return tr(
         lang,
         "Only the full installation ZIP is available. Back up your saves before merging its files.",
-        "Solo está disponible el ZIP de instalación completa. Haz una copia de tus partidas antes de combinar los archivos.",
+        spanish("reports", "presentation.full_only"),
     )
 
 
 def readable(message, lang):
     s = str(message)
-    if s.startswith("Falta un servicio de Wii U en el registro del ejecutable."):
+    if s.startswith(spanish("reports", "presentation.missing_symbol")):
         return tr(
             lang,
             "The linked executable is missing a Wii U service. No package was created. "
@@ -88,7 +98,7 @@ def readable(message, lang):
     if s in (
         report.UNSUPPORTED_MESSAGE,
         report.LEGACY_UNSUPPORTED_MESSAGE,
-    ) or s.startswith("Falta un perfil para esta edición"):
+    ) or s.startswith(spanish("reports", "presentation.missing_package")):
         return tr(
             lang,
             "CoffeePort could not package this edition. Your progress is saved. Rebuild the project when a compatible CoffeePort update is available.",
@@ -97,11 +107,11 @@ def readable(message, lang):
     if any(
         w in s.casefold()
         for w in (
-            "funciones pendientes",
-            "faltan funciones",
-            "importaciones pendientes",
-            "funciones sin implementar",
-            "funciones sin resolver",
+            spanish("reports", "presentation.pending_functions"),
+            spanish("reports", "presentation.missing_pattern"),
+            spanish("reports", "presentation.pending_imports"),
+            spanish("reports", "presentation.unimplemented_functions"),
+            spanish("reports", "presentation.unresolved_functions"),
         )
     ):
         return missing_note({}, lang)
@@ -110,56 +120,78 @@ def readable(message, lang):
     low = s.casefold()
     for words, en in [
         (
-            ("catálogo de correcciones",),
+            (spanish("reports", "presentation.catalog"),),
             "Reinstall CoffeePort to restore the verified fix catalog.",
         ),
         (
-            ("varias sesiones",),
+            (spanish("reports", "presentation.multiple_sessions"),),
             "This file contains multiple launches. Use a separate log for each session.",
         ),
         (
-            ("compilador integrado", "motor integrado", "entorno de ejecución"),
+            (
+                spanish("reports", "presentation.compiler"),
+                spanish("reports", "presentation.engine"),
+                spanish("reports", "presentation.runtime"),
+            ),
             "Reinstall the complete CoffeePort package. The bundled compiler or runtime is missing or damaged.",
         ),
-        (("cancelad",), "Cancelled. Completed stages have been kept."),
+        (
+            (spanish("reports", "presentation.cancelled"),),
+            "Cancelled. Completed stages have been kept.",
+        ),
         (
             (
-                "no hay suficiente espacio",
-                "sin espacio",
-                "no queda espacio",
+                spanish("reports", "presentation.insufficient_space"),
+                spanish("reports", "presentation.no_space"),
+                spanish("reports", "presentation.out_of_space"),
                 "not enough space",
             ),
             "Free up space or choose a different workspace in Settings.",
         ),
         (
             (
-                "se conservan las fases",
-                "no se encontró el zip",
-                "un paquete ha cambiado",
-                "ya hay una carpeta switch2",
-                "guardado ha cambiado",
-                "la biblioteca guardada",
-                "otra carpeta de salida",
-                "elige otro destino",
-                "elige una salida nueva",
-                "índice de archivos",
+                spanish("reports", "presentation.preserved"),
+                spanish("reports", "presentation.not_found"),
+                spanish("reports", "presentation.package_changed"),
+                spanish("reports", "presentation.existing_folder"),
+                spanish("reports", "presentation.saved_changed"),
+                spanish("reports", "presentation.library_pattern"),
+                spanish("reports", "presentation.other_folder"),
+                spanish("reports", "presentation.other_destination"),
+                spanish("reports", "presentation.output_folder"),
+                spanish("reports", "presentation.file_index"),
             ),
             "The previous result is missing or has changed. Use Rebuild to make a separate revision.",
         ),
         (
-            ("copia incompleta", "incompleto", "faltan archivos", "archivo ausente"),
+            (
+                spanish("reports", "presentation.incomplete_copy"),
+                spanish("reports", "presentation.incomplete_pattern"),
+                spanish("reports", "presentation.missing_files"),
+                spanish("reports", "presentation.absent_file"),
+            ),
             "The copy is incomplete. Keep all parts together or select the original game folder.",
         ),
         (
-            ("registro y el juego",),
+            (spanish("reports", "presentation.log_mismatch"),),
             "The game and the log do not match. Select the same region and version.",
         ),
         (
-            ("registro", "sesión", "registros"),
+            (
+                spanish("reports", "presentation.log"),
+                spanish("reports", "presentation.session"),
+                spanish("reports", "presentation.logs"),
+            ),
             "Select a game .log file or its logs folder. Each file must be 16 MiB or smaller.",
         ),
         (
-            ("clave", "key", "cifrad", "cdecrypt", "disc reader"),
+            (
+                spanish("reports", "presentation.key"),
+                "key",
+                spanish("reports", "presentation.encrypted"),
+                "cdecrypt",
+                "disc reader",
+            ),
             "The disc reader could not open this copy. Select a readable, extracted code/content/meta folder.",
         ),
         (
@@ -167,27 +199,38 @@ def readable(message, lang):
             "The disc image could not be opened. Check that the copy is complete or choose an extracted game folder.",
         ),
         (
-            ("contraseña", "password"),
+            (spanish("reports", "presentation.password"), "password"),
             "Extract the password-protected archive before importing it.",
         ),
         (
-            ("volumen", "parte ", "partido", "segmento"),
+            (
+                spanish("reports", "presentation.volume"),
+                spanish("reports", "presentation.part"),
+                spanish("reports", "presentation.split"),
+                spanish("reports", "presentation.segment"),
+            ),
             "One or more archive parts are missing or inconsistent. Keep all volumes in one folder.",
         ),
         (
-            ("juego base", "complementario"),
+            (
+                spanish("reports", "presentation.base_game"),
+                spanish("reports", "presentation.addon_pattern"),
+            ),
             "Add the matching base game. Updates and DLC are stored separately.",
         ),
         (
-            ("requiere revisión",),
+            (spanish("reports", "presentation.review_pattern"),),
             "The translation needs further work. Your intermediate files are saved.",
         ),
         (
-            ("un único", "varios rpx"),
+            (
+                spanish("reports", "presentation.single"),
+                spanish("reports", "presentation.multiple_rpx"),
+            ),
             "Select a game folder with one main RPX or open one module for analysis.",
         ),
         (
-            ("rpx", "rpl", "módulo"),
+            ("rpx", "rpl", spanish("reports", "presentation.module_pattern")),
             "Check the executable and include the code, content and meta folders for a playable build.",
         ),
         (
@@ -199,33 +242,47 @@ def readable(message, lang):
             "ARM64 compilation stopped. Check the build log in the project report.",
         ),
         (
-            ("enlace", "fuera de la carpeta", "dentro de los datos", "fuera del juego"),
+            (
+                spanish("reports", "presentation.link"),
+                spanish("reports", "presentation.outside_folder"),
+                spanish("reports", "presentation.inside_game"),
+                spanish("reports", "presentation.outside_target"),
+            ),
             "Use a local folder outside the game directory, without shortcuts or linked folders.",
         ),
         (
-            ("permis", "acceso denegado"),
+            (
+                spanish("reports", "presentation.permission"),
+                spanish("reports", "presentation.denied"),
+            ),
             "The folder is not writable. Select a workspace you can write to.",
         ),
         (
             (
-                "no se encontraron",
-                "no reconoc",
-                "formato",
-                "entrada",
-                "archivo",
-                "contenedor",
+                spanish("reports", "presentation.no_files"),
+                spanish("reports", "presentation.unrecognized"),
+                spanish("reports", "presentation.format"),
+                spanish("reports", "presentation.input"),
+                spanish("reports", "presentation.file"),
+                spanish("reports", "presentation.container"),
             ),
             "Check the file format and choose a complete game copy or a supported archive.",
         ),
         (
-            ("sdk", "toolchain", "devkit", "herramienta", "entorno de ejecución"),
+            (
+                "sdk",
+                "toolchain",
+                "devkit",
+                spanish("reports", "presentation.tool"),
+                spanish("reports", "presentation.runtime"),
+            ),
             "Check the bundled tools in Settings or reinstall the complete CoffeePort package.",
         ),
     ]:
         if any(w in low for w in words):
             return en
     if not re.search(
-        r"[áéíóúñ]|(?:\b(?:los|para|de|el|no se|hay|una|las|la|juego|falta|carpeta|falló|copia)\b)",
+        spanish("reports", "presentation.language_pattern"),
         low,
     ):
         return s[:360]
@@ -234,24 +291,39 @@ def readable(message, lang):
 
 def state_text(status, lang):
     pairs = {
-        "ready": ("Package built", "Paquete generado"),
-        "pending": ("Incomplete", "Incompleto"),
-        "missing_imports": ("Missing functions", "Faltan funciones"),
-        "resume_port": ("Ready to resume", "Listo para continuar"),
-        "unsupported_edition": ("Not supported yet", "Edición aún no compatible"),
-        "error": ("Needs attention", "Requiere atención"),
-        "arm64": ("ARM64 library", "Biblioteca ARM64"),
-        "c": ("Translated", "Traducido"),
-        "prepared": ("Inspected", "Analizado"),
-        "update": ("Game update", "Actualización"),
-        "dlc": ("Add-on", "Contenido extra"),
-        "module": ("Module", "Módulo"),
-        "homebrew": ("WUHB inspected", "WUHB analizado"),
-        "branch": ("Unknown jump", "Salto desconocido"),
-        "fatal": ("Fatal error", "Error fatal"),
-        "crash": ("Crash", "Cierre"),
-        "exit": ("Game exited", "Salida del juego"),
-        "unknown": ("Inconclusive", "Sin confirmar"),
+        "ready": ("Package built", spanish("reports", "presentation.package_built")),
+        "pending": ("Incomplete", spanish("reports", "presentation.incomplete")),
+        "missing_imports": (
+            "Missing functions",
+            spanish("reports", "presentation.missing_functions"),
+        ),
+        "resume_port": (
+            "Ready to resume",
+            spanish("reports", "presentation.ready_resume"),
+        ),
+        "unsupported_edition": (
+            "Not supported yet",
+            spanish("reports", "presentation.not_supported_yet"),
+        ),
+        "error": (
+            "Needs attention",
+            spanish("reports", "presentation.needs_attention"),
+        ),
+        "arm64": ("ARM64 library", spanish("reports", "presentation.arm64_library")),
+        "c": ("Translated", spanish("reports", "presentation.translated")),
+        "prepared": ("Inspected", spanish("reports", "presentation.inspected")),
+        "update": ("Game update", spanish("reports", "presentation.game_update")),
+        "dlc": ("Add-on", spanish("reports", "presentation.addon")),
+        "module": ("Module", spanish("reports", "presentation.module")),
+        "homebrew": (
+            "WUHB inspected",
+            spanish("reports", "presentation.wuhb_inspected"),
+        ),
+        "branch": ("Unknown jump", spanish("reports", "presentation.unknown_jump")),
+        "fatal": ("Fatal error", spanish("reports", "presentation.fatal_error")),
+        "crash": ("Crash", spanish("reports", "presentation.crash")),
+        "exit": ("Game exited", spanish("reports", "presentation.game_exited")),
+        "unknown": ("Inconclusive", spanish("reports", "presentation.inconclusive")),
     }
     return tr(lang, *pairs.get(status, (status, status)))
 
@@ -273,52 +345,52 @@ def review_text(r, lang):
         return tr(
             lang,
             "The log is incomplete. The outcome of this session is unknown.",
-            "El registro está incompleto. No se puede confirmar cómo terminó la sesión.",
+            spanish("reports", "presentation.incomplete_log"),
         )
     if r.get("full") and r["status"] in ("verified", "rebuilt"):
         return tr(
             lang,
             "The console could not load its game data. Restore the verified full ZIP by merging its switch folder into the SD root. Keep the existing save folder.",
-            "La consola no pudo cargar los datos del juego. Restaura el ZIP completo verificado combinando switch con la raíz de la SD. Conserva la carpeta save actual.",
+            spanish("reports", "presentation.load_failed"),
         )
     return tr(
         lang,
         *{
             "regression": (
                 "The fault also occurred on a build that contains the fix. Reapplying it would be unsafe. Keep the last working package.",
-                "El fallo se repite en una versión que ya incluye la corrección. Se conserva el último paquete y no se repite el cambio.",
+                spanish("reports", "presentation.recurring_fault"),
             ),
             "observed": (
                 "A session on the updated engine ended without the same fault. This does not confirm the graphics or a full playthrough.",
-                "Una sesión con el motor actualizado terminó sin repetir el fallo. El registro no permite confirmar la imagen ni una partida completa.",
+                spanish("reports", "presentation.updated_engine"),
             ),
             "verified": (
                 "A verified update in your library already includes the correction. Install it and import a fresh session to check the result.",
-                "Hay una actualización verificada con la corrección en tu biblioteca. Instálala y carga un registro nuevo para revisar el resultado.",
+                spanish("reports", "presentation.verified_update"),
             ),
             "rebuilt": (
                 "A separate revision was built and verified. Install its update and bring back a new session log.",
-                "Se ha creado y verificado una revisión independiente. Instala su actualización y carga un nuevo registro.",
+                spanish("reports", "presentation.verified_revision"),
             ),
             "available": (
                 "A matching correction is available for this build.",
-                "Hay una corrección disponible para esta versión.",
+                spanish("reports", "presentation.correction_available"),
             ),
             "needs_source": (
                 "Select the original game or a previous full installation ZIP to retry. The edition will be checked before building.",
-                "Selecciona el juego original o un ZIP de instalación completa para reintentar. CoffeePort comprobará la edición antes de compilar.",
+                spanish("reports", "presentation.select_original"),
             ),
             "unknown": (
                 "No tested repair matches this fault. Nothing was changed. Save the log and check the project details.",
-                "No hay una corrección probada para este fallo. Se conserva el proyecto. Guarda el registro y revisa el informe.",
+                spanish("reports", "presentation.no_repair"),
             ),
             "unsupported": (
                 "This version of CoffeePort can analyze the log but has no automatic repair for this edition.",
-                "Esta versión de CoffeePort puede analizar el registro, pero no dispone de una reparación automática para esta edición.",
+                spanish("reports", "presentation.analysis_supported"),
             ),
             "clear": (
                 "No known repair was triggered. This does not confirm a normal exit.",
-                "No se ha detectado ningún problema con reparación disponible. Esto no confirma una salida normal.",
+                spanish("reports", "presentation.no_trigger"),
             ),
         }[r["status"]],
     )
@@ -327,26 +399,63 @@ def review_text(r, lang):
 def stage(msg):
     s = msg.casefold()
     for key, terms in [
-        ("repair", ("revisión ·",)),
+        ("repair", (spanish("reports", "presentation.revision"),)),
         (
             "compatibility",
             (
-                "compatibilidad ·",
-                "motor automático",
-                "importaciones",
-                "funciones pendientes",
+                spanish("reports", "presentation.compatibility"),
+                spanish("reports", "presentation.auto_engine"),
+                spanish("reports", "presentation.imports"),
+                spanish("reports", "presentation.pending_functions"),
             ),
         ),
-        ("check", ("validación ·", "port ·", "verificado los paquetes")),
-        ("pack", ("paquete ·",)),
-        ("link", ("enlace ·",)),
-        ("compile", ("arm64", "biblioteca")),
-        ("translate", ("traduc", "código c", "funciones candidatas")),
-        ("verify", ("integridad", "sha-256", "archivos")),
-        ("logs", ("sesión", "sesiones")),
+        (
+            "check",
+            (
+                spanish("reports", "presentation.validation"),
+                "port ·",
+                spanish("reports", "presentation.verified"),
+            ),
+        ),
+        ("pack", (spanish("reports", "presentation.package"),)),
+        ("link", (spanish("reports", "presentation.linking"),)),
+        ("compile", ("arm64", spanish("reports", "presentation.library"))),
+        (
+            "translate",
+            (
+                spanish("reports", "presentation.translate"),
+                spanish("reports", "presentation.c_code"),
+                spanish("reports", "presentation.functions"),
+            ),
+        ),
+        (
+            "verify",
+            (
+                spanish("reports", "presentation.integrity"),
+                "sha-256",
+                spanish("reports", "presentation.files_stage"),
+            ),
+        ),
+        (
+            "logs",
+            (
+                spanish("reports", "presentation.session"),
+                spanish("reports", "presentation.sessions"),
+            ),
+        ),
         (
             "extract",
-            ("conversión", "extray", "wud", "wux", "wua", "wup", "zip", "7z", "rar"),
+            (
+                spanish("reports", "presentation.conversion"),
+                spanish("reports", "presentation.extract"),
+                "wud",
+                "wux",
+                "wua",
+                "wup",
+                "zip",
+                "7z",
+                "rar",
+            ),
         ),
     ]:
         if any(t in s for t in terms):
@@ -355,49 +464,97 @@ def stage(msg):
 
 
 STAGES = {
-    "detect": ("Identifying the game", "Identificando el juego"),
-    "extract": ("Reading the container", "Leyendo el contenedor"),
-    "verify": ("Checking game files", "Comprobando archivos"),
-    "translate": ("Translating PowerPC code", "Traduciendo código PowerPC"),
-    "compile": ("Compiling for ARM64", "Compilando para ARM64"),
-    "compatibility": ("Checking game compatibility", "Comprobando compatibilidad"),
-    "link": ("Building the executable", "Generando el ejecutable"),
-    "pack": ("Building SD packages", "Creando paquetes para la SD"),
-    "check": ("Verifying packages", "Verificando paquetes"),
-    "logs": ("Reading console sessions", "Leyendo sesiones de consola"),
-    "repair": ("Checking known fixes", "Comprobando correcciones"),
+    "detect": (
+        "Identifying the game",
+        spanish("reports", "presentation.identifying_game"),
+    ),
+    "extract": (
+        "Reading the container",
+        spanish("reports", "presentation.reading_container"),
+    ),
+    "verify": (
+        "Checking game files",
+        spanish("reports", "presentation.checking_game_files"),
+    ),
+    "translate": (
+        "Translating PowerPC code",
+        spanish("reports", "presentation.translating_powerpc_code"),
+    ),
+    "compile": (
+        "Compiling for ARM64",
+        spanish("reports", "presentation.compiling_for_arm64"),
+    ),
+    "compatibility": (
+        "Checking game compatibility",
+        spanish("reports", "presentation.checking_game_compatibility"),
+    ),
+    "link": (
+        "Building the executable",
+        spanish("reports", "presentation.building_executable"),
+    ),
+    "pack": (
+        "Building SD packages",
+        spanish("reports", "presentation.building_sd_packages"),
+    ),
+    "check": (
+        "Verifying packages",
+        spanish("reports", "presentation.verifying_packages"),
+    ),
+    "logs": (
+        "Reading console sessions",
+        spanish("reports", "presentation.reading_console_sessions"),
+    ),
+    "repair": (
+        "Checking known fixes",
+        spanish("reports", "presentation.checking_known_fixes"),
+    ),
 }
 
 
 ZIP_STAGES = {
-    "source": ("Checking game files", "Comprobando archivos de origen"),
-    "write_update": ("Writing update ZIP", "Escribiendo ZIP de actualización"),
-    "write_full": ("Writing full ZIP", "Escribiendo ZIP completo"),
+    "source": (
+        "Checking game files",
+        spanish("reports", "presentation.checking_source"),
+    ),
+    "write_update": (
+        "Writing update ZIP",
+        spanish("reports", "presentation.writing_update_zip"),
+    ),
+    "write_full": (
+        "Writing full ZIP",
+        spanish("reports", "presentation.writing_full_zip"),
+    ),
     "verify_update": (
         "Checking update contents",
-        "Verificando el contenido de la actualización",
+        spanish("reports", "presentation.checking_update_contents"),
     ),
     "verify_full": (
         "Checking full ZIP contents",
-        "Verificando el contenido del ZIP completo",
+        spanish("reports", "presentation.checking_full_zip_contents"),
     ),
     "hash_update": (
         "Checking update ZIP checksum",
-        "Comprobando la huella de la actualización",
+        spanish("reports", "presentation.checking_update_zip_checksum"),
     ),
     "hash_full": (
         "Checking full ZIP checksum",
-        "Comprobando la huella del ZIP completo",
+        spanish("reports", "presentation.checking_full_zip_checksum"),
     ),
-    "copy_update": ("Copying update ZIP", "Copiando ZIP de actualización"),
-    "copy_full": ("Copying full ZIP", "Copiando ZIP completo"),
+    "copy_update": (
+        "Copying update ZIP",
+        spanish("reports", "presentation.copying_update_zip"),
+    ),
+    "copy_full": (
+        "Copying full ZIP",
+        spanish("reports", "presentation.copying_full_zip"),
+    ),
     "export_update": (
         "Checking exported update",
-        "Verificando la actualización de destino",
+        spanish("reports", "presentation.checking_exported_update"),
     ),
     "export_full": (
         "Checking exported full ZIP",
-        "Verificando el ZIP completo de destino",
+        spanish("reports", "presentation.checking_exported_full_zip"),
     ),
 }
 _ZIP_EN = {es: en for en, es in ZIP_STAGES.values()}
@@ -432,7 +589,7 @@ class ZipMeter:
             self._buffer = memoryview(bytearray(2 << 20))
         while size := stream.readinto(self._buffer):
             if cancelled():
-                raise InterruptedError("Verificación cancelada.")
+                raise InterruptedError(spanish("reports", "presentation.verify_prefix"))
             h.update(self._buffer[:size])
             self.advance(size)
         return h.hexdigest()
@@ -463,7 +620,9 @@ class ZipMeter:
         else:
             size = f"{self.done}/{total} B"
         counts = (
-            f" · Archivos del juego {self.closed}/{self.files}" if self.files else ""
+            spanish("reports", "presentation.files_prefix", self.closed, self.files)
+            if self.files
+            else ""
         )
         self.log(f"{self.label} · {percentage} · {size}{counts}")
 
@@ -481,14 +640,14 @@ def zip_step(text):
 
 def short_progress(msg, lang):
     title, _, detail = msg.partition(" · ")
-    if title == "Servicios pendientes" and detail.isdigit():
+    if title == spanish("reports", "presentation.services_prefix") and detail.isdigit():
         return tr(lang, f"Missing Wii U functions · {detail}", msg)
     if title == "Shaders":
         if pc := re.fullmatch(r"PC (\d+)/(\d+) · DKSH (\d+)", detail):
             return tr(
                 lang,
                 f"Switch 2 shaders · {pc[1]}/{pc[2]} processed · {pc[3]} compiled on PC",
-                f"Shaders de Switch 2 · {pc[1]}/{pc[2]} procesados · {pc[3]} compilados en PC",
+                spanish("reports", "presentation.switch_shaders", pc[1], pc[2], pc[3]),
             )
         if shaders := re.fullmatch(
             r"GFD (\d+) · PS (\d+) · VS (\d+) · SD \+\d+ B", detail
@@ -496,12 +655,19 @@ def short_progress(msg, lang):
             return tr(
                 lang,
                 f"Shader sources for Switch 2 · {shaders[1]} GFD records · Pixel {shaders[2]} · Vertex {shaders[3]}",
-                f"Fuentes de shaders para Switch 2 · {shaders[1]} registros GFD · Píxel {shaders[2]} · Vértice {shaders[3]}",
+                spanish(
+                    "reports",
+                    "presentation.shader_sources",
+                    shaders[1],
+                    shaders[2],
+                    shaders[3],
+                ),
             )
         return "Shaders · " + detail.replace(
-            "GPU runtime", tr(lang, "On demand", "Bajo demanda")
+            "GPU runtime",
+            tr(lang, "On demand", spanish("reports", "presentation.demand")),
         )
-    if msg == "Archivos · Inventario demasiado grande para la precarga.":
+    if msg == spanish("reports", "presentation.file_list"):
         return tr(
             lang, "File index too large for preloading. Files will load on demand.", msg
         )
@@ -511,25 +677,36 @@ def short_progress(msg, lang):
         return (
             _ZIP_EN[title]
             + " · "
-            + detail.replace(",", ".").replace("Archivos del juego", "Game files")
+            + detail.replace(",", ".").replace(
+                spanish("reports", "presentation.game_files"), "Game files"
+            )
         )
     if msg.startswith(
         (
-            "Port · Instalación y actualización listas",
-            "Port · Instalación y actualización verificadas",
-            "Port · Se han verificado los paquetes existentes.",
+            spanish("reports", "presentation.install_progress"),
+            spanish("reports", "presentation.install_done"),
+            spanish("reports", "presentation.verified_packages"),
         )
     ):
-        return tr(lang, "ZIP packages verified", "Paquetes ZIP verificados")
+        return tr(
+            lang,
+            "ZIP packages verified",
+            spanish("reports", "presentation.zip_packages"),
+        )
     kind = stage(msg)
     detail = re.search(r"(\d+(?:\.\d+)? GiB · )?\d+/\d+", msg)
-    if msg.startswith("Solo análisis ·"):
+    if msg.startswith(spanish("reports", "presentation.analysis_only")):
         return tr(
             lang,
             "Analysis only · CoffeePort will save any code it can generate for this edition.",
             msg,
         )
-    if msg.startswith(("Omitido ·", "Etapa pendiente ·")):
+    if msg.startswith(
+        (
+            spanish("reports", "presentation.skipped"),
+            spanish("reports", "presentation.pending_stage"),
+        )
+    ):
         return readable(msg.partition(" · ")[2], lang)
     return tr(lang, *STAGES[kind]) + ("  ·  " + detail[0] if detail else "")
 
@@ -546,12 +723,15 @@ def make_report(path, lang):
     items = []
     if (root / "sesion.json").is_file():
         data = read(root / "sesion.json")
-        title = t("Session report", "Informe de sesiones")
+        title = t("Session report", spanish("reports", "presentation.session_report"))
         if (root / "Revision.json").is_file():
             for check in read(root / "Revision.json")["checks"]:
                 items.append(
                     "<article><h2>"
-                    + esc(check["profile"] or t("Review", "Revisión"))
+                    + esc(
+                        check["profile"]
+                        or t("Review", spanish("reports", "presentation.review"))
+                    )
                     + "</h2><p>"
                     + esc(review_text(check, lang))
                     + "".join("</p><p>" + esc(s) for s in memory.notes(check, lang))
@@ -560,29 +740,54 @@ def make_report(path, lang):
         for s in data["sessions"]:
             branch = s["branch"] or {}
             fields = [
-                (t("Result", "Resultado"), state_text(s["status"], lang)),
                 (
-                    t("Version", "Versión"),
+                    t("Result", spanish("reports", "presentation.result")),
+                    state_text(s["status"], lang),
+                ),
+                (
+                    t("Version", spanish("reports", "presentation.version")),
                     s.get("engine_version") or s.get("nexo_version") or s.get("build"),
                 ),
                 *graphics_fields(s, lang),
                 (
-                    "FPS · " + t("mean / final samples", "media / tramo final"),
+                    "FPS · "
+                    + t(
+                        "mean / final samples",
+                        spanish("reports", "presentation.mean_final_samples"),
+                    ),
                     str(s["fps"]["mean"] or "—")
                     + " / "
                     + str(s["fps"]["tail_mean"] or "—"),
                 ),
-                (t("Peak pause (ms)", "Pausa máxima (ms)"), s["hitches"]["peak_ms"]),
-                (t("Audio gaps (ms)", "Cortes de audio (ms)"), s["audio"]["gaps_ms"]),
+                (
+                    t(
+                        "Peak pause (ms)",
+                        spanish("reports", "presentation.peak_pause_ms"),
+                    ),
+                    s["hitches"]["peak_ms"],
+                ),
+                (
+                    t(
+                        "Audio gaps (ms)",
+                        spanish("reports", "presentation.audio_gaps_ms"),
+                    ),
+                    s["audio"]["gaps_ms"],
+                ),
                 ("GX2", ", ".join(s["gx2_formats"])),
                 (
                     t(
                         "Unavailable dynamic functions or data",
-                        "Funciones o datos dinámicos no disponibles",
+                        spanish(
+                            "reports",
+                            "presentation.unavailable_dynamic_functions_or_data",
+                        ),
                     ),
                     ", ".join(s.get("dynamic_imports", [])),
                 ),
-                (t("Jump target", "Destino del salto"), branch.get("target")),
+                (
+                    t("Jump target", spanish("reports", "presentation.jump_target")),
+                    branch.get("target"),
+                ),
                 ("LR", branch.get("lr")),
                 ("CTR", branch.get("ctr")),
             ]
@@ -603,7 +808,9 @@ def make_report(path, lang):
         items.append(
             t(
                 "Averages include loading. The final interval covers up to three samples.",
-                "La media incluye las cargas. El tramo final agrupa hasta tres muestras.",
+                spanish(
+                    "reports", "presentation.averages_include_loading_final_interval"
+                ),
             )
         )
     else:
@@ -612,46 +819,120 @@ def make_report(path, lang):
         info = report.port_summary(d, root)
         status = project_state(d, root)
         fields = [
-            (t("Status", "Estado"), state_text(status, lang)),
+            (
+                t("Status", spanish("reports", "presentation.status")),
+                state_text(status, lang),
+            ),
             ("Title ID", d["title_id"]),
-            (t("Game version", "Versión del juego"), d["version"]),
-            (t("Files", "Archivos"), d["files"]),
-            (t("Size", "Tamaño"), report._size(d["bytes"]).replace(",", t(".", ","))),
+            (
+                t("Game version", spanish("reports", "presentation.game_version")),
+                d["version"],
+            ),
+            (t("Files", spanish("reports", "presentation.files")), d["files"]),
+            (
+                t("Size", spanish("reports", "presentation.size")),
+                report._size(d["bytes"]).replace(",", t(".", ",")),
+            ),
         ]
         if status == "ready":
             detail = d["port"]
             if detail.get("author"):
-                fields.append((t("Port author", "Autor del port"), detail["author"]))
+                fields.append(
+                    (
+                        t(
+                            "Port author",
+                            spanish("reports", "presentation.port_author"),
+                        ),
+                        detail["author"],
+                    )
+                )
             if detail.get("version"):
                 fields.append(
-                    (t("Port version", "Versión del port"), detail["version"])
+                    (
+                        t(
+                            "Port version",
+                            spanish("reports", "presentation.port_version"),
+                        ),
+                        detail["version"],
+                    )
                 )
             if shader := report.shader_summary(detail):
                 gfd, pixel, vertex = shader
-                fields.extend([
-                    (t("GFD records found", "Registros GFD encontrados"), gfd),
-                    (t("Pixel sources in the port", "Fuentes de píxel incluidas"), pixel),
-                    (t("Vertex sources in the port", "Fuentes de vértice incluidas"), vertex),
-                ])
+                fields.extend(
+                    [
+                        (
+                            t(
+                                "GFD records found",
+                                spanish("reports", "presentation.gfd_records_found"),
+                            ),
+                            gfd,
+                        ),
+                        (
+                            t(
+                                "Pixel sources in the port",
+                                spanish("reports", "presentation.pixel_sources_port"),
+                            ),
+                            pixel,
+                        ),
+                        (
+                            t(
+                                "Vertex sources in the port",
+                                spanish("reports", "presentation.vertex_sources_port"),
+                            ),
+                            vertex,
+                        ),
+                    ]
+                )
                 if (native := report.native_count(detail)) is not None:
-                    fields.append((t("Switch 2 shaders compiled on PC", "Shaders de Switch 2 compilados en PC"), native))
+                    fields.append(
+                        (
+                            t(
+                                "Switch 2 shaders compiled on PC",
+                                spanish(
+                                    "reports", "presentation.switch_shaders_compiled_pc"
+                                ),
+                            ),
+                            native,
+                        )
+                    )
         functions = (d.get("translation") or {}).get("functions")
         if functions is not None:
             fields.append(
-                (t("Translated functions", "Funciones traducidas"), functions)
+                (
+                    t(
+                        "Translated functions",
+                        spanish("reports", "presentation.translated_functions"),
+                    ),
+                    functions,
+                )
             )
         if (d.get("port") or {}).get("engine") == "generic":
             fields.append(
                 (
-                    t("Build method", "Método de compilación"),
-                    t("Automatic", "Automático"),
+                    t("Build method", spanish("reports", "presentation.build_method")),
+                    t("Automatic", spanish("reports", "presentation.automatic")),
                 )
             )
-        if status in ("unsupported_edition", "missing_imports", "resume_port") and d.get(
-            "translation", {}
-        ).get("arm64"):
-            fields.append(("ARM64", t("Library built", "Biblioteca compilada")))
-            fields.append(("Switch 2", t("No package", "Sin paquete")))
+        if status in (
+            "unsupported_edition",
+            "missing_imports",
+            "resume_port",
+        ) and d.get("translation", {}).get("arm64"):
+            fields.append(
+                (
+                    "ARM64",
+                    t(
+                        "Library built",
+                        spanish("reports", "presentation.library_built"),
+                    ),
+                )
+            )
+            fields.append(
+                (
+                    "Switch 2",
+                    t("No package", spanish("reports", "presentation.no_package")),
+                )
+            )
         items.append(
             "<article>"
             + "".join(
@@ -667,10 +948,12 @@ def make_report(path, lang):
         if status == "ready":
             if report.shader_summary(detail):
                 items.append(
-                    "<p>" + t(
+                    "<p>"
+                    + t(
                         "One file can contain many GFD records, including duplicates. The console reuses its cache and compiles missing shaders as space allows. Other effects are prepared during play.",
-                        "Un archivo puede contener muchos registros GFD, incluso repetidos. La consola reutiliza su caché y compila los shaders pendientes según el espacio disponible. Otros efectos se preparan al jugar.",
-                    ) + "</p>"
+                        spanish("reports", "presentation.one_file_can_contain_many"),
+                    )
+                    + "</p>"
                 )
             items.extend(
                 "<p>" + esc(s) + "</p>"
@@ -682,7 +965,9 @@ def make_report(path, lang):
                 "<p>"
                 + t(
                     "Additional Wii U libraries cannot be linked yet.",
-                    "Aún no se pueden enlazar estas bibliotecas de Wii U.",
+                    spanish(
+                        "reports", "presentation.additional_wii_u_libraries_cannot"
+                    ),
                 )
                 + " "
                 + esc(", ".join(str(x) for x in libraries))
@@ -694,7 +979,9 @@ def make_report(path, lang):
                     "<p>"
                     + t(
                         "One player offline. GamePad mode reads motion on supported controllers. Network services and the camera are unavailable.",
-                        "Un jugador sin conexión. El modo GamePad lee el movimiento de los mandos compatibles. La red y la cámara no están disponibles.",
+                        spanish(
+                            "reports", "presentation.one_player_offline_gamepad_mode"
+                        ),
                     )
                     + "</p>"
                 )
@@ -710,7 +997,9 @@ def make_report(path, lang):
                 "<p>"
                 + t(
                     "CoffeePort extracted this Wii U homebrew app and inspected its RPX. WUHB analysis does not create a Switch 2 NRO.",
-                    "CoffeePort ha extraído esta aplicación homebrew de Wii U y ha analizado su RPX. El análisis de un WUHB no genera un NRO para Switch 2.",
+                    spanish(
+                        "reports", "presentation.coffeeport_extracted_wii_u_homebrew"
+                    ),
                 )
                 + "</p>"
             )
@@ -722,7 +1011,10 @@ def make_report(path, lang):
             if symbols:
                 items.append(
                     "<details><summary>"
-                    + t("Functions to implement", "Funciones pendientes de implementar")
+                    + t(
+                        "Functions to implement",
+                        spanish("reports", "presentation.functions_implement"),
+                    )
                     + f' · {len(symbols)}</summary><ul class="symbols">'
                     + "".join(
                         "<li><code>" + esc(symbol) + "</code></li>"
@@ -734,7 +1026,7 @@ def make_report(path, lang):
                 "<p>"
                 + t(
                     "When an update adds these functions, open this project and choose Resume port.",
-                    "Cuando una actualización incorpore estas funciones, abre este proyecto y pulsa Continuar port.",
+                    spanish("reports", "presentation.when_update_adds_these_functions"),
                 )
                 + "</p>"
             )
@@ -748,14 +1040,23 @@ def make_report(path, lang):
         elif not libraries:
             items.append("<p>" + esc(readable(info.get("message", ""), lang)) + "</p>")
         for key, label in (
-            ("zip", t("Full installation", "Instalación completa")),
-            ("update_zip", t("Update", "Actualización")),
-            ("diagnostic", t("Diagnostics", "Diagnóstico")),
+            (
+                "zip",
+                t(
+                    "Full installation",
+                    spanish("reports", "presentation.full_installation"),
+                ),
+            ),
+            ("update_zip", t("Update", spanish("reports", "presentation.game_update"))),
+            (
+                "diagnostic",
+                t("Diagnostics", spanish("reports", "presentation.diagnostics")),
+            ),
             (
                 "trace",
-                t("Translation log", "Registro de traducción")
+                t("Translation log", spanish("reports", "presentation.translation_log"))
                 if info.get("trace") == "traductor.log"
-                else t("Build log", "Registro de compilación"),
+                else t("Build log", spanish("reports", "presentation.build_log")),
             ),
         ):
             if info.get(key):
@@ -765,11 +1066,14 @@ def make_report(path, lang):
         if modules:
             items.append(
                 "<h2>"
-                + t("Module inventory", "Inventario de módulos")
+                + t(
+                    "Module inventory",
+                    spanish("reports", "presentation.module_inventory"),
+                )
                 + "</h2><p>"
                 + t(
                     "These lists show names found in the modules. Some may be optional. CoffeePort lists confirmed missing functions separately in the build result above.",
-                    "Estas listas muestran los nombres encontrados en los módulos. Algunos pueden ser opcionales. CoffeePort indica por separado las funciones que faltan en el resultado de la compilación.",
+                    spanish("reports", "presentation.these_lists_show_names_found"),
                 )
                 + "</p>"
             )
@@ -783,7 +1087,10 @@ def make_report(path, lang):
                     "<p>"
                     + t(
                         "CoffeePort provides this system library. Verified exports",
-                        "CoffeePort incorpora esta biblioteca del sistema. Funciones comprobadas",
+                        spanish(
+                            "reports",
+                            "presentation.coffeeport_provides_system_library_verified",
+                        ),
                     )
                     + " · "
                     + esc(mod["built_in_exports"])
@@ -795,7 +1102,10 @@ def make_report(path, lang):
             if declared is not None:
                 items.append(
                     "<p>"
-                    + t("Declared names", "Nombres declarados")
+                    + t(
+                        "Declared names",
+                        spanish("reports", "presentation.declared_names"),
+                    )
                     + " · "
                     + esc(declared)
                     + "</p>"
@@ -806,7 +1116,10 @@ def make_report(path, lang):
                     "<p>"
                     + t(
                         "References to libraries loaded at runtime (some may be optional)",
-                        "Referencias a bibliotecas que se cargan al ejecutar el juego (pueden ser opcionales)",
+                        spanish(
+                            "reports",
+                            "presentation.references_libraries_loaded_runtime_some",
+                        ),
                     )
                     + " · "
                     + esc(", ".join(str(s) + ".rpl" for s in hints))
@@ -815,7 +1128,10 @@ def make_report(path, lang):
             if libraries:
                 items.append(
                     "<details><summary>"
-                    + t("Imported names", "Nombres importados")
+                    + t(
+                        "Imported names",
+                        spanish("reports", "presentation.imported_names"),
+                    )
                     + f" · {total}</summary>"
                 )
             for lib, functions in libraries.items():

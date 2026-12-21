@@ -5,6 +5,7 @@ import json
 import unittest
 
 from core import knowledge, memory, review, session_report
+from tests.spanish import ES
 
 _PROFILE = "Wii U 0005000011111111 v0"
 _METHOD = "[gpu]   GPU method error (irq 0x00100000)\n"
@@ -141,7 +142,7 @@ class VertexDiagnosis(unittest.TestCase):
         )
         for language, words in (
             ("en", ("worker", "wall", "2 vertex", "7 pixel")),
-            ("es", ("acumulado", "real", "2 de vértices", "7 de píxeles")),
+            ("es", (ES["cumulative"], "real", ES["two_vertex"], ES["seven_pixel"])),
         ):
             text = str(session_report.graphics_fields(session, language))
             for word in (*words, "1418 ms", "910 ms", "923 ms"):
@@ -194,7 +195,7 @@ class VertexDiagnosis(unittest.TestCase):
         )
         for language, words in (
             ("en", ("Game data warning", "Full scan")),
-            ("es", ("Aviso sobre datos del juego", "Lectura completa")),
+            ("es", (ES["game_data_warning"], ES["full_read"])),
         ):
             text = str(session_report.graphics_fields(session, language))
             for word in (*words, "120/120", "9543 bytes", "47 ms", "5 · 1024 bytes"):
@@ -220,7 +221,7 @@ class VertexDiagnosis(unittest.TestCase):
         self.assertEqual(review.inspect_sessions([session], spec())["status"], "clear")
         for language, words in (
             ("en", ("Warm start", "skipped the rest")),
-            ("es", ("Inicio con caché", "resto omitido")),
+            ("es", (ES["warm_start"], ES["remainder_omitted"])),
         ):
             text = str(session_report.graphics_fields(session, language))
             for word in (*words, "8/60", "6453 bytes", "33 ms", "7 · 6000 bytes"):

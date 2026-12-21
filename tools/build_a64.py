@@ -32,12 +32,12 @@ def build(root, sdk):
     prefix = sdk / "devkitA64/bin/aarch64-none-elf-"
     gcc, ar, nm = (str(prefix) + x for x in ["gcc", "ar", "nm"])
     if not (sdk / "libounce/include").is_dir() or not Path(gcc).is_file():
-        raise RuntimeError("No se encuentra devkitA64 con libounce.")
+        raise RuntimeError("Could not find devkitA64 with libounce.")
     sources = sorted(
         p.name for p in root.glob("code_*.c") if re.fullmatch(r"code_\d+\.c", p.name)
     )
     if not sources or not (root / "table.c").is_file():
-        raise RuntimeError("Faltan las unidades de código generado.")
+        raise RuntimeError("Generated source files are missing.")
     # Intentionally omit the weak fallback stubs in imports.c. Unresolved APIs
     # should stay visible until the port supplies a real implementation.
     sources.append("table.c")
@@ -61,7 +61,7 @@ def build(root, sdk):
             with (work / obj).open("rb") as f:
                 h = f.read(20)
             if h[:6] != b"\x7fELF\x02\x01" or h[16:20] != b"\x01\x00\xb7\x00":
-                raise RuntimeError("Objeto generado para otra arquitectura.")
+                raise RuntimeError("The generated object file targets a different architecture.")
             return obj
 
         objs = []
@@ -77,7 +77,7 @@ def build(root, sdk):
         lib = "libgamecode.a"
         call([ar, "rcsD", lib, *objs], work)
         if call([ar, "t", lib], work).decode().splitlines() != objs:
-            raise RuntimeError("La biblioteca generada está incompleta.")
+            raise RuntimeError("The generated library is incomplete.")
         symbols = call([nm, "-g", lib], work).decode(errors="replace")
         defined = set(
             re.findall(r"^[\da-fA-F]+\s+[A-Za-z]\s+(\S+)$", symbols, re.MULTILINE)
@@ -89,11 +89,11 @@ def build(root, sdk):
             any(s.startswith("f_") for s in pending)
             or "g_recomp_entry_point" not in defined
         ):
-            raise RuntimeError("Quedan referencias internas sin resolver.")
+            raise RuntimeError("Some internal references remain unresolved.")
         info = json.loads((root / "translation.json").read_text(encoding="utf-8"))
         count = sum(bool(re.fullmatch(r"f_[0-9A-F]{8}", s)) for s in defined)
         if count != info["functions"] or f"f_{info['entry']:08X}" not in defined:
-            raise RuntimeError("Faltan funciones en la biblioteca.")
+            raise RuntimeError("The library is missing functions.")
         summary = {
             "objects": len(objs),
             "functions": count,
@@ -109,7 +109,7 @@ def build(root, sdk):
             json.dumps(summary, indent=2), encoding="utf-8"
         )
         print(
-            f"{count} funciones ARM64 verificadas en {len(objs)} objetos.", flush=True
+            f"Verified {count} ARM64 functions in {len(objs)} object files.", flush=True
         )
 
 

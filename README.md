@@ -6,7 +6,7 @@ Build Switch 2 homebrew ports of Wii U games on Windows. CoffeePort translates P
 
 | Desktop 0.4.24 · Windows x64 | Launcher 1.3.1 · Switch 2 |
 |:---|:---|
-| [![Desktop with the drop area, output folder and build fields](docs/images/desktop.png)](docs/images/desktop.png) | [![Startup options with Max preload selected in the PC simulator](docs/images/launcher.png)](docs/images/launcher.png) |
+| <a href="docs/images/desktop.png"><img src="docs/images/desktop.png" alt="Desktop with the drop area, output folder and build fields" width="520"></a> | <a href="docs/images/launcher.jpg"><img src="docs/images/launcher.jpg" alt="CoffeePort Launcher on Switch 2 in handheld mode, showing the library and startup settings" width="520"></a> |
 
 ## Getting started
 
@@ -22,11 +22,11 @@ Already have a library? [Back up the title folder and check the edition](docs/ST
 
 Earlier builds reached gameplay in five titles. Two showed major slowdowns and one crashed during an area transition. The [game reports](docs/COMPATIBILITY.md#hardware-reports) list the tested versions and remaining issues.
 
-The current runtimes are **0.4.23** for automatic ports and **0.1.10** for a specific edition of New Super Mario Bros. U + New Super Luigi U. Both still need comparable tests on hardware. The launcher screenshot shows the Startup panel in the PC simulator.
+The current runtimes are **0.4.23** for automatic ports and **0.1.10** for a specific edition of New Super Mario Bros. U + New Super Luigi U. Both still need comparable tests on hardware.
 
 ## Development
 
-A fresh checkout supports [32 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer also requires the [prepared SDK and runtime kits](docs/BUILD.md#release-inputs).
+A fresh checkout supports [33 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer also requires the [prepared SDK and runtime kits](docs/BUILD.md#release-inputs).
 
 [Architecture](docs/ARCHITECTURE.md) · [Hardware testing](docs/TESTING.md) · [Contributing](CONTRIBUTING.md) · [Credits](docs/CREDITS.md) · [Third-party notices](resources/THIRD_PARTY_NOTICES.txt)
 

@@ -1,26 +1,28 @@
-"""Informe local autónomo de CoffeePort. Todos los nombres del juego se tratan como texto."""
+"""Generate a self-contained local CoffeePort report. Treat game names as plain text."""
 
 from html import escape
 from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 
+from core.locales import spanish
+
 from . import sd_layout
 
 _KINDS = {
-    "base": "Juego base",
-    "update": "Actualización",
-    "dlc": "Contenido adicional",
-    "module": "Módulo independiente",
-    "homebrew": "Aplicación homebrew de Wii U",
-    "unknown": "Tipo sin identificar",
+    "base": spanish("reports", "report.game"),
+    "update": spanish("reports", "report.update"),
+    "dlc": spanish("reports", "report.addon"),
+    "module": spanish("reports", "report.module"),
+    "homebrew": spanish("reports", "report.homebrew"),
+    "unknown": spanish("reports", "report.unknown"),
     "demo": "Demo",
 }
-UNSUPPORTED_MESSAGE = "Esta edición aún no se puede empaquetar. CoffeePort ha conservado el trabajo realizado. Puedes volver a compilar el proyecto cuando haya una actualización compatible."
+UNSUPPORTED_MESSAGE = spanish("reports", "report.unsupported")
 LEGACY_UNSUPPORTED_MESSAGE = UNSUPPORTED_MESSAGE.replace("CoffeePort", "Nexo")
 _PORT_STAGES = {
-    "ready": "Port listo",
-    "pending": "Proceso pendiente",
-    "error": "Error al crear el port",
+    "ready": spanish("reports", "report.ready"),
+    "pending": spanish("reports", "report.pending"),
+    "error": spanish("reports", "report.failed"),
 }
 
 _STYLE = """
@@ -160,7 +162,10 @@ def missing_functions(data):
 
 def build_failure(project, trace, lang="es"):
     """Describe only the active build log. Never insert a traceback or local paths."""
-    if not project or trace not in ("traductor.log", "compilador.log"):
+    if not project or trace not in (
+        "traductor.log",
+        "compilador.log",
+    ):
         return ""
     if not _available(project, trace):
         return ""
@@ -175,23 +180,21 @@ def build_failure(project, trace, lang="es"):
     if trace == "traductor.log":
         if last == "ValueError: RPX name length or aggregate name budget exceeds limit":
             return (
-                "El traductor alcanzó su límite interno al leer los nombres de los símbolos del RPX. "
-                "La traducción se detuvo antes de generar el paquete para Switch 2. "
-                "Con una versión de CoffeePort que admita tablas de nombres más grandes, abre el proyecto y pulsa Recompilar."
-                if es else
-                "The translator reached its internal limit while reading symbol names in the RPX. "
+                spanish("reports", "report.translator")
+                if es
+                else "The translator reached its internal limit while reading symbol names in the RPX. "
                 "Translation stopped before CoffeePort could create the Switch 2 package. "
                 "Open this project in a version of CoffeePort that supports larger name tables and choose Rebuild."
             )
         return (
-            "La traducción de PowerPC a C se detuvo. Abre el registro de traducción para consultar el último error."
-            if es else
-            "PowerPC to C translation stopped. Open the translation log to see the last error."
+            spanish("reports", "report.translation")
+            if es
+            else "PowerPC to C translation stopped. Open the translation log to see the last error."
         )
     return (
-        "La compilación para ARM64 se detuvo. Abre el registro de compilación para consultar el último error."
-        if es else
-        "ARM64 compilation stopped. Open the build log to see the last error."
+        spanish("reports", "report.compilation")
+        if es
+        else "ARM64 compilation stopped. Open the build log to see the last error."
     )
 
 
@@ -221,8 +224,15 @@ def native_count(port):
     info = port["shader_sources"]
     count = info.get("native")
     size = info.get("native_bytes")
-    if (type(count) is int and type(size) is int and 0 <= count <= sum(summary[1:])
-            and ((count == 0 and size == 0) or (count and 16 + 657 * count <= size <= 24 << 20))):
+    if (
+        type(count) is int
+        and type(size) is int
+        and 0 <= count <= sum(summary[1:])
+        and (
+            (count == 0 and size == 0)
+            or (count and 16 + 657 * count <= size <= 24 << 20)
+        )
+    ):
         return count
     return None
 
@@ -238,7 +248,7 @@ def port_summary(data, project=None):
     message = str(raw.get("message") or "")
     issue = raw.get("issue")
     if status == "pending" and (
-        message.startswith("Falta un perfil para esta edición")
+        message.startswith(spanish("reports", "report.missing_package"))
         or message == LEGACY_UNSUPPORTED_MESSAGE
     ):
         issue = "unsupported_edition"
@@ -251,14 +261,14 @@ def port_summary(data, project=None):
         if not package:
             status, message = (
                 "error",
-                "No se encontró el ZIP completo en la carpeta Switch2 del proyecto.",
+                spanish("reports", "report.missing_archive"),
             )
         else:
             update = _archive(raw.get("update_zip"), project)
             if update.casefold() == package.casefold():
                 update = ""
             if not update and raw.get("update_zip"):
-                message = "El ZIP completo está disponible. Falta el ZIP de actualización independiente."
+                message = spanish("reports", "report.full_archive")
     if (
         status == "pending"
         and raw.get("diagnostic") == "Diagnostico-port.json"
@@ -272,11 +282,11 @@ def port_summary(data, project=None):
                 break
     stage = _PORT_STAGES[status]
     if unsupported:
-        stage = "Edición aún no compatible"
+        stage = spanish("reports", "report.unsupported_edition")
     elif missing:
-        stage = "Faltan funciones"
+        stage = spanish("reports", "report.missing_functions")
     elif status == "ready" and (raw.get("engine") or raw.get("nro_sha256")):
-        stage = "Paquete generado"
+        stage = spanish("reports", "report.generated")
     return {
         "status": status,
         "stage": stage,
@@ -301,10 +311,10 @@ def _port_version(version):
 def _downloads(port):
     links = []
     for key, label in (
-        ("zip", "ZIP completo"),
-        ("update_zip", "ZIP de actualización"),
-        ("diagnostic", "Ver diagnóstico"),
-        ("trace", "Ver registro del error"),
+        ("zip", spanish("reports", "report.full_zip")),
+        ("update_zip", spanish("reports", "report.update_zip")),
+        ("diagnostic", spanish("reports", "report.diagnostics")),
+        ("trace", spanish("reports", "report.log")),
     ):
         if port.get(key):
             links.append(f'<a href="{quote(port[key])}">{label}</a>')
@@ -321,34 +331,39 @@ def _port_panel(port, data, project=None):
         title += " · " + _port_version(port["version"])
     details = []
     if ready and port.get("author"):
-        details.append("Autor del port · " + escape(port["author"]))
+        details.append(spanish("reports", "report.author") + escape(port["author"]))
     if data["port"].get("engine") == "generic":
-        details.append("Motor automático")
+        details.append(spanish("reports", "report.automatic"))
         if ready:
-            details.append("Un jugador sin conexión. No se ofrecen servicios de red, cámara ni giroscopio físico.")
+            details.append(spanish("reports", "report.single_player"))
     elif port["profile"]:
-        details.append(f"Edición · {escape(port['profile'])}")
+        details.append(spanish("reports", "report.edition", escape(port["profile"])))
     if port["message"] and not ready:
-        details.append(escape(build_failure(project, port.get("trace")) or port["message"]))
+        details.append(
+            escape(build_failure(project, port.get("trace")) or port["message"])
+        )
     detail = "".join(f'<p class="hint">{text}</p>' for text in details)
     if port["status"] == "pending" and data["port"].get("issue") == "missing_imports":
         if data["port"].get("preflight"):
-            detail += "<p>Comprobación previa completada. El proyecto queda guardado sin iniciar la compilación.</p>"
+            detail += spanish("reports", "report.verification")
         else:
-            detail += "<p>Se conserva el código generado. Para crear el paquete, CoffeePort necesita incorporar las funciones que requiere esta edición.</p>"
+            detail += spanish("reports", "report.preserved")
         symbols = missing_functions(data)
         if symbols:
             detail += _groups(
-                "Compatibilidad del motor", {"Funciones pendientes": symbols}
+                spanish("reports", "report.compatibility"),
+                {spanish("reports", "report.functions"): symbols},
             )
     if ready:
-        tip = "Usa el ZIP completo para instalar desde cero."
+        tip = spanish("reports", "report.use_full_zip")
         if port["update_zip"]:
-            tip += " Si ya instalaste esta misma edición con CoffeePort, utiliza solo la actualización."
+            tip += spanish("reports", "report.updating")
         else:
-            tip += " Esta instalación no incluye un ZIP de actualización independiente."
-        detail += '<p class="attention">Archivos verificados en el PC. Falta probar en Switch 2 el arranque, la imagen, el sonido y los controles.</p>'
-        detail += f'<p class="hint">{escape(sd_layout.instructions(port, "es") or tip)}</p>'
+            tip += spanish("reports", "report.installation")
+        detail += spanish("reports", "report.verified_files")
+        detail += (
+            f'<p class="hint">{escape(sd_layout.instructions(port, "es") or tip)}</p>'
+        )
     return f'<section class="panel port {style}"><h2>{title}</h2>{detail}{_downloads(port)}</section>'
 
 
@@ -379,46 +394,52 @@ def _groups(heading, libraries):
 
 
 def _module(mod):
-    name = escape(mod.get("name") or "Módulo sin nombre")
+    name = escape(mod.get("name") or spanish("reports", "report.unnamed_module"))
     meta = [escape(mod["architecture"])] if mod.get("architecture") else []
     if mod.get("size") is not None:
         meta.append(_size(mod["size"]))
     if mod.get("entry") is not None:
         meta.append(f"<code>0x{int(mod['entry']):08X}</code>")
     if mod.get("import_count") is not None:
-        meta.append(f"Importaciones · {_number(mod['import_count'])}")
+        meta.append(spanish("reports", "report.imports", _number(mod["import_count"])))
     if mod.get("declared_import_count") is not None:
-        meta.append(f"Nombres declarados · {_number(mod['declared_import_count'])}")
+        meta.append(
+            spanish(
+                "reports",
+                "report.declared_names",
+                _number(mod["declared_import_count"]),
+            )
+        )
     body = "".join(f"<span>{item}</span>" for item in meta)
     hle = mod.get("hle")
     if mod.get("built_in_exports"):
-        check = (
-            '<p class="ok">Biblioteca del sistema cubierta por el motor integrado. '
-            f'Funciones comprobadas · {_number(mod["built_in_exports"])}</p>'
-            '<p class="hint">Este juego utiliza la implementación de CoffeePort. '
-            'Las dependencias internas de la biblioteca original no se necesitan.</p>'
-        )
+        check = spanish("reports", "report.library", _number(mod["built_in_exports"]))
     elif hle:
         pending = hle.get("unmatched") or {}
         missing = hle.get("unmatched_count", sum(map(len, pending.values())))
-        check = (
-            f'<div class="counts"><span>Funciones comparadas · {_number(hle.get("function_count"))}</span>'
-            f'<span class="ok">Con coincidencia · {_number(hle.get("matched_count"))}</span>'
-            f'<span class="attention">Sin coincidencia · {_number(missing)}</span></div>'
+        check = spanish(
+            "reports",
+            "report.functions_list",
+            _number(hle.get("function_count")),
+            _number(hle.get("matched_count")),
+            _number(missing),
         )
-        check += _groups("Nombres sin coincidencia en la comparación inicial", pending)
+        check += _groups(spanish("reports", "report.unlabelled_names"), pending)
         check += _groups(
-            "Datos importados sin comparar",
+            spanish("reports", "report.imported_data"),
             hle.get("data_imports") or mod.get("data_imports") or {},
         )
     else:
-        check = '<p class="hint">Este módulo está pendiente de comparación con las funciones de referencia.</p>'
-        check += _groups("Importaciones sin comparar", mod.get("imports") or {})
+        check = spanish("reports", "report.module_details")
+        check += _groups(
+            spanish("reports", "report.import_table"), mod.get("imports") or {}
+        )
     hints = mod.get("dynamic_modules", ())
     if isinstance(hints, list) and hints:
         check += (
-            '<p class="hint">Referencias a bibliotecas de carga dinámica, algunas opcionales · '
-            + escape(", ".join(str(name) + ".rpl" for name in hints)) + "</p>"
+            spanish("reports", "report.references")
+            + escape(", ".join(str(name) + ".rpl" for name in hints))
+            + "</p>"
         )
     digest = (
         f'<p class="digest">SHA-256 · <code>{escape(mod["sha256"])}</code></p>'
@@ -432,9 +453,11 @@ def _module(mod):
 
 
 def render(data: dict, project: Path | None = None) -> str:
-    """Genera HTML sin scripts ni dependencias de red, junto a manifest.json."""
+    """Write script-free HTML beside manifest.json with no network dependencies."""
     title = escape(
-        data.get("title") or data.get("title_id") or "Título sin identificar"
+        data.get("title")
+        or data.get("title_id")
+        or spanish("reports", "report.unnamed_title")
     )
     kind = _KINDS.get(data.get("kind"), _KINDS["unknown"])
     meta = "".join(
@@ -443,7 +466,7 @@ def render(data: dict, project: Path | None = None) -> str:
         if data.get(key)
     )
     if data.get("version") is not None:
-        meta += f"<span>Versión {_number(data['version'])}</span>"
+        meta += spanish("reports", "report.version", _number(data["version"]))
     modules = data.get("modules") or []
     tr = data.get("translation") or {}
     arm = tr.get("arm64") is True
@@ -454,27 +477,30 @@ def render(data: dict, project: Path | None = None) -> str:
         "done" if ready else "last error" if port.get("status") == "error" else "last"
     )
     steps = (
-        '<li class="done">Preparado</li>'
+        spanish("reports", "report.prepared")
         + (
-            '<li class="done">C generado</li>'
+            spanish("reports", "report.generated_code")
             if generated
-            else "<li>Generación de C pendiente</li>"
+            else spanish("reports", "report.generation")
         )
         + (
-            '<li class="done">Biblioteca ARM64</li>'
+            spanish("reports", "report.arm64")
             if arm
-            else "<li>Biblioteca ARM64 pendiente</li>"
+            else spanish("reports", "report.library_state")
         )
-        + f'<li class="{final_step}">{port.get("stage", "Port jugable pendiente")}</li>'
+        + f'<li class="{final_step}">{port.get("stage", spanish("reports", "report.playable"))}</li>'
     )
     if data.get("kind") == "homebrew":
-        steps = '<li class="done">WUHB analizado</li><li>Sin paquete para Switch 2</li>'
+        steps = spanish("reports", "report.homebrew_checked")
     overview = _metrics(
         [
-            ("Formato de origen", escape(data.get("format") or "Sin identificar")),
-            ("Archivos", _number(data.get("files"))),
-            ("Tamaño total", _size(data.get("bytes"))),
-            ("Módulos", _number(len(modules))),
+            (
+                spanish("reports", "report.output_format"),
+                escape(data.get("format") or spanish("reports", "report.missing_id")),
+            ),
+            (spanish("reports", "report.files"), _number(data.get("files"))),
+            (spanish("reports", "report.size"), _size(data.get("bytes"))),
+            (spanish("reports", "report.modules"), _number(len(modules))),
         ]
     )
     notes = "".join(
@@ -482,91 +508,81 @@ def render(data: dict, project: Path | None = None) -> str:
         for text in data.get("warnings") or []
         if text != port.get("message")
     )
-    warnings = (
-        f'<section class="panel notice"><h2>Conviene revisar</h2><ul>{notes}</ul></section>'
-        if notes
-        else ""
-    )
+    warnings = spanish("reports", "report.review", notes) if notes else ""
     translation = ""
     if tr:
         figures = _metrics(
             [
-                ("Funciones", _number(tr.get("functions"))),
-                ("Archivos de C", _number(tr.get("files"))),
                 (
-                    "Posiciones marcadas en C"
+                    spanish("reports", "report.function_count"),
+                    _number(tr.get("functions")),
+                ),
+                (spanish("reports", "report.data_files"), _number(tr.get("files"))),
+                (
+                    spanish("reports", "report.positions")
                     if arm and tr.get("has_unimplemented") is False
-                    else "Instrucciones sin traducir",
+                    else spanish("reports", "report.instructions"),
                     _number(tr.get("unhandled")),
                 ),
             ]
         )
-        translation = f'<section class="panel translation"><h2>Traducción de PowerPC a C</h2>{figures}</section>'
+        translation = spanish("reports", "report.translation_status", figures)
         if tr.get("validation"):
             proof = tr["validation"]
-            translation += (
-                '<section class="panel"><h2>Prueba de cálculo en ARM64</h2>'
-                f"<p>Se verificaron {_number(proof['cases'])} casos de {_number(proof['functions'])} "
-                f"funciones de enteros en {escape(proof['backend'])}. En cada caso coincidieron "
-                f"los {_number(proof['compared_registers'])} registros de propósito general.</p>"
-                '<p class="hint">La prueba cubre funciones sencillas sin llamadas externas. '
-                "La imagen, el sonido y los controles se comprueban en la consola.</p></section>"
+            translation += spanish(
+                "reports",
+                "report.test",
+                _number(proof["cases"]),
+                _number(proof["functions"]),
+                escape(proof["backend"]),
+                _number(proof["compared_registers"]),
             )
     if ready and (shader := shader_summary(data.get("port"))):
         gfd, pixel, vertex = shader
-        figures = _metrics([
-            ("Registros GFD", _number(gfd)),
-            ("Fuentes de píxel", _number(pixel)),
-            ("Fuentes de vértice", _number(vertex)),
-        ])
-        if (native := native_count(data.get("port"))) is not None:
-            figures += _metrics([("Shaders compilados en PC para Switch 2", _number(native))])
-        translation += (
-            f'<section class="panel"><h2>Preparación gráfica en PC</h2>{figures}'
-            '<p class="hint">Un archivo puede contener muchos registros, incluso repetidos. '
-            'La consola reutiliza su caché y compila las fuentes pendientes según el espacio disponible. '
-            'Otros efectos se preparan durante la partida.</p></section>'
+        figures = _metrics(
+            [
+                (spanish("reports", "report.gfd"), _number(gfd)),
+                (spanish("reports", "report.pixel_sources"), _number(pixel)),
+                (spanish("reports", "report.vertex_sources"), _number(vertex)),
+            ]
         )
+        if (native := native_count(data.get("port"))) is not None:
+            figures += _metrics(
+                [(spanish("reports", "report.shaders"), _number(native))]
+            )
+        translation += spanish("reports", "report.preparation", figures)
     if data.get("files_sha256"):
-        overview += '<p><a href="Archivos.sha256">Ver las huellas SHA-256 de los archivos ↗</a></p>'
+        overview += spanish("reports", "report.hashes")
     if modules:
         comparison = (
-            '<p class="hint">La comparación inicial revisa nombres de funciones. '
-            "Algunas pueden ser opcionales. Solo las funciones que CoffeePort identifica como "
-            "pendientes en el resultado de la compilación impiden crear el paquete por ese motivo.</p>"
+            spanish("reports", "report.comparison")
             if any(m.get("hle") for m in modules)
             else ""
         )
         content = comparison + "".join(_module(mod) for mod in modules)
     else:
-        content = '<p class="hint">No se han analizado módulos RPX o RPL en este contenido.</p>'
+        content = spanish("reports", "report.no_match")
     if ready:
-        footer = (
-            "Extrae el ZIP en el PC y combina la carpeta switch con la de la microSD. "
-            "Comprueba el funcionamiento en la consola y conserva el paquete en privado."
-        )
+        footer = spanish("reports", "report.extract")
     elif data.get("kind") == "homebrew":
-        footer = "Puedes consultar los módulos y los archivos extraídos. CoffeePort no empaqueta aplicaciones WUHB como NRO."
+        footer = spanish("reports", "report.keep")
     elif port:
-        footer = "Los resultados de las etapas completadas se conservan en la carpeta del proyecto."
+        footer = spanish("reports", "report.results")
     else:
-        footer = (
-            "Para preparar la instalación, añade el juego en CoffeePort. "
-            "CoffeePort comprobará automáticamente si admite esta edición."
-        )
-    return f"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
-<title>{title} · CoffeePort</title><style>{_STYLE}</style></head>
-<body><main>
-<header><div class="brand"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32">
-<path fill="currentColor" d="M2 28V4H8L24 20V4H30V28H24L8 12V28Z"/></svg>
-CoffeePort<span>Wii U → Switch 2</span></div><a href="manifest.json">Abrir manifest.json ↗</a></header>
-<div class="kicker">{kind}</div><h1>{title}</h1><div class="meta">{meta}</div>
-<ol class="steps" aria-label="Estado del proyecto">{steps}</ol>
-{_port_panel(port, data, project)}
-<div class="panel">{overview}</div>{warnings}{translation}
-<section><h2>Módulos e importaciones</h2>{content}</section>
-<footer>Informe local de CoffeePort · Wii U → Switch 2<br>{footer}</footer>
-</main></body></html>"""
+        footer = spanish("reports", "report.prepare")
+    return spanish(
+        "reports",
+        "report.page",
+        title,
+        _STYLE,
+        kind,
+        title,
+        meta,
+        steps,
+        _port_panel(port, data, project),
+        overview,
+        warnings,
+        translation,
+        content,
+        footer,
+    )

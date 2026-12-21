@@ -9,12 +9,12 @@ The Windows installer includes a portable compiler for people creating ports. Bu
 Run this from the repository root on Windows x64 with Python 3.13. It uses only the standard library. No SDK, console, game, engine kit or network connection is needed.
 
 ```powershell
-py -3.13 -B -S -m unittest tests.test_wua tests.test_sd_layout tests.test_report tests.test_source_checkout tests.test_packaged_guides
+py -3.13 -B -S -m unittest tests.test_wua tests.test_sd_layout tests.test_report tests.test_source_checkout tests.test_packaged_guides tests.test_locales
 ```
 
-The 32 checks cover synthetic archives, SD layout, reporting, packaged guides, the catalog seal, Python logic and portable kit inventory. Do this before installing the development packages.
+The 33 checks cover synthetic archives, SD layout, reporting, packaged guides, the catalog seal, Python logic and portable kit inventory. Do this before installing the development packages.
 
-If a Windows checkout predates the line-ending fix, run `git ls-files --eol core/knowledge_catalog.json`. Both the index and the working file should show LF. If they differ, preserve your edits and test in a fresh clone. Never regenerate the seal just to accept an altered checkout.
+If a Windows checkout predates the line-ending fix, run `git ls-files --eol core/knowledge_catalog.json resources/es/catalog.json`. Both the index and the working file should show LF. If they differ, preserve your edits and test in a fresh clone. Never regenerate the seal just to accept an altered checkout.
 
 ## Desktop environment
 
@@ -35,8 +35,14 @@ The full suite also uses native compilers, reference headers, tool binaries and 
 | `native/src/` | Runtime services, rendering, input, asset loading and metrics |
 | `native/launcher/` | Switch 2 library, settings, session viewer and packaging |
 | `native/shader_host/` | Windows shader translation and compilation helpers |
-| `resources/` | Localized guides for each package and third-party notices |
+| `resources/` | Application translations, package guides and third-party notices |
 | `tools/` and `tests/` | Build tooling, installer sources, checks and regression fixtures |
+
+## Language resources
+
+English is the source language. The Spanish resources for the [desktop](../resources/es/desktop.json), [installer](../resources/es/SetupStrings.cs), [launcher](../resources/es/launcher_ui.inc), [reports](../resources/es/reports.json) and [diagnostics](../resources/es/diagnostics.json) live under `resources/es/`. The [test fixtures](../tests/fixtures/es/expectations.json) keep their own expected values. Older project filenames and session log markers are part of the file format. Keep those literal values intact when revising a translation.
+
+The [change catalog](../core/knowledge_catalog.json) and [Spanish entries](../resources/es/catalog.json) share stable IDs. The release check covers both files. The installer also verifies the message files against the checkout.
 
 ## Prepare the native toolchain
 

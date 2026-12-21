@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from core import presentation, report, shader_prep
 from core import shader_native as sn
+from tests.spanish import ES
 
 
 def source(vs, src):
@@ -140,7 +141,7 @@ class ShaderNative(unittest.TestCase):
         ):
             info = dict(old, native=n, native_bytes=size)
             self.assertIsNone(report.native_count({"shader_sources": info}))
-        for lang, text in (("en", "12 compiled on PC"), ("es", "12 compilados en PC")):
+        for lang, text in (("en", "12 compiled on PC"), ("es", ES["twelve_compiled_on_pc"])):
             out = presentation.short_progress("Shaders · PC 20/20 · DKSH 12", lang)
             self.assertIn(text, out)
             self.assertIn("20/20", out)

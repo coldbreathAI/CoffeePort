@@ -7,6 +7,7 @@ import zlib
 from pathlib import Path
 
 from core import rpx, rpx_memory
+from tests.spanish import ES
 
 
 def image(
@@ -115,13 +116,13 @@ class MemoryPlan(unittest.TestCase):
         for entry in (0x02000001, 0x02000004, 0x10000000):
             with (
                 self.subTest(entry=entry),
-                self.assertRaisesRegex(rpx.RPXError, "Entrada"),
+                self.assertRaisesRegex(rpx.RPXError, ES["entry"]),
             ):
                 self.plan(entry=entry, payload=b"1234567")
 
     def test_sections_may_touch_but_not_overlap(self):
         self.assertEqual(self.plan(extra=[(1, 3, 0x10000200, b"x")]), 0x04000000)
-        with self.assertRaisesRegex(rpx.RPXError, "solapan"):
+        with self.assertRaisesRegex(rpx.RPXError, ES["overlap"]):
             self.plan(extra=[(1, 3, 0x100001FF, b"x")])
 
     def test_compressed_header_must_fit_the_section(self):

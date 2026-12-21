@@ -1,4 +1,4 @@
-"""CoffeePort · Interfaz de escritorio y línea de comandos."""
+"""CoffeePort desktop and command-line interfaces."""
 
 import argparse
 import sys
@@ -26,6 +26,7 @@ def main(args):
         run(args)
         return 0
     from core.identity import port_identity
+    from core.locales import spanish
     from core.pipeline import DEFAULT_OUTPUT
     from core.presentation import missing_note, readable, short_progress, tr
     from core.tasks import run_task
@@ -72,7 +73,7 @@ def main(args):
             print(
                 say(
                     "Keep the log outside all inputs.",
-                    "El registro de salida debe quedar fuera de las entradas.",
+                    spanish("desktop", "log_outside_inputs"),
                 ),
                 file=sys.stderr,
             )
@@ -123,7 +124,7 @@ def main(args):
                     )
                 for item in results:
                     log(
-                        say("Result", "Resultado")
+                        say("Result", spanish("desktop", "result"))
                         + " · "
                         + str(item.get("report", item.get("path", "")))
                     )
@@ -137,17 +138,17 @@ def main(args):
                                 log(
                                     say(
                                         "WUHB inspected. This format supports analysis only. No NRO was created.",
-                                        "WUHB analizado. Este formato solo admite análisis. No se ha generado un NRO.",
+                                        spanish("desktop", "wuhb_inspection_only"),
                                     )
                                 )
                             elif delivery.get("status") == "ready":
                                 log(
-                                    say("Installation", "Instalación")
+                                    say("Installation", spanish("desktop", "installation"))
                                     + " · "
                                     + delivery["zip"]
                                 )
                                 log(
-                                    say("Update", "Actualización")
+                                    say("Update", spanish("desktop", "update"))
                                     + " · "
                                     + delivery["update_zip"]
                                 )

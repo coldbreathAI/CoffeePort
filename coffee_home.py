@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QSizePolicy, QWidget
 
 import coffee_theme as theme
 from core import artwork
+from core.locales import spanish
 from studio import mark, raster
 
 
@@ -30,19 +31,19 @@ def activity_text(window, p, d):
     now = datetime.now()
     minutes = int((now - stamp).total_seconds() // 60)
     if minutes < 0:
-        return stamp.strftime(t("%Y-%m-%d, %H:%M", "%d/%m/%Y, %H:%M"))
+        return stamp.strftime(t("%Y-%m-%d, %H:%M", spanish("desktop", "date_time_format")))
     if minutes == 0:
-        return t("Just now", "Ahora mismo")
+        return t("Just now", spanish("desktop", "just_now"))
     if minutes == 1:
-        return t("1 minute ago", "Hace 1 minuto")
+        return t("1 minute ago", spanish("desktop", "one_minute_ago"))
     if minutes < 60:
-        return t(f"{minutes} minutes ago", f"Hace {minutes} minutos")
+        return t("{minutes} minutes ago", spanish("desktop", "minutes_ago")).format(minutes=minutes)
     days = (now.date() - stamp.date()).days
     if days == 0:
-        return stamp.strftime(t("Today at %H:%M", "Hoy a las %H:%M"))
+        return stamp.strftime(t("Today at %H:%M", spanish("desktop", "today_time_format")))
     if days == 1:
-        return stamp.strftime(t("Yesterday at %H:%M", "Ayer a las %H:%M"))
-    return stamp.strftime(t("%Y-%m-%d, %H:%M", "%d/%m/%Y, %H:%M"))
+        return stamp.strftime(t("Yesterday at %H:%M", spanish("desktop", "yesterday_time_format")))
+    return stamp.strftime(t("%Y-%m-%d, %H:%M", spanish("desktop", "date_time_format")))
 
 
 # No Qt objects on background threads. Widget deletion must never wait for
@@ -159,7 +160,7 @@ class Banner(QWidget):
                 remove,
                 "close",
                 "round",
-                win.t("Remove selection", "Quitar selección"),
+                win.t("Remove selection", spanish("desktop", "remove_selection")),
             )
             line.addWidget(b, 0, Qt.AlignTop | Qt.AlignRight)
         self.refresh_theme()
@@ -189,7 +190,7 @@ class Banner(QWidget):
         )
         self.meta.setText(
             "   ·   ".join(parts)
-            or self.win.t("Ready to build", "Listo para crear el port")
+            or self.win.t("Ready to build", spanish("desktop", "ready_to_build"))
         )
         self.update()
 
@@ -262,7 +263,7 @@ class CoffeeHome(QWidget):
             zone.addWidget(self.illustration)
             self.refresh_theme()
             title = caption(
-                t("Drop a Wii U game here", "Arrastra aquí un juego de Wii U"),
+                t("Drop a Wii U game here", spanish("desktop", "drop_game_prompt")),
                 "section",
             )
             title.setAlignment(Qt.AlignCenter)
@@ -270,7 +271,7 @@ class CoffeeHome(QWidget):
             hint = caption(
                 t(
                     "Game folders, disc images or archives",
-                    "Carpetas de juego, imágenes de disco o archivos comprimidos",
+                    spanish("desktop", "accepted_inputs"),
                 ),
                 "small",
             )
@@ -280,10 +281,10 @@ class CoffeeHome(QWidget):
             buttons = layout(gap=10)
             buttons.addStretch()
             self.file_button = Action(
-                t("Select file", "Elegir archivo"), lambda: win.choose(), "file", "cta"
+                t("Select file", spanish("desktop", "choose_file")), lambda: win.choose(), "file", "cta"
             )
             self.folder_button = Action(
-                t("Select folder", "Elegir carpeta"), lambda: win.choose(True), "folder"
+                t("Select folder", spanish("desktop", "choose_folder")), lambda: win.choose(True), "folder"
             )
             buttons.addWidget(self.file_button)
             buttons.addWidget(self.folder_button)
@@ -294,7 +295,7 @@ class CoffeeHome(QWidget):
         else:
             src = win.pending[0]
             extra = (
-                ("+ " + str(len(win.pending) - 1) + t(" more files", " archivos más"))
+                ("+ " + str(len(win.pending) - 1) + t(" more files", spanish("desktop", "more_files_suffix")))
                 if len(win.pending) > 1
                 else ""
             )
@@ -313,7 +314,7 @@ class CoffeeHome(QWidget):
             self.input_summary.setToolTip(self.drop.toolTip())
             row.addWidget(self.input_summary, 1)
             pick = Action(
-                t("Change game", "Cambiar juego"),
+                t("Change game", spanish("desktop", "change_game")),
                 lambda: win.new_project_menu(pick),
                 "retry",
                 "link",
@@ -321,16 +322,16 @@ class CoffeeHome(QWidget):
             row.addWidget(pick)
             col.addLayout(row)
         settings = layout(v=True, gap=8)
-        settings.addWidget(caption(t("Output folder", "Carpeta de salida"), "item"))
+        settings.addWidget(caption(t("Output folder", spanish("desktop", "output_folder")), "item"))
         row = layout(gap=9)
         self.path = QLineEdit(str(win.destination))
         self.path.setReadOnly(True)
-        self.path.setAccessibleName(t("Output folder", "Carpeta de salida"))
+        self.path.setAccessibleName(t("Output folder", spanish("desktop", "output_folder")))
         self.path.setToolTip(str(win.destination))
         self.path.setCursorPosition(0)
         row.addWidget(self.path, 1)
         self.browse = Action(
-            t("Browse", "Cambiar"), win.change_destination, "folder-open"
+            t("Browse", spanish("desktop", "browse")), win.change_destination, "folder-open"
         )
         row.addWidget(self.browse)
         settings.addLayout(row)
@@ -351,21 +352,21 @@ class CoffeeHome(QWidget):
             return edit
 
         self.author = field(
-            t("Author", "Autor"),
+            t("Author", spanish("desktop", "author")),
             "CoffeePort",
             win.author,
             lambda s: setattr(win, "author", s),
         )
         self.version = field(
-            t("Port version", "Versión del port"),
-            t("Automatic", "Automática"),
+            t("Port version", spanish("desktop", "port_version")),
+            t("Automatic", spanish("desktop", "automatic_version")),
             win.version,
             lambda s: setattr(win, "version", s),
         )
         self.version.setToolTip(
             t(
                 "Up to 15 letters, digits, dots, dashes or underscores.",
-                "Hasta 15 letras, números, puntos, guiones o guiones bajos.",
+                spanish("desktop", "version_constraints"),
             )
         )
         col.addLayout(fields)
@@ -374,7 +375,7 @@ class CoffeeHome(QWidget):
         foot = layout(gap=10)
         if projects:
             self.open_button = Action(
-                t("Last project", "Último proyecto"),
+                t("Last project", spanish("desktop", "last_project")),
                 self.open_project,
                 "history",
                 "link",
@@ -385,14 +386,14 @@ class CoffeeHome(QWidget):
             self.open_button = win.header.main
             foot.addWidget(
                 caption(
-                    t("ZIP packages for microSD", "Paquetes ZIP para microSD"), "small"
+                    t("ZIP packages for microSD", spanish("desktop", "microsd_packages")), "small"
                 )
             )
         foot.addStretch()
         self.create = Action(
-            t("Rebuild", "Recompilar")
+            t("Rebuild", spanish("desktop", "rebuild"))
             if win.pending and win.pending_mode == "rebuild"
-            else t("Create port", "Crear port"),
+            else t("Create port", spanish("desktop", "create_port")),
             win.build_pending,
             "hammer",
             "cta",
@@ -400,7 +401,7 @@ class CoffeeHome(QWidget):
         self.create.setFixedSize(152, 41)
         self.create.setEnabled(bool(win.pending))
         if not win.pending:
-            self.create.setToolTip(t("Select a game first", "Elige un juego primero"))
+            self.create.setToolTip(t("Select a game first", spanish("desktop", "select_game_first")))
         foot.addWidget(self.create)
         col.addLayout(foot)
 

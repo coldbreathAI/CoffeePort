@@ -11,6 +11,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.locales import spanish
+
 # These formats can be read from one logical byte stream. Native RAR volumes
 # and spanned ZIPs instead need the original names and their decoder's index.
 RAW_EXTENSIONS = (
@@ -106,9 +108,9 @@ class _Parts(io.RawIOBase):
         elif whence == os.SEEK_CUR:
             offset += self.offset
         elif whence != os.SEEK_SET:
-            raise ValueError("Referencia de lectura no válida.")
+            raise ValueError(spanish("diagnostics", "volumes.invalid_reference"))
         if offset < 0:
-            raise OSError("Posición de lectura anterior al primer volumen.")
+            raise OSError(spanish("diagnostics", "volumes.invalid_position"))
         self.offset = offset
         return offset
 
@@ -126,7 +128,9 @@ class _Parts(io.RawIOBase):
             self.stream.seek(pos)
         n = self.stream.readinto(memoryview(buf)[: self.start[index + 1] - self.offset])
         if not n:
-            raise OSError(f"Lectura incompleta en {self.parts[index].name}.")
+            raise OSError(
+                spanish("diagnostics", "volumes.short_read", self.parts[index].name)
+            )
         self.offset += n
         return n
 
@@ -137,7 +141,7 @@ def _check(path):
         or getattr(path, "is_junction", lambda: False)()
         or not path.is_file()
     ):
-        raise ValueError(f"El volumen {path.name} no es un archivo normal.")
+        raise ValueError(spanish("diagnostics", "volumes.volume_error", path.name))
 
 
 def _members(path, pattern, start, *, allow_zero=False):
@@ -150,7 +154,7 @@ def _members(path, pattern, start, *, allow_zero=False):
         k = int(m[1])
         if k in numbers:
             raise ValueError(
-                f"Numeración duplicada entre {numbers[k].name} y {f.name}."
+                spanish("diagnostics", "volumes.numbering", numbers[k].name, f.name)
             )
         numbers[k] = f
     if not numbers:
@@ -158,15 +162,17 @@ def _members(path, pattern, start, *, allow_zero=False):
     if 0 in numbers and allow_zero:
         start = 0
     if start not in numbers:
-        raise ValueError(
-            f"Falta la primera parte de {path.name}. Reúne todos los volúmenes en la misma carpeta."
-        )
+        raise ValueError(spanish("diagnostics", "volumes.missing_part", path.name))
     result = []
     for expected, k in enumerate(sorted(numbers), start):
         if k != expected:
-            raise ValueError(f"Falta la parte {expected} del conjunto {path.name}.")
+            raise ValueError(
+                spanish("diagnostics", "volumes.missing_volume", expected, path.name)
+            )
         if not numbers[k].stat().st_size:
-            raise ValueError(f"El volumen {numbers[k].name} está vacío.")
+            raise ValueError(
+                spanish("diagnostics", "volumes.invalid_volume", numbers[k].name)
+            )
         result.append(numbers[k])
     return tuple(result)
 
@@ -213,7 +219,7 @@ def identify(path):
             ]
             if len(heads) != 1:
                 raise ValueError(
-                    f"Se necesita un único {m[1] + ext} junto a los demás volúmenes."
+                    spanish("diagnostics", "volumes.required_part", m[1] + ext)
                 )
             head = heads[0]
             _check(head)
@@ -227,7 +233,7 @@ def identify(path):
     elif m := _BARE.fullmatch(name):
         logical = m[1][:-1]
         if logical in ("", ".", ".."):
-            raise ValueError(f"El volumen {name} no tiene un nombre de archivo válido.")
+            raise ValueError(spanish("diagnostics", "volumes.bad_volume", name))
         pattern = re.compile(re.escape(m[1]) + r"(\d{3})", re.IGNORECASE)
     else:
         return Volumes(path, path, (path,))

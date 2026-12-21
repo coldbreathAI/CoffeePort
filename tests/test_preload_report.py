@@ -4,6 +4,7 @@ import io
 import unittest
 
 from core import session_report
+from tests.spanish import ES
 
 _HEADER = "[nexo] Wii U 0005000011111111 v0, Nexo 0.4.8, build Test\n"
 _SAMPLE = (
@@ -28,7 +29,7 @@ class PlaybackDetails(unittest.TestCase):
         self.assertFalse(session.get("gpu", {}).get("queue_fault"))
         for lang, words in (
             ("en", ("17 completed", "5 with visible samples")),
-            ("es", ("17 completadas", "5 con muestras visibles")),
+            ("es", (ES["seventeen_completed"], ES["five_visible_samples"])),
         ):
             out = str(session_report.graphics_fields(session, lang))
             for word in (*words, "103 bytes", "22 bytes"):

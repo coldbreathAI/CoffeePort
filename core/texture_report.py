@@ -2,6 +2,8 @@
 
 import re
 
+from core.locales import spanish
+
 _LEGACY = re.compile(
     r"\[dk\] upload staging: frame ([1-9][0-9]{0,19}) needs more than the "
     r"([1-9][0-9]{0,3}) MiB ring; a one-off ([1-9][0-9]{0,6}) KiB block"
@@ -21,15 +23,18 @@ _SUBMITTED = re.compile(
 DRIVER_ABORT = re.compile(r"\[gpu\] driver abort result=([1-9])")
 _MESSAGES = (
     ("", ""),
-    ("Unspecified failure", "Fallo sin especificar"),
-    ("Timeout", "Tiempo de espera agotado"),
-    ("Out of memory", "Memoria insuficiente"),
-    ("Operation not implemented", "Operación sin implementar"),
-    ("Misaligned size", "Tamaño mal alineado"),
-    ("Misaligned data", "Datos mal alineados"),
-    ("Invalid input", "Entrada no válida"),
-    ("Invalid flags", "Indicadores no válidos"),
-    ("Invalid state", "Estado no válido"),
+    ("Unspecified failure", spanish("reports", "texture_report.unspecified_failure")),
+    ("Timeout", spanish("reports", "texture_report.timeout")),
+    ("Out of memory", spanish("reports", "texture_report.out_memory")),
+    (
+        "Operation not implemented",
+        spanish("reports", "texture_report.operation_not_implemented"),
+    ),
+    ("Misaligned size", spanish("reports", "texture_report.misaligned_size")),
+    ("Misaligned data", spanish("reports", "texture_report.misaligned_data")),
+    ("Invalid input", spanish("reports", "texture_report.invalid_input")),
+    ("Invalid flags", spanish("reports", "texture_report.invalid_flags")),
+    ("Invalid state", spanish("reports", "texture_report.invalid_state")),
 )
 
 
@@ -71,38 +76,72 @@ def fields(session, lang):
     result = (session.get("gpu") or {}).get("driver_abort")
     if type(result) is int and 0 < result < len(_MESSAGES):
         yield (
-            t("Graphics driver abort", "Cierre del controlador gráfico"),
+            t(
+                "Graphics driver abort",
+                spanish("reports", "texture_report.graphics_driver_abort"),
+            ),
             f"DkResult {result} · " + t(*_MESSAGES[result]),
         )
     if out.get("attempts"):
         yield (
-            t("Texture upload overflow", "Carga de texturas por encima de la reserva"),
+            t(
+                "Texture upload overflow",
+                spanish("reports", "texture_report.texture_upload_overflow"),
+            ),
             t(
                 f"Frame {out['frame']} · {out['ring']} MiB buffer · at least {out['attempts']} extra requests ({out['kib']} KiB recorded)",
-                f"Fotograma {out['frame']} · reserva de {out['ring']} MiB · al menos {out['attempts']} peticiones adicionales ({out['kib']} KiB registrados)",
+                spanish(
+                    "reports",
+                    "texture_report.frame_mib_buffer_least_extra",
+                    out["frame"],
+                    out["ring"],
+                    out["attempts"],
+                    out["kib"],
+                ),
             ),
         )
     if item := out.get("submitted"):
         yield (
             t(
                 "Extra texture uploads submitted",
-                "Cargas adicionales de texturas enviadas",
+                spanish("reports", "texture_report.extra_texture_uploads_submitted"),
             ),
             t(
                 f"Frame {item['frame']} · {item['bytes']} bytes in {item['slices']} transfers · {item['pages']} pages, {item['reused']} reused",
-                f"Fotograma {item['frame']} · {item['bytes']} bytes en {item['slices']} transferencias · {item['pages']} bloques · reutilizados {item['reused']}",
+                spanish(
+                    "reports",
+                    "texture_report.frame_bytes_transfers_pages_4",
+                    item["frame"],
+                    item["bytes"],
+                    item["slices"],
+                    item["pages"],
+                    item["reused"],
+                ),
             ),
         )
     if item := out.get("request"):
         yield (
-            t("Last upload page requested", "Último bloque solicitado para texturas"),
+            t(
+                "Last upload page requested",
+                spanish("reports", "texture_report.last_upload_page_requested"),
+            ),
             t(
                 f"Frame {item['frame']} · page {item['number']} · {item['kib']} KiB",
-                f"Fotograma {item['frame']} · bloque {item['number']} · {item['kib']} KiB",
+                spanish(
+                    "reports",
+                    "texture_report.frame_page_kib",
+                    item["frame"],
+                    item["number"],
+                    item["kib"],
+                ),
             ),
         )
     if item := out.get("failed"):
         yield (
-            t("Upload allocation failed", "Falló la reserva para texturas"),
-            t("Frame ", "Fotograma ") + f"{item['frame']} · {item['kib']} KiB",
+            t(
+                "Upload allocation failed",
+                spanish("reports", "texture_report.upload_allocation_failed"),
+            ),
+            t("Frame ", spanish("reports", "texture_report.frame"))
+            + f"{item['frame']} · {item['kib']} KiB",
         )

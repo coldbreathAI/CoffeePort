@@ -31,7 +31,7 @@ assert 'nexo' not in guide.lower()
 artwork = {
     'artwork/NOTICE.txt': guides / 'artwork/NOTICE.txt',
     'artwork/COPYING': guides / 'artwork/COPYING',
-    'artwork/CoffeePort.svg': project / 'coffee_assets/marca/CoffeePort.svg',
+    'artwork/CoffeePort.svg': project / 'coffee_assets/brand/CoffeePort.svg',
 }
 for source in artwork.values():
     if not source.is_file() or not source.stat().st_size:

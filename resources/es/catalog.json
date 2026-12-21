@@ -1,0 +1,566 @@
+{
+  "schema": 2,
+  "labels": {
+    "included": "Incluido en el motor",
+    "matched": "Coincidencias en informes previos",
+    "repeated": "Reapareció tras la corrección · requiere revisión"
+  },
+  "entries": {
+    "branch_02836388": {
+      "title": "Cierre en el primer nivel de Mario + Luigi U",
+      "detail": "El traductor reconoce los 16 destinos de una tabla de saltos que leía de forma incompleta. El diagnóstico exige la edición europea v0 y la dirección de retorno correspondiente."
+    },
+    "light_map": {
+      "title": "Personajes apagados en Mario + Luigi U",
+      "detail": "El motor copia las texturas de iluminación GX2 0x823 como datos de color en coma flotante. Antes las confundía con datos de profundidad y omitía las copias."
+    },
+    "map_loading": {
+      "title": "Carga del mapa de Mario + Luigi U",
+      "detail": "La lectura rápida de texto solo se activa cuando las rutinas traducidas coinciden con la versión comprobada. Si el código cambia, se conservan los bucles originales."
+    },
+    "texture_reuse": {
+      "title": "Transferencias repetidas del fondo",
+      "detail": "El motor comprueba la textura de solo lectura completa antes de reutilizarla. Si cambia, vuelve a enviarla a la GPU. Excluye las superficies compartidas y los destinos de dibujo."
+    },
+    "erreula_dynamic": {
+      "title": "Cierre al abrir el visor de errores de Wii U",
+      "detail": "El motor incluye la función del visor de errores que el juego solicita al arrancar. El registro debe identificar esa función ausente y la llamada fallida antes del primer fotograma."
+    },
+    "dynamic_services": {
+      "title": "Servicios solicitados durante la partida",
+      "detail": "CoffeePort comprueba que las funciones del visor de errores y del teclado estén registradas aunque el juego las pida después de arrancar. Si falta una biblioteca necesaria, detiene la compilación."
+    },
+    "offline_video": {
+      "title": "Cinemáticas en H.264",
+      "detail": "El motor decodifica localmente vídeo H.264 progresivo de 8 bits compatible y entrega los fotogramas en el formato que espera el juego. Puede reordenarlos cuando la reproducción usa un búfer."
+    },
+    "save_operations": {
+      "title": "Carpetas de guardado y operaciones de archivo",
+      "detail": "El motor procesa solicitudes de archivo en segundo plano e informa del espacio libre para guardar. Cada título tiene su carpeta de partidas. Una escritura correcta por sí sola no confirma un guardado completo."
+    },
+    "audio_voices": {
+      "title": "Mezcla y efectos de sonido",
+      "detail": "El mezclador gestiona las notificaciones de cada fuente de sonido y la salida multicanal a 32 y 48 kHz. Los efectos de ambiente reproducen la reverberación de forma aproximada."
+    },
+    "gamepad_mapping": {
+      "title": "Controles de GamePad y mando Pro",
+      "detail": "CoffeePort comprueba los servicios de mando que usa el juego. En títulos compatibles se puede elegir el mando Pro o mostrar el GamePad en la misma pantalla con control táctil o por puntero."
+    },
+    "shader_prep": {
+      "title": "Preparación de shaders antes de jugar",
+      "detail": "CoffeePort incluye los shaders compatibles del juego. La consola puede compilar los pendientes antes de jugar y reutilizar la caché de cada título. Los efectos nuevos aún pueden causar pausas."
+    },
+    "shader_pairs": {
+      "title": "Efectos nuevos durante la partida",
+      "detail": "Cuando las dos etapas de un shader son nuevas, el motor las pone en cola juntas y espera a que ambas terminen antes de dibujar. Solo reutiliza una variante preparada si coincide su clave."
+    },
+    "texture_binding": {
+      "title": "Consultas de textura sin muestreador",
+      "detail": "El motor gráfico enlaza la textura aunque el shader solo consulte sus propiedades y no indique un muestreador."
+    },
+    "gpu_limits": {
+      "title": "Memoria de la GPU y comprobación de shaders",
+      "detail": "La cola gráfica dispone de más memoria temporal. El motor comprueba los shaders compilados y los límites de recursos antes de usarlos. Determinar la causa de un cierre de la GPU requiere pruebas adicionales."
+    },
+    "gpu_diagnostics": {
+      "title": "Fallos gráficos y pausas por shaders",
+      "detail": "El informe distingue el tiempo dedicado a shaders, los fallos de la cola gráfica y las interrupciones del renderizado. Una pausa larga por sí sola no permite atribuirle un cierre."
+    },
+    "game_data": {
+      "title": "Archivos ausentes o datos de otra edición",
+      "detail": "Si el registro indica que falta el ejecutable del juego o que no coincide, CoffeePort busca una instalación completa verificada de la misma edición. Una actualización por sí sola no recupera los archivos del juego."
+    },
+    "jump_tables": {
+      "title": "Saltos indirectos en el código traducido",
+      "detail": "El traductor comprueba cómo calcula y usa el juego la dirección de una tabla de saltos, incluso con instrucciones separadas. Conserva las llamadas a funciones independientes."
+    },
+    "jump_context": {
+      "title": "Retorno a un punto de ejecución guardado",
+      "detail": "El traductor identifica parejas compatibles de setjmp y longjmp. Solo retoma la llamada original si la pila y la dirección de retorno guardadas coinciden con una llamada activa."
+    },
+    "rpx_memory": {
+      "title": "Memoria para ejecutables grandes",
+      "detail": "CoffeePort calcula la memoria a partir de las secciones descomprimidas del programa y comprueba que no se solapen. Reserva espacio para que el juego pueda solicitar memoria durante la ejecución."
+    },
+    "rpx_symbols": {
+      "title": "Tablas de símbolos grandes",
+      "detail": "Los nombres de depuración repetidos podían agotar el espacio disponible. El traductor conserva los nombres necesarios para resolver llamadas y comprueba el tamaño y la estructura de cada entrada."
+    },
+    "rpx_imports": {
+      "title": "Funciones sin usar marcadas como ausentes",
+      "detail": "El análisis y la traducción usan las mismas referencias para identificar las funciones necesarias. Solo se descarta una declaración sin uso cuando el ejecutable permite comprobarlo."
+    },
+    "rpl_exports": {
+      "title": "Bibliotecas del sistema adicionales",
+      "detail": "CoffeePort reconoce tablas de exportación RPL comprimidas o con relleno. Solo puede sustituir la biblioteca del visor de errores o del teclado cuando el motor ofrece todas las funciones necesarias."
+    },
+    "build_diagnostics": {
+      "title": "Errores de compilación y servicios ausentes",
+      "detail": "El informe distingue un fallo de traducción de la falta de servicios de Wii U. Enumera las funciones pendientes y diferencia una biblioteca ARM64 intermedia de un port instalable."
+    },
+    "split_archives": {
+      "title": "Archivos divididos y tareas duplicadas",
+      "detail": "CoffeePort agrupa las partes de un mismo archivo en una sola importación y comprueba la secuencia. Si falta una parte, hay que recuperarla antes de extraerlo."
+    },
+    "import_recovery": {
+      "title": "Archivos de conversión dañados",
+      "detail": "Si una conversión guardada falla en una comprobación de integridad conocida, CoffeePort puede repetirla una vez en otra revisión. Conserva el proyecto anterior y evita repetir indefinidamente los fallos desconocidos."
+    },
+    "batch_recovery": {
+      "title": "Proyectos incompletos en un lote",
+      "detail": "CoffeePort aísla las traducciones guardadas que no superan las comprobaciones. Así puede seguir procesando los demás juegos del lote aunque haya un proyecto dañado."
+    },
+    "safe_export": {
+      "title": "Exportaciones interrumpidas",
+      "detail": "CoffeePort comprueba los paquetes antes de completar la exportación. Si falta espacio en el destino o un archivo no supera la validación, se conserva la entrega anterior."
+    },
+    "artwork_selection": {
+      "title": "Descargas de imágenes tardías",
+      "detail": "Las imágenes se cargan en segundo plano. Si cambia la selección, CoffeePort descarta la respuesta anterior para que no sustituya las imágenes del nuevo juego."
+    },
+    "session_evidence": {
+      "title": "Registros incompletos o mezclados",
+      "detail": "CoffeePort omite archivos que mezclan varios arranques. Comprueba los errores de GPU y de preparación de shaders antes de interpretar una salida normal como indicio de mejora."
+    },
+    "repeat_guard": {
+      "title": "Fallos que reaparecen tras actualizar",
+      "detail": "Si una corrección falla de nuevo en el mismo ejecutable, CoffeePort recuerda la incidencia aunque importes los registros por separado. Vuelve a evaluar los informes cuando cambian las reglas instaladas."
+    },
+    "retry_build": {
+      "title": "Revisión de funciones pendientes de Wii U",
+      "detail": "CoffeePort contrasta los informes de compilación con el motor instalado. Si ya incluye todas las funciones que faltaban y acepta el ejecutable, puedes reintentar el proyecto desde la biblioteca."
+    },
+    "rpl_session_binding": {
+      "title": "Identificación de juegos con bibliotecas adicionales",
+      "detail": "CoffeePort distingue el ejecutable RPX de las bibliotecas RPL. Si hay varios ejecutables, comprueba cuál es el principal antes de asociar una sesión al proyecto."
+    },
+    "vertex_commands": {
+      "title": "Cierre al preparar los datos de vértices",
+      "detail": "El motor envía los búferes de vértices de uno en uno para respetar el espacio de cada orden. La reparación exige el error concreto de tamaño de vértices y el cierre del hilo gráfico en una versión afectada. Falta confirmar el resultado en consola."
+    },
+    "boot_files": {
+      "title": "Arranque automático y verificación de archivos",
+      "detail": "Una barra muestra el avance de los shaders y el archivo que se está leyendo. La primera comprobación completa lee los archivos del índice. Pulsa B para omitir el resto o mantén X al abrir para repetir la comprobación."
+    },
+    "shader_usage": {
+      "title": "Uso de shaders nuevos y en caché",
+      "detail": "El registro distingue los shaders nuevos que se utilizaron de los ya disponibles en caché. Separa el tiempo transcurrido del trabajo acumulado de los hilos. Si falla una predicción, se puede reintentar con los datos del juego."
+    },
+    "vertex_defaults": {
+      "title": "Shaders de vértices y coordenadas de pantalla",
+      "detail": "El traductor usa la misma transformación inicial de pantalla que GX2. La consola aprovecha una predicción cuando coincide con el dibujo real. Las otras variantes se compilan cuando hacen falta."
+    },
+    "gpu_boot_report": {
+      "title": "Fallos gráficos e informes de arranque",
+      "detail": "Comprueba la versión y el error concreto de GPU antes de ofrecer una actualización. Informa por separado de la lectura de archivos, la compilación y el uso de shaders. Una lectura interrumpida no confirma el estado del juego."
+    },
+    "zip_progress": {
+      "title": "Contadores completos del ZIP",
+      "detail": "El progreso se calcula por bytes en cada etapa de empaquetado y exportación. Cada archivo se cuenta al terminar su escritura o comprobación. El recuento final incluye los archivos pequeños del final."
+    },
+    "texture_mip_layout": {
+      "title": "Detalle de las texturas a distancia",
+      "detail": "El motor lee cada nivel de detalle desde su dirección correcta. Cuando un juego reutiliza memoria con otra distribución, vuelve a calcular la posición de los píxeles."
+    },
+    "gpu_query_results": {
+      "title": "Visibilidad de objetos",
+      "detail": "El juego recibe los resultados de visibilidad al alcanzarse la marca de tiempo de la GPU que le corresponde. Los objetos que quedan detrás de una pared pueden seguir ocultándose."
+    },
+    "shader_program_identity": {
+      "title": "Cambios de shader en la misma dirección",
+      "detail": "La primera consulta de cada fotograma comprueba el shader completo. Así distingue efectos que ocupan el mismo espacio y solo difieren en unas pocas instrucciones."
+    },
+    "adaptive_content": {
+      "title": "Precarga según la memoria y el uso",
+      "detail": "Si la carpeta content cabe en la memoria reservada, se conserva entera en RAM. Se usa como máximo un cuarto de la memoria disponible, con un límite de 1,5 GiB y dejando 2 GiB libres. En juegos grandes, al salir normalmente se registra el uso por índice para priorizar los recursos leídos en la siguiente apertura."
+    },
+    "playback_counters": {
+      "title": "Lecturas de memoria y visibilidad",
+      "detail": "Con un registro compatible, Diagnóstico indica cuánto contenido se leyó desde la RAM y desde la tarjeta durante la partida. El motor automático también informa de las consultas de visibilidad. Una consulta sin muestras visibles puede ser normal."
+    },
+    "volume_color": {
+      "title": "Tablas de color tridimensionales",
+      "detail": "Cuando los datos del shader indican que se usa una textura de volumen, CoffeePort prepara el shader de píxeles con sus tres coordenadas. El juego todavía puede pedir otras variantes durante la partida."
+    },
+    "scene_occlusion": {
+      "title": "Visibilidad del escenario en Epic Mickey 2",
+      "detail": "La edición europea v0 verificada conserva la ruta de dibujo sin los dos filtros de ocultación de objetos al cambiar de zona. Se mantiene la prueba de profundidad. Dibujar más objetos puede reducir los FPS. Las demás ediciones conservan sus ajustes."
+    },
+    "query_publish": {
+      "title": "Resultados de visibilidad antes de cambiar de fotograma",
+      "detail": "El motor entrega resultados completados durante el bucle principal sin forzar esperas. Si el juego reutiliza el mismo espacio de memoria, se descartan los informes pendientes anteriores."
+    },
+    "depth_tracking": {
+      "title": "Pruebas de profundidad de solo lectura",
+      "detail": "Un material que solo lee la profundidad ya no hace que una imagen antigua tenga prioridad sobre otra más reciente que comparte su memoria. Las escrituras de profundidad y esténcil se siguen registrando."
+    },
+    "scene_report": {
+      "title": "Diagnóstico de visibilidad del escenario",
+      "detail": "El informe distingue los resultados que completó la GPU de los que leyó el juego e identifica qué filtros de objetos omitió el motor. Un resultado a cero por sí solo no demuestra un error."
+    },
+    "float_depth_alias": {
+      "title": "Imagen más reciente al compartir memoria de color y profundidad",
+      "detail": "Cuando la GPU alterna escrituras de color R32 y profundidad D32 en la misma imagen de un nivel, la lectura usa la escritura más reciente. Se conservan las reglas anteriores para formatos, tamaños o números de capas distintos."
+    },
+    "texture_upload_pages": {
+      "title": "Transferencias de texturas en cambios de zona",
+      "detail": "Se preparan todos los niveles de cada textura antes del envío. Las cargas que superan la reserva inicial comparten bloques de memoria que solo se reutilizan cuando la GPU termina de leerlos."
+    },
+    "texture_residency": {
+      "title": "Memoria de texturas durante cargas intensas",
+      "detail": "Si hay memoria de sobra, el motor puede ampliar la reserva de imágenes hasta 320 MiB antes de retirar texturas poco usadas. Esta ampliación anticipada deja al menos 2 GiB para otras tareas. Si no cabe, se conserva la estrategia anterior."
+    },
+    "driver_abort_result": {
+      "title": "Códigos de cierre del controlador gráfico",
+      "detail": "Se guarda el código numérico antes de que el controlador cierre el programa cuando se detecta este tipo de error. Si falta el aviso, el registro podría estar incompleto."
+    },
+    "texture_transfer_diagnostics": {
+      "title": "Diagnóstico de transferencia de texturas",
+      "detail": "Los informes distinguen las transferencias, los fallos de reserva y los cierres del controlador. Las peticiones individuales de versiones anteriores indican cuántos intentos se registraron y no bastan para determinar la causa de un cierre."
+    },
+    "arm64_optimization": {
+      "title": "Compilación ARM64 optimizada",
+      "detail": "Las unidades generadas y las adaptadas al enlazar usan la misma optimización, alineación y aritmética. CoffeePort verifica la biblioteca y vuelve a compilarla si cambian los ajustes."
+    },
+    "tail_call_cache": {
+      "title": "Caché de saltos indirectos",
+      "detail": "Cuando hay soporte, los saltos indirectos conservan dos destinos recientes del juego. El compilador trabaja en una copia temporal y respeta las llamadas al sistema."
+    },
+    "embedded_shader_banks": {
+      "title": "Programas gráficos integrados en archivos",
+      "detail": "CoffeePort detecta y valida registros de shaders dentro de otros archivos. La consola puede compilar las fuentes seleccionadas antes del primer escenario."
+    },
+    "compressed_shader_banks": {
+      "title": "Paquetes comprimidos de shaders",
+      "detail": "Lee paquetes compatibles de Unreal con bloques LZO. Se priorizan los programas frecuentes dentro del espacio de arranque. Los demás estados gráficos se compilan al jugar."
+    },
+    "worker_restart": {
+      "title": "Reutilización de hilos de trabajo",
+      "detail": "Arranca hilos de trabajo ya creados con la función y los argumentos nuevos. El juego también puede consultar el nombre del hilo y su afinidad de procesador."
+    },
+    "atomic_reads": {
+      "title": "Contadores compartidos de 64 bits",
+      "detail": "La lectura atómica recupera el valor de 64 bits en el orden de bytes de Wii U mientras otro hilo lo actualiza."
+    },
+    "broadcast_events": {
+      "title": "Aviso a todos los hilos en espera",
+      "detail": "Todos los hilos que ya esperaban reciben el evento colectivo aunque se restablezca de inmediato."
+    },
+    "storage_results": {
+      "title": "Errores de almacenamiento por operación",
+      "detail": "Cada lectura y escritura conserva los errores de medio o espacio para que el juego pueda consultarlos cuando recibe el aviso de finalización."
+    },
+    "dma_surface_sync": {
+      "title": "Transferencias DMA y sincronización con la GPU",
+      "detail": "Las transferencias respetan el orden de bytes, los solapamientos y los semáforos de la GPU. El paso de fila de cada textura se calcula para el nivel de detalle solicitado."
+    },
+    "offline_catalog": {
+      "title": "Cuenta local y estado sin conexión",
+      "detail": "Ofrece una identidad local para las partidas y un catálogo vacío de complementos. Las funciones en línea indican que el servicio no está disponible. No se envían mensajes."
+    },
+    "gamepad_motion": {
+      "title": "Movimiento del mando en modo GamePad",
+      "detail": "Lee sensores físicos compatibles, filtra muestras repetidas y admite la calibración de orientación y sticks solicitada por el juego. El historial de botones admite los dos modos de lectura."
+    },
+    "startup_source_report": {
+      "title": "Recuento de shaders en el informe del port",
+      "detail": "El informe distingue los registros GFD encontrados en PC y las fuentes de píxel y vértice incluidas en el ejecutable. La consola registra la compilación real de GPU."
+    },
+    "worker_stack_release": {
+      "title": "Liberación de memoria al terminar un hilo",
+      "detail": "Recoge los hilos terminados en Switch 2 para reutilizar la memoria de sus pilas. El juego conserva el resultado de finalización del hilo."
+    },
+    "queued_suspend": {
+      "title": "Suspensión de hilos en espera de procesador",
+      "detail": "La orden de suspensión se conserva al cambiar de hilo. El hilo suspendido deja libre el núcleo para que otro pueda reanudarlo."
+    },
+    "streamed_texture_regions": {
+      "title": "Carga de texturas por etapas",
+      "detail": "Los juegos pueden cargar los niveles pequeños antes de la imagen principal. CoffeePort conserva cada zona de memoria válida y la comprueba por separado antes de usarla."
+    },
+    "streamed_texture_upload": {
+      "title": "Lectura de texturas parcialmente cargadas",
+      "detail": "Si la imagen principal aún no está disponible, se comprueban y transfieren los niveles pequeños. La GPU los lee en sus posiciones originales."
+    },
+    "event_deadline_ns": {
+      "title": "Tiempos de espera de eventos",
+      "detail": "Las esperas de eventos usan los nanosegundos solicitados por el juego para evitar pausas demasiado largas entre tareas."
+    },
+    "worker_burst_reuse": {
+      "title": "Tareas repetidas",
+      "detail": "Cuando un juego repite una tarea, puede reutilizar el hilo de la consola. Se conservan como máximo tres hilos inactivos durante 150 ms."
+    },
+    "startup_worker_diagnostics": {
+      "title": "Arranque tras preparar los shaders",
+      "detail": "Los informes distinguen la preparación de shaders, las ráfagas de trabajo antes del primer fotograma y los errores confirmados al crear hilos. Una pausa aislada no identifica la causa de un cierre."
+    },
+    "t239_pc_cache": {
+      "title": "Compilar shaders de Switch 2 en el PC",
+      "detail": "El ejecutable incluye programas gráficos compatibles con T239. La consola utiliza primero su caché y puede compilar las variantes que falten al jugar."
+    },
+    "t239_build_counts": {
+      "title": "Resultados de la compilación de shaders",
+      "detail": "El progreso y los informes indican cuántos programas ha compilado el PC para Switch 2. Las fuentes se cuentan por separado."
+    },
+    "ax_mixer_reuse": {
+      "title": "Reutilizar el mezclador de audio",
+      "detail": "Cuando un juego reinicia su servicio de sonido, CoffeePort reutiliza el hilo y los búferes del mezclador y descarta las llamadas de la sesión anterior."
+    },
+    "gpu_copy_batches": {
+      "title": "Gestionar ráfagas de transferencias gráficas",
+      "detail": "Las secuencias largas de copias se envían en grupos entre operaciones completas sin esperar al final del fotograma."
+    },
+    "thread_snapshot_bounds": {
+      "title": "Recoger información de hilos durante bloqueos",
+      "detail": "Al registrar un bloqueo, el diagnóstico omite las zonas de la pila que no se pueden leer y las colas ocupadas."
+    },
+    "guest_mutex_state": {
+      "title": "Mantener los contadores de bloqueo visibles para el juego",
+      "detail": "El juego puede leer qué hilo posee un bloqueo y cuántas veces lo ha adquirido. Esto permite que la reproducción de vídeo libere recursos compartidos y avance al menú."
+    },
+    "exit_event_flush": {
+      "title": "Conservar el final del registro",
+      "detail": "En un cierre controlado queda registrado si el juego pidió salir, si terminó su hilo principal o si la consola detuvo la sesión. Los mensajes pendientes se escriben antes de salir."
+    },
+    "exit_report": {
+      "title": "Explicar los finales de sesión",
+      "detail": "El diagnóstico distingue una salida solicitada por el juego de un cierre de la consola. Un registro incompleto o la vuelta al lanzador no confirman que el problema se haya resuelto."
+    },
+    "rpx_preinit": {
+      "title": "Inicio del programa e inicialización de memoria",
+      "detail": "Cuando el ejecutable incluye __preinit_user, el hilo principal la ejecuta una vez antes de iniciar el juego. Puede cambiar los identificadores de memoria MEM1, de primer plano y MEM2."
+    },
+    "preinit_discovery": {
+      "title": "Conservar la función de inicio al traducir",
+      "detail": "El traductor incluye la función de inicio aunque el juego nunca la llame directamente. Solo se reutiliza el código anterior si la tabla contiene esa función."
+    },
+    "preinit_completion": {
+      "title": "Cierre al completar una lectura",
+      "detail": "Identifica una firma concreta de cierre en una versión anterior. Al ejecutar la inicialización del programa se evita que los datos de los hilos sobrescriban los avisos de lectura."
+    },
+    "guest_message_buffers": {
+      "title": "Colas de mensajes en la memoria del juego",
+      "detail": "El envío, la recepción y la consulta usan el búfer indicado por el juego. Los hilos pueden consultar la cantidad, el orden y la posición de los mensajes."
+    },
+    "async_command_blocks": {
+      "title": "Lecturas asíncronas y reutilización de comandos",
+      "detail": "Protege los bloques pendientes y publica el resultado antes de que el juego pueda reutilizarlos en el aviso de finalización. Admite lecturas en cola, posición e información del archivo."
+    },
+    "branch_abort_origin": {
+      "title": "Identificar el fallo inicial de un cierre",
+      "detail": "Distingue una llamada fallida y el registro del hilo afectado de un aviso genérico posterior del controlador gráfico."
+    },
+    "precision_analysis": {
+      "title": "Traducción de PowerPC más rápida",
+      "detail": "Revisa los límites de función que han cambiado y agrupa las instrucciones que conservan los registros de coma flotante durante el análisis. Se sigue traduciendo cada instrucción original."
+    },
+    "guest_progress": {
+      "title": "Turno para hilos en espera",
+      "detail": "Permite avanzar a un hilo que lleva mucho tiempo esperando bajo carga. Los servicios conservan su prioridad y la mezcla de audio sigue al mismo ritmo."
+    },
+    "linear_index_stream": {
+      "title": "Conversión directa de índices",
+      "detail": "Convierte las listas lineales de índices de 16 y 32 bits directamente en el búfer de geometría del fotograma con instrucciones vectoriales ARM. Las listas con reinicio o expansión de primitivas mantienen la ruta anterior."
+    },
+    "gx2_frame_queue": {
+      "title": "Reutilización de búferes de órdenes de dibujo",
+      "detail": "Entrega un bloque completo a la cola de renderizado vacía si los búferes son compatibles. Evita una copia y conserva el orden de las órdenes, las esperas y los puntos de sincronización."
+    },
+    "service_precheck": {
+      "title": "Comprobar servicios antes de compilar",
+      "detail": "Al crear el port se comprueban las funciones necesarias antes de compilar. Si falta alguna, se guarda un informe y se conserva el trabajo anterior."
+    },
+    "service_resume": {
+      "title": "Continuar un port pendiente",
+      "detail": "Vuelve a comparar las dependencias con el motor instalado. Si están disponibles, el proyecto puede continuar y reutilizar el código verificado."
+    },
+    "service_link": {
+      "title": "Resolución de nombres de bibliotecas",
+      "detail": "Reconoce las bibliotecas de Wii U aunque varíen las mayúsculas y verifica las direcciones en el ejecutable. El nombre de cada función debe coincidir exactamente."
+    },
+    "service_lookup": {
+      "title": "Servicios de sistema compartidos",
+      "detail": "El motor registra servicios comunes para distintos títulos. Las búsquedas dinámicas aceptan variantes de mayúsculas en la biblioteca sin sustituir funciones de otras bibliotecas."
+    },
+    "file_cursor_calendar": {
+      "title": "Fin de archivo y fechas",
+      "detail": "Consulta el fin del archivo sin mover el cursor y convierte las fechas del sistema de archivos en valores de calendario."
+    },
+    "thread_cleanup": {
+      "title": "Funciones de limpieza de hilos",
+      "detail": "Ejecuta la función de limpieza al terminar un hilo y gestiona la cancelación y la reutilización."
+    },
+    "cafe_system_state": {
+      "title": "Consultas del sistema",
+      "detail": "Informa de la capacidad de la caché bloqueada y la disponibilidad del menú HOME."
+    },
+    "gx2_wait_flip": {
+      "title": "Espera de presentación",
+      "detail": "Espera a que se presente una imagen pendiente sin bloquear el renderizador."
+    },
+    "ax_voice_legacy": {
+      "title": "Mezclas de voz anteriores",
+      "detail": "Lee los formatos anteriores de mezcla de voces para televisor y GamePad, incluidos los cambios de volumen."
+    },
+    "ax_remix_device": {
+      "title": "Matrices de canales de salida",
+      "detail": "Admite y consulta matrices de mezcla por dispositivo y las aplica a las distribuciones de canales correspondientes."
+    },
+    "local_avatar": {
+      "title": "Identidad del jugador local",
+      "detail": "Devuelve un avatar y el nombre local Player sin usar una cuenta de la consola."
+    },
+    "offline_friends": {
+      "title": "Consultas de amigos sin conexión",
+      "detail": "Devuelve el estado sin conexión y completa la llamada de inicio de sesión sin contactar con un servidor."
+    },
+    "mic_offline": {
+      "title": "Micrófono desconectado",
+      "detail": "Indica que el micrófono está desconectado. No se graba ni se envía audio."
+    },
+    "offline_external_data": {
+      "title": "Datos de Miiverse sin conexión",
+      "detail": "Informa de que los datos externos no están disponibles y rechaza publicaciones sin enviar datos."
+    },
+    "resolver_pair": {
+      "title": "Funciones de resolución sin conexión",
+      "detail": "Comprueba las funciones de reserva y liberación del servicio de resolución local. La red sigue desactivada."
+    },
+    "module_census": {
+      "title": "Importaciones de Wii U compartidas",
+      "detail": "Cuenta los títulos por proveedor, símbolo y tipo. Las funciones internas se analizan aparte."
+    },
+    "dependency_origin": {
+      "title": "Bibliotecas del juego",
+      "detail": "Separa las dependencias de bibliotecas RPL del juego de los servicios del sistema."
+    },
+    "rpl_substitution": {
+      "title": "Bibliotecas sustituidas",
+      "detail": "Muestra dependencias de una biblioteca sustituida sin atribuirlas al juego."
+    },
+    "link_evidence": {
+      "title": "Evidencia del enlace y registro",
+      "detail": "Conserva la fase y el símbolo afectados al verificar el enlace de las funciones."
+    },
+    "offline_wut_index": {
+      "title": "Referencia local de wut",
+      "detail": "Compara nombres exactos, datos y declaraciones de cabeceras. Las firmas aún requieren verificación."
+    },
+    "import_reports": {
+      "title": "Informes de biblioteca",
+      "detail": "Analiza un juego o la biblioteca y exporta HTML bilingüe y JSON sin compilar."
+    },
+    "import_relocations": {
+      "title": "Referencias de importación",
+      "detail": "Distingue las declaraciones de las referencias del binario e informa de archivos ausentes."
+    },
+    "lookup_evidence": {
+      "title": "Peticiones y llamadas",
+      "detail": "Separa las consultas de símbolos de las llamadas observadas y las reglas de reparación."
+    },
+    "dynamic_data_lookup": {
+      "title": "Búsqueda dinámica de datos",
+      "detail": "Normaliza el nombre del módulo y el sufijo RPL sin cambiar los nombres de datos ni los resultados de error."
+    },
+    "dynamic_lookup_trace": {
+      "title": "Registro limitado de búsquedas",
+      "detail": "Registra por separado consultas únicas resueltas y fallidas. Una consulta no demuestra una llamada."
+    },
+    "atomic_extended": {
+      "title": "Operaciones atómicas compartidas",
+      "detail": "Añade operaciones de 32 y 64 bits con orden de bytes, resultados de comparación y sincronización."
+    },
+    "compressed_streams": {
+      "title": "Compresión y sumas de comprobación",
+      "detail": "Amplía zlib con flujos, búferes, reinicio y sumas de comprobación. Quedan fuera los asignadores del juego y z_stream.msg."
+    },
+    "gx2_register_blocks": {
+      "title": "Bloques de registros GX2",
+      "detail": "Prepara y consulta bloques de mezcla, profundidad, área de dibujo y otros estados. Envía los cambios mediante la cola existente."
+    },
+    "extended_coverage": {
+      "title": "Evidencia de nuevos servicios",
+      "detail": "Señala las operaciones probadas y las limitaciones de compresión en el inventario local."
+    },
+    "launch_profiles": {
+      "title": "Perfiles de inicio",
+      "detail": "Elige precarga con límite de memoria y pantalla por juego y modo de uso."
+    },
+    "session_metrics": {
+      "title": "Diagnóstico opcional de sesión",
+      "detail": "Guarda tiempos de presentación y contadores de lectura y compilación en un informe local."
+    },
+    "launch_profile_options": {
+      "title": "Perfiles gráficos y arranque seguro",
+      "detail": "Lee perfiles anteriores y aplica ajustes de resolución, copias y pantalla con un modo seguro."
+    },
+    "launch_overlap": {
+      "title": "Lectura anticipada opcional",
+      "detail": "Solapa lecturas con shaders hasta 128 MiB. Publica solo archivos verificados tras finalizar la lectura."
+    },
+    "launch_frame_policy": {
+      "title": "Límite de presentación y sincronización",
+      "detail": "Solicita límites de 30, 40 o 60 FPS sin cambiar el reloj del juego. Usa temporización si la salida no aplica el límite."
+    },
+    "launch_picture_policy": {
+      "title": "Ajustes de imagen compatibles",
+      "detail": "Controla la anisotropía, FXAA y mapas de profundidad compatibles. Conserva los destinos sin clasificar."
+    },
+    "launch_present_metrics": {
+      "title": "Estadísticas de presentación y sesión",
+      "detail": "Excluye imágenes retenidas y registra percentiles estimados, memoria observada del proceso, lecturas, compilaciones y consultas dinámicas sin resolver."
+    },
+    "coffee_game_directory": {
+      "title": "Ubicación común de la biblioteca",
+      "detail": "Ambos motores leen el juego y las partidas desde la carpeta del título dentro de switch/CoffeePort/games."
+    },
+    "coffee_title_packages": {
+      "title": "Paquetes con el título del juego",
+      "detail": "La instalación, las actualizaciones y la configuración de pantalla utilizan el título del juego."
+    },
+    "coffee_desktop_name": {
+      "title": "CoffeePort para Windows",
+      "detail": "Instala CoffeePort.exe con su acceso directo en una carpeta independiente por versión."
+    },
+    "coffee_current_reports": {
+      "title": "Informes de CoffeePort",
+      "detail": "Admite registros de motores actuales y anteriores y reconoce las sesiones completas."
+    },
+    "launcher_moved_port": {
+      "title": "Instalaciones trasladadas en el launcher 1.2.1",
+      "detail": "El launcher 1.2.1 reconoce ejecutables antiguos trasladados a games e impide arrancar si apuntan a otra carpeta. Usa la carpeta y el NRO de una actualización de la misma edición generada en Windows con 0.4.22. Conserva game y save."
+    },
+    "limited_worker_retry": {
+      "title": "Creación de hilos con poca memoria",
+      "detail": "Espacia los reintentos de creación de hilos y permite que otras tareas avancen."
+    },
+    "preload_content_max": {
+      "title": "Precarga máxima",
+      "detail": "Guarda contenido en RAM hasta el presupuesto disponible, con reserva para jugar. Lee el resto desde la SD."
+    },
+    "compiler_init_order": {
+      "title": "Inicio del compilador de shaders",
+      "detail": "Comprueba el compilador antes de iniciar las tareas auxiliares y limita los reintentos."
+    },
+    "fps_present_sampling": {
+      "title": "Fotogramas presentados",
+      "detail": "Actualiza dos veces por segundo la estimación de FPS con los fotogramas presentados."
+    },
+    "launcher_startup_profiles": {
+      "title": "Perfiles del launcher 1.3.0",
+      "detail": "Activa la precarga máxima en los motores automático 0.4.23 y dedicado 0.1.10. Los dedicados anteriores conservan sus propios ajustes."
+    },
+    "coffee_icon": {
+      "title": "Icono de CoffeePort",
+      "detail": "Usa un diseño propio común para el programa de Windows y el launcher."
+    },
+    "launcher_profile_guides": {
+      "title": "Instrucciones de carga en los paquetes",
+      "detail": "Explica cómo elegir Precarga máxima en las guías de instalación y actualización."
+    },
+    "localized_messages": {
+      "title": "Traducciones al español de la aplicación de escritorio",
+      "detail": "CoffeePort lee los mensajes en español de archivos de idioma independientes. Así se pueden actualizar la interfaz y el historial de cambios sin editar el código de la aplicación."
+    }
+  }
+}

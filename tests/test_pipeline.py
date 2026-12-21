@@ -8,10 +8,12 @@ from pathlib import Path
 from core import pipeline
 
 if __package__:
+    from .spanish import ES
     from .test_disc import _A, _B, _wux
     from .test_rpx import module
     from .test_wua import _encode
 else:
+    from spanish import ES
     from test_disc import _A, _B, _wux
     from test_rpx import module
     from test_wua import _encode
@@ -48,7 +50,7 @@ class EndToEnd(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.out = self.root / "destino ñ"
+        self.out = self.root / "Destination Ω"
         self.logs = []
 
     def go(self, path, mode="prepare"):
@@ -66,15 +68,15 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(list(groups), ["00050000DEADBEEF"])
         self.assertEqual([x["kind"] for x in groups["00050000DEADBEEF"]], ["base", "dlc"])
         self.assertTrue(all((self.out / x["report"]).is_file() for x in groups["00050000DEADBEEF"]))
-        self.assertTrue(all("ZIP → WUA → Carpeta" == d["format"] for d in data))
+        self.assertTrue(all(ES["zip_wua_folder"] == d["format"] for d in data))
         self.assertEqual(self.go(path), files)
-        self.assertEqual(2, sum("anterior verificada" in msg for msg in self.logs))
+        self.assertEqual(2, sum(ES["previous_verified"] in msg for msg in self.logs))
         next((self.out / "Datos").rglob("main.rpx")).write_bytes(b"changed")
         with self.assertRaises(RuntimeError):
             self.go(path)
 
     def test_translate(self):
-        p = self.root / "solo.rpx"
+        p = self.root / "single.rpx"
         p.write_bytes(demo())
         [report] = self.go(p, "c")
         text = json.loads(report.with_name("manifest.json").read_text(encoding="utf-8"))
@@ -82,11 +84,11 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(text["translation"]["functions"], 1)
         self.assertEqual(text["translation"]["unhandled"], 0)
         self.assertEqual(self.go(p, "c"), [report])
-        self.assertTrue(any("código C guardado" in msg for msg in self.logs))
+        self.assertTrue(any(ES["saved_c_code"] in msg for msg in self.logs))
         self.assertEqual(p.read_bytes(), demo())
 
     def test_wux(self):
-        path = self.root / "prueba.wux"
+        path = self.root / "sample.wux"
         path.write_bytes(_wux([0, 1, 0], _A + _B))
         [f] = self.go(path, "wud")
         self.assertEqual(f.read_bytes(), _A + _B + _A)
@@ -94,7 +96,7 @@ class EndToEnd(unittest.TestCase):
             self.go(path, "wud")
 
     def test_cancellation(self):
-        path = self.root / "prueba.wua"
+        path = self.root / "sample.wua"
         path.write_bytes(fixture())
         with self.assertRaises(InterruptedError):
             pipeline.process(path, self.out, "prepare", self.logs.append, lambda: len(self.logs) > 1)
@@ -118,7 +120,7 @@ class EndToEnd(unittest.TestCase):
         stat = f.stat()
         f.write_bytes(b"new")
         os.utime(f, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-        with self.assertRaisesRegex(RuntimeError, "índice de archivos"):
+        with self.assertRaisesRegex(RuntimeError, ES["file_index"]):
             self.go(p)
         with self.assertRaises(ValueError):
             pipeline.process(p / "code/main.rpx", p / "output")

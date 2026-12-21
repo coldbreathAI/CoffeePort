@@ -11,8 +11,10 @@ from unittest.mock import patch
 from core import catalog, pipeline, presentation, wuhb
 
 if __package__:
+    from .spanish import ES
     from .test_pipeline import demo
 else:
+    from spanish import ES
     from test_pipeline import demo
 
 
@@ -48,7 +50,7 @@ def _bundle(*, content=True, root_padding=True, meta=None):
         )
 
     if meta is None:
-        meta = "[menu]\nlongname=Prueba ñ <sample>\nshortname=Example\nauthor=Test\n".encode()
+        meta = "[menu]\nlongname=Sample Ω <sample>\nshortname=Example\nauthor=Test\n".encode()
     dirs = directory(0, N, 24, N, N, b"")
     dirs += directory(0, 52, N, 0, N if content else 0, b"code")
     dirs += directory(0, 80 if content else N, N, 40, 24 if content else N, b"meta")
@@ -102,7 +104,7 @@ class BundleTest(unittest.TestCase):
         self.bundle.write_bytes(self.data)
         for lang, text in (
             ("en", "No NRO was created"),
-            ("es", "No se ha generado un NRO"),
+            ("es", ES["no_nro"]),
         ):
             log = self.root / (lang + ".txt")
             args = [
@@ -132,9 +134,9 @@ class BundleTest(unittest.TestCase):
         )
         self.assertEqual((self.out / "content/assets/empty.bin").stat().st_size, 0)
         self.assertEqual(self.bundle.read_bytes(), self.data)
-        info = catalog.inspect(self.out, "Carpeta")
+        info = catalog.inspect(self.out, ES["folder"])
         self.assertEqual(info["kind"], "homebrew")
-        self.assertEqual(info["title"], "Prueba ñ <sample>")
+        self.assertEqual(info["title"], "Sample Ω <sample>")
         self.assertEqual(info["title_id"], "")
         self.assertEqual(info["main_module"], "root.rpx")
 
@@ -147,10 +149,10 @@ class BundleTest(unittest.TestCase):
         wuhb.unpack(self.bundle, self.out, _quiet)
         self.assertEqual(wuhb.title(self.out), "Short")
         self.assertFalse((self.out / "content").exists())
-        self.assertEqual(list(catalog.discover(self.out)), [("Carpeta", self.out)])
+        self.assertEqual(list(catalog.discover(self.out)), [(ES["folder"], self.out)])
         self.assertNotIn(
-            "Falta la carpeta content.",
-            catalog.inspect(self.out, "Carpeta")["warnings"],
+            ES["missing_content_folder"],
+            catalog.inspect(self.out, ES["folder"])["warnings"],
         )
 
     def test_import_default_is_inspection_only_with_localized_reports(self):
@@ -162,16 +164,16 @@ class BundleTest(unittest.TestCase):
         ):
             [report] = pipeline.process(self.bundle, self.out, "port", _quiet)
         data = json.loads(report.with_name("manifest.json").read_text("utf-8"))
-        self.assertEqual(data["format"], "WUHB → Carpeta")
+        self.assertEqual(data["format"], ES["wuhb_folder"])
         self.assertEqual(data["kind"], "homebrew")
         self.assertNotIn("port", data)
         self.assertNotIn("translation", data)
         self.assertFalse(list(self.out.rglob("*.nro")))
         original = report.read_text("utf-8")
-        self.assertIn("WUHB analizado", original)
-        self.assertNotIn("Port jugable pendiente", original)
+        self.assertIn(ES["wuhb_analyzed"], original)
+        self.assertNotIn(ES["playable_port_pending"], original)
         self.assertNotIn("<sample>", original)
-        for language, phrase in (("en", "does not create"), ("es", "no genera")):
+        for language, phrase in (("en", "does not create"), ("es", ES["does_not_generate"])):
             text = presentation.make_report(report, language).read_text("utf-8")
             self.assertIn(phrase, text)
             self.assertIn("NRO", text)
@@ -190,7 +192,7 @@ class BundleTest(unittest.TestCase):
         compressed = self.root / "app.bin"
         compressed.write_bytes(gzip.compress(self.data))
         [report] = pipeline.process(compressed, self.root / "nested", "prepare", _quiet)
-        self.assertIn("GZip → WUHB → Carpeta", report.read_text("utf-8"))
+        self.assertIn(ES["gzip_wuhb_folder"], report.read_text("utf-8"))
 
     def test_invalid_headers_and_table_boundaries(self):
         self.bundle.write_bytes(b"WUHB")
@@ -270,7 +272,7 @@ class BundleTest(unittest.TestCase):
         data = self.data.replace(b"empty.bin", b"ASSET.bin")
         struct.pack_into(">II", data, self.fh + 8, 124, 0)
         struct.pack_into(">I", data, self.ft + 124 + 24, 80)
-        self.reject(data, "duplicadas")
+        self.reject(data, ES["duplicates_feminine"])
 
     def test_cancellation_and_changed_copy_leave_no_partial_data(self):
         self.bundle.write_bytes(self.data)
@@ -283,12 +285,12 @@ class BundleTest(unittest.TestCase):
         self.assertFalse(any(self.out.iterdir()))
         with (
             patch("core.volumes.Volumes.snapshot", side_effect=[(1,), (2,)]),
-            self.assertRaisesRegex(ValueError, "cambió"),
+            self.assertRaisesRegex(ValueError, ES["changed"]),
         ):
             wuhb.unpack(self.bundle, self.out, _quiet)
         self.assertFalse(any(self.out.iterdir()))
         existing = self.out / "keep"
         existing.write_bytes(b"original")
-        with self.assertRaisesRegex(ValueError, "vacía"):
+        with self.assertRaisesRegex(ValueError, ES["empty_feminine"]):
             wuhb.unpack(self.bundle, self.out, _quiet)
         self.assertEqual(existing.read_bytes(), b"original")

@@ -9,6 +9,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 
+from core.locales import spanish
+
 from .build import CREATE, ROOT, digest, read, store
 from .catalog import linked
 
@@ -40,7 +42,7 @@ def available():
 
 def verify():
     """Report partial extractions and damaged files before starting a build."""
-    message = "El compilador integrado está incompleto o ha cambiado. Extrae de nuevo toda la carpeta de CoffeePort."
+    message = spanish("diagnostics", "portable.compiler")
     try:
         index = read(SDK / "manifest.json")
         if (
@@ -91,9 +93,7 @@ def environment(sdk):
 
 def _check(cancelled):
     if cancelled():
-        raise InterruptedError(
-            "Construcción cancelada. Se conservan las fases terminadas."
-        )
+        raise InterruptedError(spanish("diagnostics", "portable.build_cancelled"))
 
 
 def _commands(work, sdk):
@@ -120,7 +120,7 @@ def _commands(work, sdk):
 
 def _summary(invoke, lib, info, objects):
     if invoke("ar", "t", lib.name) != objects:
-        raise RuntimeError("La biblioteca generada está incompleta.")
+        raise RuntimeError(spanish("diagnostics", "portable.library"))
     values = invoke("nm", "-g", lib.name)
     defined = set()
     unresolved = set()
@@ -135,10 +135,10 @@ def _summary(invoke, lib, info, objects):
         any(n.startswith("f_") for n in pending)
         or "g_recomp_entry_point" not in defined
     ):
-        raise RuntimeError("Quedan referencias internas sin resolver.")
+        raise RuntimeError(spanish("diagnostics", "portable.references"))
     count = sum(bool(re.fullmatch(r"f_[0-9A-F]{8}", s)) for s in defined)
     if count != info["functions"] or f"f_{info['entry']:08X}" not in defined:
-        raise RuntimeError("Faltan funciones en la biblioteca.")
+        raise RuntimeError(spanish("diagnostics", "portable.functions"))
     return {
         "objects": len(objects),
         "functions": count,
@@ -162,7 +162,7 @@ def _compile(src, work, emit, cancelled):
         p.name for p in src.glob("code_*.c") if re.fullmatch(r"code_\d+\.c", p.name)
     )
     if not names or not (src / "table.c").is_file():
-        raise RuntimeError("Faltan las unidades de código generado.")
+        raise RuntimeError(spanish("diagnostics", "portable.missing_generated"))
     # Do not compile imports.c. A weak fallback must not hide missing services.
     names.append("table.c")
     for name in _HEADERS:
@@ -179,7 +179,7 @@ def _compile(src, work, emit, cancelled):
         with (work / obj).open("rb") as f:
             h = f.read(20)
         if h[:6] != b"\x7fELF\x02\x01" or h[16:20] != b"\x01\x00\xb7\x00":
-            raise RuntimeError("Objeto generado para otra arquitectura.")
+            raise RuntimeError(spanish("diagnostics", "portable.invalid_object"))
 
     # Cancellation stops issuing new units. In-flight GCC workers finish before
     # their private directory is cleaned, so cc1/as never write to stale paths.
@@ -205,7 +205,7 @@ def _compile(src, work, emit, cancelled):
     lib.replace(src / lib.name)
     store(src / "arm64.json", summary)
     emit(
-        f"{summary['functions']} funciones ARM64 verificadas en {len(objects)} objetos."
+        spanish("diagnostics", "portable.progress", summary["functions"], len(objects))
     )
 
 
@@ -225,5 +225,10 @@ def build(src, trace, log, cancelled):
         except (OSError, ValueError, RuntimeError) as exc:
             print(exc, file=stream, flush=True)
             raise RuntimeError(
-                f"{str(exc).splitlines()[0][:250]} Consulta {trace.name} en la carpeta del proyecto."
+                spanish(
+                    "diagnostics",
+                    "portable.report",
+                    str(exc).splitlines()[0][:250],
+                    trace.name,
+                )
             ) from exc

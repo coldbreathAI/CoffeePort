@@ -22,6 +22,14 @@ os.environ.update(DEVKITPRO=DK.as_posix(),DEVKITA64=(DK/'devkitA64').as_posix(),
 PFX=(BIN/'aarch64-none-elf-').as_posix()
 RPXSHA='1faa7ce3e07de9376a0495f95f32331c910282397e3eb7551bf714a6aba2a285'
 HOOKS=['02B3BE30','024D76FC','029EB5C8','024E27C4','024E2B88','024F0028','024F026C','0250EF20','025CF2B0','0252FB74','0252DC34']
+
+
+def runtime_labels_es():
+    """Load Spanish repair labels shared by both runtime manifests."""
+    source = ROOT.parent / "resources" / "es" / "runtime.json"
+    return json.loads(source.read_text(encoding="utf-8"))
+
+
 def run(args,log=None):
     if log is None:
         return subprocess.run(args,cwd=OUT,check=True)
@@ -34,10 +42,10 @@ def run(args,log=None):
 
 def prepare():
     if hashlib.sha256((GAME/'code/red-pro2.rpx').read_bytes()).hexdigest()!=RPXSHA:
-        raise ValueError('RPX incorrecto')
+        raise ValueError('Unexpected RPX file')
     h=hashlib.sha256((CODE/'libgamecode.a').read_bytes()).hexdigest()
     if h!='94577b1b630d9611596003a1319bfd5e94890e88a2a0c08215b43a788de3ea5b':
-        raise ValueError('Código no verificado')
+        raise ValueError('Code verification failed')
     (OUT/'patched').mkdir(exist_ok=True)
     info=json.loads((CODE/'translation.json').read_text())
     if not (TRANSLATED/'translation.json').exists():
@@ -45,7 +53,7 @@ def prepare():
         from core.translate import generate
         generate(GAME/'code/red-pro2.rpx',TRANSLATED,'000500001014B800',RPXSHA)
     regen=json.loads((TRANSLATED/'translation.json').read_text())
-    if regen['sha256']!=RPXSHA or regen['functions']!=86431:raise ValueError('Perfil de traducción incorrecto')
+    if regen['sha256']!=RPXSHA or regen['functions']!=86431:raise ValueError('Unexpected translation profile')
     # Validate that the only generated changes are the rejoined function, its
     # declaration and dispatch table. Reuse unchanged ARM64 units bit-for-bit.
     generated={f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in TRANSLATED.iterdir() if f.suffix in ('.h','.c')}
@@ -53,7 +61,7 @@ def prepare():
     if changed!={'code_059.c','funcs.h','table.c'} or generated.keys()!=info['integrity'].keys():raise ValueError(changed)
     unit=(TRANSLATED/'code_059.c').read_text()
     if 'void f_02836384(' in unit or not all('case 0x%08Xu: goto L_%08X;'%(x,x) in unit for x in range(0x02836384,0x028363C4,4)):
-        raise ValueError('Tabla de saltos incompleta')
+        raise ValueError('Incomplete jump table')
     hits=set()
     files=[]
     pat=re.compile(r'void f_('+'|'.join(HOOKS)+r')\(Cpu\* __restrict c\) \{')
@@ -74,7 +82,7 @@ def prepare():
     lib=OUT/'base.a'
     shutil.copyfile(CODE/'libgamecode.a',lib)
     run([PFX+'ar.exe','d',lib,*files])
-    print('Unidades específicas',files,flush=True)
+    print('Units to recompile',files,flush=True)
     (OUT/'replace.json').write_text(json.dumps(files))
 
 def fix(path):

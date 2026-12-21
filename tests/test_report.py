@@ -8,6 +8,11 @@ from urllib.parse import unquote
 from core import library
 from core.report import render
 
+if __package__:
+    from .spanish import ES
+else:
+    from spanish import ES
+
 
 class Inspector(HTMLParser):
     def __init__(self, html):
@@ -47,28 +52,28 @@ class ReportTest(unittest.TestCase):
             }
         )
         dom = Inspector(html)
-        self.assertIn("Contenido adicional", html)
+        self.assertIn(ES["additional_content"], html)
         self.assertIn("<h1>0005000012345678</h1>", html)
-        self.assertIn("Port jugable pendiente", html)
-        self.assertIn("No se han analizado módulos", html)
+        self.assertIn(ES["playable_port_pending"], html)
+        self.assertIn(ES["no_modules_analyzed"], html)
         self.assertNotIn("None", html)
-        self.assertEqual(dom.completed, ["Preparado"])
+        self.assertEqual(dom.completed, [ES["prepared"]])
         self.assertEqual(dom.urls, ["manifest.json"])
         self.assertNotIn("script", dom.tags)
 
     def test_translation_stages(self):
         tr = {"functions": 12345, "files": 4, "unhandled": 0}
-        data = {"translation": tr, "title": "Prueba", "version": 0, "bytes": 1024**3}
+        data = {"translation": tr, "title": "Sample", "version": 0, "bytes": 1024**3}
         html = render(data)
-        self.assertIn("Versión 0", html)
+        self.assertIn(ES["version_zero"], html)
         self.assertIn("1,00 GiB", html)
         self.assertIn("12 345", html)
-        self.assertIn("Instrucciones sin traducir</dt><dd>0", html)
-        self.assertEqual(Inspector(html).completed, ["Preparado", "C generado"])
+        self.assertIn(ES["no_untranslated_instructions_html"], html)
+        self.assertEqual(Inspector(html).completed, [ES["prepared"], ES["generated_c"]])
         tr["arm64"] = True
         html = render(data)
-        self.assertEqual(Inspector(html).completed, ["Preparado", "C generado", "Biblioteca ARM64"])
-        self.assertIn("Port jugable pendiente", html)
+        self.assertEqual(Inspector(html).completed, [ES["prepared"], ES["generated_c"], ES["arm64_library"]])
+        self.assertIn(ES["playable_port_pending"], html)
 
     def test_pending_per_module_and_library(self):
         hle = {
@@ -87,10 +92,10 @@ class ReportTest(unittest.TestCase):
             }
         )
         self.assertEqual(Inspector(html).tags.count("details"), 4)
-        self.assertIn("Sin coincidencia · 3", html)
+        self.assertIn(ES["three_unmatched"], html)
         self.assertLess(html.index("<summary>bar"), html.index("<summary>foo"))
-        self.assertIn("Datos importados sin comparar", html)
-        self.assertIn("Importaciones sin comparar", html)
+        self.assertIn(ES["imported_data_uncompared"], html)
+        self.assertIn(ES["imports_uncompared"], html)
         self.assertIn("D1", html)
         self.assertNotIn("matchedSymbol", html)
 
@@ -130,20 +135,20 @@ class PortReportTest(unittest.TestCase):
         self.project = self.output / "Proyectos" / f"{self.tid}-v0-0123456789ab-port02"
         folder = self.project / "Switch2"
         folder.mkdir(parents=True)
-        self.full = folder / "Juego completo #1.zip"
-        self.update = folder / "Actualización.zip"
+        self.full = folder / "Full game #1.zip"
+        self.update = folder / "Update-Ω.zip"
         self.full.touch()
         self.update.touch()
         self.port = {
             "status": "ready",
-            "message": "Paquetes verificados.",
+            "message": ES["packages_verified"],
             "profile": "Mario",
             "version": "v0.1.1",
             "zip": str(self.full),
             "update_zip": str(self.update),
         }
         self.data = {
-            "title": "Juego",
+            "title": "Game",
             "title_id": self.tid,
             "version": 0,
             "kind": "base",
@@ -169,20 +174,20 @@ class PortReportTest(unittest.TestCase):
         self.port.update(zip=str(old / self.full.name), update_zip=str(old / self.update.name))
         html = render(self.data, self.project)
         dom = Inspector(html)
-        self.assertEqual(dom.completed, ["Preparado", "C generado", "Biblioteca ARM64", "Port listo"])
-        self.assertNotIn("Port jugable pendiente", html)
-        self.assertIn("Edición · Mario", html)
-        self.assertIn("Port listo · v0.1.1", html)
+        self.assertEqual(dom.completed, [ES["prepared"], ES["generated_c"], ES["arm64_library"], ES["port_ready"]])
+        self.assertNotIn(ES["playable_port_pending"], html)
+        self.assertIn(ES["mario_edition"], html)
+        self.assertIn(ES["port_ready_version"], html)
         self.assertNotIn("original", html)
         self.assertEqual(
             dom.urls,
-            ["manifest.json", "Switch2/Juego%20completo%20%231.zip", "Switch2/Actualizaci%C3%B3n.zip"],
+            ["manifest.json", "Switch2/Full%20game%20%231.zip", "Switch2/Update-%CE%A9.zip"],
         )
 
     def test_custom_author_and_version_escaped_in_reports(self):
         from core.presentation import make_report
 
-        self.port.update(author="Señor <script> & Co", version="1.0.2")
+        self.port.update(author="Zoë <script> & Co", version="1.0.2")
         self.data.update(files=2)
         self.publish(self.project, self.data)
         item, index = self.index()
@@ -194,7 +199,7 @@ class PortReportTest(unittest.TestCase):
             make_report(path, "en").read_text("utf-8"),
             make_report(path, "es").read_text("utf-8"),
         ):
-            self.assertIn("Señor &lt;script&gt; &amp; Co", html)
+            self.assertIn("Zoë &lt;script&gt; &amp; Co", html)
             self.assertIn(self.port["version"], html)
             self.assertNotIn("script", Inspector(html).tags)
 
@@ -204,8 +209,8 @@ class PortReportTest(unittest.TestCase):
             self.publish(self.project, self.data)
             item, index = self.index()
             self.assertEqual(item["port"]["version"], value)
-            self.assertIn("Port listo · " + value, index)
-            self.assertIn("Port listo · " + value, render(self.data, self.project))
+            self.assertIn(ES["port_ready_prefix"] + value, index)
+            self.assertIn(ES["port_ready_prefix"] + value, render(self.data, self.project))
 
     def test_pending_and_error_suppress_existing_packages_and_escape_text(self):
         message = '<script>x</script><img src="outside">'
@@ -213,20 +218,20 @@ class PortReportTest(unittest.TestCase):
         self.port.update(
             profile=message, message=message, version=message, diagnostic="Diagnostico-port.json"
         )
-        self.data["warnings"] = [message, "Aviso & revisión"]
-        for state, stage in (("pending", "Proceso pendiente"), ("error", "Error al crear el port")):
+        self.data["warnings"] = [message, ES["warning_and_review"]]
+        for state, stage in (("pending", ES["process_pending"]), ("error", ES["port_creation_error"])):
             with self.subTest(state=state):
                 self.port["status"] = state
                 self.publish(self.project, self.data)
                 item, index = self.index()
                 self.assertEqual(item["stage"], stage)
-                self.assertEqual(item["warnings"], ["Aviso & revisión"])
+                self.assertEqual(item["warnings"], [ES["warning_and_review"]])
                 for html in (render(self.data, self.project), index):
                     dom = Inspector(html)
                     self.assertIn(stage, html)
                     self.assertNotIn(stage, dom.completed)
                     self.assertIn("&lt;script&gt;x&lt;/script&gt;", html)
-                    self.assertIn("Aviso &amp; revisión", html)
+                    self.assertIn(ES["warning_and_review_html"], html)
                     self.assertNotIn("script", dom.tags)
                     self.assertNotIn("img", dom.tags)
                     self.assertFalse(any(url.endswith(".zip") for url in dom.urls))
@@ -245,8 +250,8 @@ class PortReportTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.port["zip"] = name
                 html = render(self.data, self.project)
-                self.assertIn("Error al crear el port", html)
-                self.assertNotIn("Port listo", html)
+                self.assertIn(ES["port_creation_error"], html)
+                self.assertNotIn(ES["port_ready"], html)
                 self.assertEqual(Inspector(html).urls, ["manifest.json"])
 
     def test_compiler_failure_links_only_the_current_log(self):
@@ -255,17 +260,17 @@ class PortReportTest(unittest.TestCase):
         (code / "funcs.h").touch()
         (self.project / "traductor.log").touch()
         self.data["translation"] = {"files": 2}
-        self.data["port"] = {"status": "error", "message": "Consulta compilador.log en el proyecto."}
+        self.data["port"] = {"status": "error", "message": ES["see_project_compiler_log"]}
         self.assertEqual(Inspector(render(self.data, self.project)).urls, ["manifest.json"])
         trace = self.project / "compilador.log"
         trace.touch()
         self.publish(self.project, self.data)
         item, index = self.index()
         dom = Inspector(render(self.data, self.project))
-        self.assertEqual(dom.completed, ["Preparado", "C generado"])
+        self.assertEqual(dom.completed, [ES["prepared"], ES["generated_c"]])
         self.assertEqual(dom.urls, ["manifest.json", "compilador.log"])
         self.assertEqual(item["port"]["trace"], trace.relative_to(self.output).as_posix())
-        self.assertIn("Última etapa completada · Código C", index)
+        self.assertIn(ES["last_stage_c"], index)
         self.assertNotIn("traductor.log", index)
 
     def test_new_edition_preserves_arm64_and_diagnostic_without_installation(self):
@@ -275,14 +280,14 @@ class PortReportTest(unittest.TestCase):
         (self.project / "Diagnostico-port.json").write_text("{}", encoding="utf-8")
         self.data["port"] = {
             "status": "pending",
-            "message": "Falta un perfil para esta edición.",
+            "message": ES["missing_edition_profile"],
             "diagnostic": "Diagnostico-port.json",
         }
         self.publish(self.project, self.data)
         item, index = self.index()
-        self.assertEqual(item["stage"], "Edición aún no compatible")
-        self.assertIn("Última etapa completada · Biblioteca ARM64", index)
-        self.assertNotIn("Port listo", index)
+        self.assertEqual(item["stage"], ES["unsupported_edition"])
+        self.assertIn(ES["last_stage_arm64"], index)
+        self.assertNotIn(ES["port_ready"], index)
         self.assertEqual(
             Inspector(render(self.data, self.project)).urls, ["manifest.json", "Diagnostico-port.json"]
         )
@@ -292,27 +297,27 @@ class PortReportTest(unittest.TestCase):
         other = self.project.with_name(f"{tid}-v0-abcdef012345")
         (other / "Codigo").mkdir(parents=True)
         (other / "Codigo/libgamecode.a").touch()
-        data = dict(self.data, title_id=tid, title="Otro")
+        data = dict(self.data, title_id=tid, title="Other")
         data.pop("port")
         self.publish(other, data)
         self.publish(self.project, self.data)
         item, html = self.index()
-        self.assertEqual(item["stage"], "Port listo")
-        self.assertIn("Biblioteca ARM64", html)
-        self.assertEqual(html.count("Port listo"), 1)
+        self.assertEqual(item["stage"], ES["port_ready"])
+        self.assertIn(ES["arm64_library"], html)
+        self.assertEqual(html.count(ES["port_ready"]), 1)
         self.assertNotIn(str(self.output), html)
         self.assertEqual(item["port"]["zip"], self.full.relative_to(self.output).as_posix())
         self.assertEqual(item["port"]["update_zip"], self.update.relative_to(self.output).as_posix())
         self.assertEqual(sum(url.endswith(".zip") for url in Inspector(html).urls), 2)
         self.update.unlink()
         item, html = self.index()
-        self.assertEqual(item["stage"], "Port listo")
-        self.assertNotIn("Paquetes verificados.", html)
+        self.assertEqual(item["stage"], ES["port_ready"])
+        self.assertNotIn(ES["packages_verified"], html)
         self.assertEqual(sum(url.endswith(".zip") for url in Inspector(html).urls), 1)
         self.full.unlink()
         item, html = self.index()
         self.assertEqual(item["port"]["status"], "error")
-        self.assertNotIn("Port listo", html)
+        self.assertNotIn(ES["port_ready"], html)
         self.assertFalse(any(url.endswith(".zip") for url in Inspector(html).urls))
 
 

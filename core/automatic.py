@@ -2,6 +2,8 @@
 
 import re
 
+from core.locales import spanish
+
 from . import sd_layout
 
 # Initialised by main.cpp and by zeroed data slots in the RPX loader.
@@ -130,7 +132,7 @@ def alias_flags(spec):
                 for lib in _SYSTEM
             )
         ):
-            raise ValueError("Nombre de servicio incompatible.")
+            raise ValueError(spanish("diagnostics", "automatic.invalid_name"))
         flags.append(f"-Wl,--defsym,{alias}={target}")
     return flags
 

@@ -1,4 +1,4 @@
-"""Subprocesos aislados para generar C y objetos de biblioteca. Nunca se ejecuta el juego."""
+"""Generate C code and library objects in isolated subprocesses without running the game."""
 
 import hashlib
 import json
@@ -10,6 +10,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+from core.locales import spanish
 
 from .catalog import inventory
 
@@ -23,7 +25,9 @@ def digest(path):
 
 
 def write(path, content):
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, delete=False
+    ) as f:
         f.write(content)
     Path(f.name).replace(path)
 
@@ -49,9 +53,13 @@ def run(cmd, trace, log, cancelled, native=False):
         try:
             while proc.poll() is None:
                 if cancelled() and not native:
-                    raise InterruptedError("Generación cancelada.")
+                    raise InterruptedError(
+                        spanish("diagnostics", "build.generation_cancelled")
+                    )
                 if native:
-                    rows = trace.read_text(encoding="utf-8", errors="replace").splitlines()
+                    rows = trace.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).splitlines()
                     if rows and rows[-1] != last and rows[-1].startswith("ARM64"):
                         last = rows[-1]
                         log(last)
@@ -64,14 +72,14 @@ def run(cmd, trace, log, cancelled, native=False):
                     proc.terminate()
                     proc.wait()
     if proc.returncode:
-        raise RuntimeError(f"La etapa falló. Consulta {trace.name} en la carpeta del proyecto.")
+        raise RuntimeError(spanish("diagnostics", "build.failed_stage", trace.name))
 
 
 def to_linux(path):
     if os.name != "nt":
         return str(path)
     if not re.fullmatch("[a-zA-Z]:", path.drive):
-        raise RuntimeError("La compilación ARM64 necesita una unidad local.")
+        raise RuntimeError(spanish("diagnostics", "build.local_drive_required"))
     return "/mnt/" + path.drive[0].lower() + path.as_posix()[2:]
 
 
@@ -81,9 +89,7 @@ def native_cmd(src):
     if os.name == "nt":
         wsl = shutil.which("wsl.exe")
         if not wsl:
-            raise RuntimeError(
-                "Se guardó el código C. La biblioteca ARM64 requiere WSL y devkitA64 con libounce."
-            )
+            raise RuntimeError(spanish("diagnostics", "build.saved"))
         return [wsl, "-d", os.environ.get("NEXO_WSL", "Ubuntu-24.04"), "--exec", *args]
     return args
 
@@ -114,12 +120,10 @@ def generate_c(rpx, target, tid, sha, log, cancelled):
                     for k, val in entries.items()
                 )
             ):
-                log("Se ha verificado el código C guardado.")
+                log(spanish("diagnostics", "build.verified"))
                 return info
-        raise RuntimeError(
-            "El código guardado ha cambiado. Consérvalo y elige una salida nueva para regenerarlo."
-        )
-    log("Traduciendo el ejecutable PowerPC a C…")
+        raise RuntimeError(spanish("diagnostics", "build.source_changed"))
+    log(spanish("diagnostics", "build.translating"))
     with tempfile.TemporaryDirectory(dir=target, prefix=".ppc-") as tmp:
         stage = Path(tmp) / "Codigo"
         cmd = [sys.executable]
@@ -127,14 +131,19 @@ def generate_c(rpx, target, tid, sha, log, cancelled):
             cmd.append(str(ROOT / "nexo.py"))
         try:
             run(
-                [*cmd, "--worker", str(rpx), str(stage), tid, sha], target / "traductor.log", log, cancelled
+                [*cmd, "--worker", str(rpx), str(stage), tid, sha],
+                target / "traductor.log",
+                log,
+                cancelled,
             )
         except RuntimeError:
             if (stage.parent / "error.txt").is_file():
                 shutil.copyfile(stage.parent / "error.txt", target / "traductor.log")
             raise
         info = read(stage / "translation.json")
-        info["integrity"] = {p.name: digest(p) for p in inventory(stage) if p.suffix in (".h", ".c")}
+        info["integrity"] = {
+            p.name: digest(p) for p in inventory(stage) if p.suffix in (".h", ".c")
+        }
         store(stage / "translation.json", info)
         stage.rename(dst)
         return info
@@ -160,22 +169,30 @@ def arm64(target, info, log, cancelled):
             or data.get("sha256") != digest(lib)
         ):
             if cached:
-                raise RuntimeError("No se pudo verificar la biblioteca guardada.")
-            raise RuntimeError("La biblioteca generada no pasó la verificación.")
+                raise RuntimeError(spanish("diagnostics", "build.verify_library"))
+            raise RuntimeError(spanish("diagnostics", "build.library_changed"))
         return data
 
     data = verified(True) if lib.exists() and meta.exists() else None
     if data is not None and data.get("codegen") == codegen.STAMP:
-        log("Biblioteca ARM64 verificada. Se reutiliza sin compilar otra vez.")
+        log(spanish("diagnostics", "build.library_ready"))
     else:
-        log("Compilando la biblioteca ARM64 con devkitA64 y libounce…")
+        log(spanish("diagnostics", "build.compiling"))
         if os.name == "nt" and (portable.SDK.exists() or getattr(sys, "frozen", False)):
             portable.build(src, target / "compilador.log", log, cancelled)
         else:
-            run(native_cmd(src), target / "compilador.log", log, cancelled, True)
+            run(
+                native_cmd(src),
+                target / "compilador.log",
+                log,
+                cancelled,
+                True,
+            )
         data = verified(False)
         if data.get("codegen") != codegen.STAMP:
-            raise RuntimeError("El compilador ARM64 no coincide con esta versión de CoffeePort.")
+            raise RuntimeError(
+                spanish("diagnostics", "build.compiler_version_mismatch")
+            )
     info.update(
         arm64=True,
         objects=data["objects"],

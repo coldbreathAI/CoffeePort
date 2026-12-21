@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.spanish import ES
+
 SRC = Path(__file__).resolve().parents[1] / "native/src"
 
 
@@ -175,7 +177,7 @@ class ExitTrace(unittest.TestCase):
             "return",
             0,
             "[exit] reason=main-return host_code=0",
-            "[coffeeport] fin del hilo principal",
+            ES["thread_end"],
         )
         self.check_lines(
             "drain",

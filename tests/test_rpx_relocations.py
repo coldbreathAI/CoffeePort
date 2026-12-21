@@ -10,8 +10,10 @@ from unittest.mock import patch
 from core.rpx import RPXError, compare_hle, inspect_rpx
 
 if __package__:
+    from .spanish import ES
     from .test_rpx import module, section_offset
 else:
+    from spanish import ES
     from test_rpx import module, section_offset
 
 
@@ -62,9 +64,9 @@ class ActiveImports(unittest.TestCase):
         for kwargs in ({"link": 8}, {"link": 99}, {"target": 9}, {"stride": 8}, {"extra": b"x"}):
             with self.subTest(kwargs=kwargs), self.assertRaises(RPXError):
                 self.inspect(relocated((2, 1), **kwargs))
-        with self.assertRaisesRegex(RPXError, "inexistente"):
+        with self.assertRaisesRegex(RPXError, ES["nonexistent"]):
             self.inspect(relocated((9, 10)))
-        with patch("core.rpx._MAX_RELOCATIONS", 1), self.assertRaisesRegex(RPXError, "Demasiadas"):
+        with patch("core.rpx._MAX_RELOCATIONS", 1), self.assertRaisesRegex(RPXError, ES["too_many"]):
             self.inspect(relocated((4, 10), (3, 1), compressed=True))
 
     def test_discarded_names_are_still_checked(self):

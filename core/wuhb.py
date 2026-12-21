@@ -11,6 +11,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
+from core.locales import spanish
+
 from .archives import _Member, _validate
 from .rpx import inspect_rpx
 from .volumes import identify
@@ -37,7 +39,7 @@ class _Record(NamedTuple):
 def _read(stream, size):
     data = stream.read(size)
     if len(data) != size:
-        raise ValueError("WUHB incompleto.")
+        raise ValueError(spanish("diagnostics", "wuhb.incomplete"))
     return data
 
 
@@ -55,16 +57,16 @@ def _records(data, layout):
         ):
             break
         if offset + layout.size > len(data) or len(records) >= _MAX_ENTRIES:
-            raise ValueError("Tabla WUHB incompleta o demasiado grande.")
+            raise ValueError(spanish("diagnostics", "wuhb.table"))
         *fields, length = layout.unpack_from(data, offset)
         start = offset + layout.size
         end = start + length
         is_root = layout is _DIR and offset == 0
         if (length == 0) != is_root or length > 1020 or end > len(data):
-            raise ValueError("Longitud de nombre WUHB no válida.")
+            raise ValueError(spanish("diagnostics", "wuhb.length"))
         name = data[start:end].decode("utf-8")
         if name in (".", "..") or any(c in name for c in ("/", "\\", "\0")):
-            raise ValueError("Nombre de entrada WUHB no válido.")
+            raise ValueError(spanish("diagnostics", "wuhb.name"))
         records[offset] = _Record(*fields, name)
         offset = (end + 3) & ~3
     return records
@@ -85,17 +87,17 @@ def _check_buckets(data, records):
         while offset != _NONE:
             record = records.get(offset)
             if record is None or offset in seen or _bucket(record, count) != bucket:
-                raise ValueError("Índice de nombres WUHB incoherente.")
+                raise ValueError(spanish("diagnostics", "wuhb.index"))
             seen.add(offset)
             offset = record.link
     if len(seen) != len(records):
-        raise ValueError("El índice WUHB omite entradas.")
+        raise ValueError(spanish("diagnostics", "wuhb.invalid_index"))
 
 
 def _walk(dirs, files, capacity):
     root = dirs.get(0)
     if root is None or root.parent or root.sibling != _NONE or root.second != _NONE:
-        raise ValueError("Raíz WUHB no válida.")
+        raise ValueError(spanish("diagnostics", "wuhb.root"))
     visited_dirs, visited_files = {0}, set()
     stack = [(0, "", 0)]
     spans = []
@@ -111,35 +113,35 @@ def _walk(dirs, files, capacity):
             while offset != _NONE:
                 entry = entries.get(offset)
                 if offset in seen or entry is None or entry.parent != parent:
-                    raise ValueError("Carpetas o enlaces internos WUHB incoherentes.")
+                    raise ValueError(spanish("diagnostics", "wuhb.directories"))
                 seen.add(offset)
                 name = prefix + entry.name
                 path_bytes += len(name.encode("utf-8"))
                 if depth >= 64 or path_bytes > _MAX_PATHS:
-                    raise ValueError("Demasiadas rutas o niveles en el WUHB.")
+                    raise ValueError(spanish("diagnostics", "wuhb.file_limit"))
                 if entries is dirs:
                     stack.append((offset, name + "/", depth + 1))
                     yield _Member(name, True, 0), 0
                 else:
                     start, size = entry.first, entry.second
                     if start % 16 or start + size > capacity:
-                        raise ValueError("Datos del WUHB fuera de su partición.")
+                        raise ValueError(spanish("diagnostics", "wuhb.data"))
                     if size:
                         spans.append((start, start + size))
                     if name == "code/root.rpx":
                         if not 52 <= size <= 512 << 20:
-                            raise ValueError("Tamaño de code/root.rpx no válido.")
+                            raise ValueError(spanish("diagnostics", "wuhb.size"))
                         found = True
                     yield _Member(name, False, size), start
                 offset = entry.sibling
     if len(visited_dirs) != len(dirs) or len(visited_files) != len(files):
-        raise ValueError("El WUHB contiene entradas sin carpeta.")
+        raise ValueError(spanish("diagnostics", "wuhb.contents"))
     if not found:
-        raise ValueError("Falta code/root.rpx en el WUHB.")
+        raise ValueError(spanish("diagnostics", "wuhb.missing_code"))
     previous = 0
     for start, end in sorted(spans):
         if start < previous:
-            raise ValueError("Hay archivos WUHB superpuestos.")
+            raise ValueError(spanish("diagnostics", "wuhb.overlapping_files"))
         previous = end
 
 
@@ -148,17 +150,17 @@ def _index(stream):
     stream.seek(0)
     magic, hsize, *tables, partition = _HEADER.unpack(_read(stream, _HEADER.size))
     if magic != b"WUHB" or hsize != _HEADER.size or partition != 0x200:
-        raise ValueError("Cabecera WUHB no reconocida.")
+        raise ValueError(spanish("diagnostics", "wuhb.header"))
     index = tables[0]
     if index < partition or index % 4 or size - index > _MAX_INDEX:
-        raise ValueError("Posición o tamaño de índice WUHB no válido.")
+        raise ValueError(spanish("diagnostics", "wuhb.offset"))
     boundary = index
     for pos, length in zip(tables[::2], tables[1::2]):
         if pos != boundary or not length or length % 4 or pos + length > size:
-            raise ValueError("Posición o tamaño de tabla WUHB no válido.")
+            raise ValueError(spanish("diagnostics", "wuhb.bounds"))
         boundary += length
     if boundary != size:
-        raise ValueError("El tamaño del WUHB no coincide con sus tablas.")
+        raise ValueError(spanish("diagnostics", "wuhb.file_size"))
     stream.seek(index)
     dh, dt, fh, ft = (_read(stream, length) for length in tables[1::2])
     dirs, files = _records(dt, _DIR), _records(ft, _FILE)
@@ -170,7 +172,7 @@ def _index(stream):
 def _extract(stream, staging, log):
     partition, entries = _index(stream)
     _validate((member for member, _ in entries), staging)
-    log(f"Extrayendo WUHB · {len(entries)} entradas")
+    log(spanish("diagnostics", "wuhb.extracting", len(entries)))
     written = 0
     report_at = 32 << 20
     for member, offset in entries:
@@ -187,7 +189,7 @@ def _extract(stream, staging, log):
                 remaining -= len(data)
                 written += len(data)
                 if written >= report_at:
-                    log(f"Extracción WUHB · {written // _CHUNK} MiB")
+                    log(spanish("diagnostics", "wuhb.extracted_mib", written // _CHUNK))
                     report_at += 32 << 20
     # Validate the executable as a Wii U PowerPC module before publishing.
     # The RomFS hashes check names only. They are not file checksums.
@@ -202,7 +204,7 @@ def unpack(source: Path, dest: Path, log=print):
         or getattr(dest, "is_junction", lambda: False)()
         or (dest.exists() and (not dest.is_dir() or any(dest.iterdir())))
     ):
-        raise ValueError("Elige una carpeta nueva o vacía para el WUHB.")
+        raise ValueError(spanish("diagnostics", "wuhb.select_destination"))
     parts = identify(source)
     before = parts.snapshot()
     dest.mkdir(parents=True, exist_ok=True)
@@ -210,7 +212,7 @@ def unpack(source: Path, dest: Path, log=print):
         staging = Path(tmp)
         _extract(stream, staging, log)
         if before != identify(source).snapshot():
-            raise ValueError("El WUHB cambió durante la importación.")
+            raise ValueError(spanish("diagnostics", "wuhb.changed"))
         for child in list(staging.iterdir()):
             child.rename(dest / child.name)
 

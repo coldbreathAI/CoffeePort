@@ -83,13 +83,13 @@ def main(root, exe, sdk, qemu):
         hashlib.sha256(lib.read_bytes()).hexdigest() != meta["sha256"]
         or hashlib.sha256(exe.read_bytes()).hexdigest() != translation["sha256"]
     ):
-        raise RuntimeError("El ejecutable o la biblioteca han cambiado.")
+        raise RuntimeError("The executable or library has changed.")
     funcs = list(candidates(root, Rpx(exe)))
     rng = random.Random(9217)
     rng.shuffle(funcs)
     funcs = funcs[:1024]
     if not funcs:
-        raise ValueError("Sin funciones aptas para esta comprobación.")
+        raise ValueError("No functions qualify for this check.")
     vectors = [[k] * 32 for k in (0, 0x7FFFFFFF, 0x80000000, MASK)]
     vectors.extend([rng.getrandbits(32) for i in range(32)] for j in range(4))
 

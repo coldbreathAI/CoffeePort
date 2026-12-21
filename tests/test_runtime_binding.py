@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core import automatic, ports, review
+from tests.spanish import ES
 
 
 class RuntimeBinding(unittest.TestCase):
@@ -75,7 +76,7 @@ class RuntimeBinding(unittest.TestCase):
                 [],
             ),
             (
-                "[fatal] Nexo: este RPX no coincide con la compilacion",
+                ES["legacy_rpx_mismatch"],
                 "available",
                 ["game_data"],
             ),

@@ -126,6 +126,7 @@ def check_symbols(folder, spec):
 
 
 def rebuild(units):
+    labels_es = port.runtime_labels_es()
     spec = verify(BASE, BASE_ID)
     direct, members = select(units, spec)
     header = (port.SRC / "nexo_profile.h").read_text(encoding="utf-8")
@@ -144,7 +145,7 @@ def rebuild(units):
             "gpu": "vertex_size_index_header",
             "labels": [
                 "Vertex buffer command overlap",
-                "Solapamiento de órdenes de búferes de vértices",
+                labels_es["vertex_commands"],
             ],
         }
     )

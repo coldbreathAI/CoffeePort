@@ -6,6 +6,7 @@ from pathlib import Path
 
 from core import presentation, report
 from core.build import store
+from tests.spanish import ES
 
 
 class Diagnosis(unittest.TestCase):
@@ -13,7 +14,7 @@ class Diagnosis(unittest.TestCase):
         area = tempfile.TemporaryDirectory()
         self.addCleanup(area.cleanup)
         self.project = Path(area.name)
-        self.port = {"status": "error", "message": "Consulta traductor.log."}
+        self.port = {"status": "error", "message": ES["see_translator_log"]}
         self.data = {
             "title": "Sample",
             "title_id": "0005000011111111",
@@ -42,7 +43,7 @@ class Diagnosis(unittest.TestCase):
 
     def test_limit_with_collapsed_inventory(self):
         for lang, count, reason in [
-            ("es", "Nombres importados · 2", "límite interno"),
+            ("es", ES["two_imported_names"], ES["internal_limit"]),
             ("en", "Imported names · 2", "internal limit"),
         ]:
             page = self.page(lang)
@@ -53,7 +54,7 @@ class Diagnosis(unittest.TestCase):
             self.assertNotIn("private trace", page)
             self.assertNotIn("<details open", page)
             self.assertNotIn("Functions to implement", page)
-        self.assertIn("límite interno", report.render(self.data, self.project))
+        self.assertIn(ES["internal_limit"], report.render(self.data, self.project))
 
     def test_wrong_stage_or_prior_failure_is_ignored(self):
         with (self.project / "traductor.log").open("a") as out:
@@ -62,7 +63,7 @@ class Diagnosis(unittest.TestCase):
         self.assertIn("PowerPC to C translation stopped", page)
         self.assertNotIn("private details", page)
         self.assertNotIn("internal limit", page)
-        self.port["message"] = "Consulta compilador.log."
+        self.port["message"] = ES["see_compiler_log"]
         (self.project / "compilador.log").touch()
         page = self.page("en")
         self.assertIn("ARM64 compilation stopped", page)

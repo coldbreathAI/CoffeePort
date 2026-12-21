@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from core import memory, pipeline, review, tasks
 from core.build import read, store
+from tests.spanish import ES
 
 PROFILE = "Test EUR v0"
 SHA = "c" * 64
@@ -19,7 +20,7 @@ SPEC = {
             "id": "light_map",
             "fixed": "0.1.2",
             "format": "0x823",
-            "labels": ["Lighting", "Iluminación"],
+            "labels": ["Lighting", ES["lighting"]],
         }
     ],
 }

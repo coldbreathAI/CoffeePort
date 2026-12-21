@@ -1,4 +1,4 @@
-"""Diagnóstico local de sesiones de CoffeePort. No se copian registros ni volcados de memoria."""
+"""Analyze CoffeePort sessions locally without copying logs or memory dumps."""
 
 import hashlib
 import os
@@ -6,6 +6,8 @@ import re
 from collections import defaultdict, deque
 from html import escape
 from pathlib import Path
+
+from core.locales import spanish
 
 from . import texture_report, worker_report
 from .build import store, write
@@ -83,31 +85,35 @@ _VISIBILITY = re.compile(
 # Fixed names from the release GPU reporter. Do not retain free-form fields,
 # method arguments, register contents or GPU addresses from the log.
 _NOTIFICATIONS = {
-    "idle timeout": "Tiempo de inactividad agotado",
-    "graphics exception": "Excepción gráfica",
-    "semaphore timeout": "Tiempo de espera del semáforo agotado",
-    "illegal notify": "Notificación no válida",
-    "MMU fault": "Fallo de la unidad de gestión de memoria",
-    "pushbuffer DMA error": "Error DMA en el búfer de comandos",
-    "channel reset": "Reinicio del canal",
-    "pushbuffer CRC mismatch": "CRC incorrecto en el búfer de comandos",
+    "idle timeout": spanish("reports", "session_report.idle_timeout"),
+    "graphics exception": spanish("reports", "session_report.graphics_exception"),
+    "semaphore timeout": spanish("reports", "session_report.semaphore_timeout"),
+    "illegal notify": spanish("reports", "session_report.illegal_notify"),
+    "MMU fault": spanish("reports", "session_report.mmu_fault"),
+    "pushbuffer DMA error": spanish("reports", "session_report.pushbuffer_dma_error"),
+    "channel reset": spanish("reports", "session_report.channel_reset"),
+    "pushbuffer CRC mismatch": spanish(
+        "reports", "session_report.pushbuffer_crc_mismatch"
+    ),
 }
 _GPU_ERRORS = {
-    "GPU page fault": "Fallo de página de la GPU",
-    "GPU method error": "Error de método de la GPU",
-    "GPU rejected command list": "La GPU rechazó la lista de comandos",
-    "GPU timeout": "Tiempo de espera de la GPU agotado",
+    "GPU page fault": spanish("reports", "session_report.gpu_page_fault"),
+    "GPU method error": spanish("reports", "session_report.gpu_method_error"),
+    "GPU rejected command list": spanish(
+        "reports", "session_report.gpu_rejected_command_list"
+    ),
+    "GPU timeout": spanish("reports", "session_report.gpu_timeout"),
 }
 _SURFACE = re.compile(r"\[dk\] unsupported GX2 surface format 0x([\da-fA-F]{1,8})\b")
 _COPY = re.compile(
     r"\[dk\] unsupported CPU GX2CopySurface format layout \(0x([\da-fA-F]{1,8}) -> 0x([\da-fA-F]{1,8})\)"
 )
 _END = {
-    "branch": "Error fatal al saltar a una dirección desconocida",
-    "fatal": "Error fatal registrado",
-    "crash": "Fallo registrado sin línea FATAL",
-    "exit": "El juego indicó su salida",
-    "unknown": "El registro termina sin indicar cómo acabó la sesión",
+    "branch": spanish("reports", "session_report.fatal_branch"),
+    "fatal": spanish("reports", "session_report.fatal"),
+    "crash": spanish("reports", "session_report.crash"),
+    "exit": spanish("reports", "session_report.exit"),
+    "unknown": spanish("reports", "session_report.incomplete"),
 }
 
 
@@ -117,7 +123,7 @@ class _MixedSessions(ValueError):
 
 def _check(cancelled):
     if cancelled():
-        raise InterruptedError("Análisis de sesiones cancelado.")
+        raise InterruptedError(spanish("reports", "session_report.analysis"))
 
 
 def _gpu_event(gpu, event):
@@ -175,15 +181,13 @@ def _files(source, cancelled):
     if source.is_file() and source.suffix.lower() == ".log":
         return [source]
     if not source.is_dir():
-        raise ValueError("Selecciona un archivo .log de CoffeePort o la carpeta logs.")
+        raise ValueError(spanish("reports", "session_report.select_log"))
     files = []
     with os.scandir(source) as entries:
         for i, entry in enumerate(entries):
             _check(cancelled)
             if i >= 4096:
-                raise ValueError(
-                    "La carpeta es demasiado grande. Selecciona solo la carpeta logs."
-                )
+                raise ValueError(spanish("reports", "session_report.folder"))
             if entry.name.lower().endswith(".log") and entry.is_file(
                 follow_symlinks=False
             ):
@@ -192,7 +196,9 @@ def _files(source, cancelled):
                     files.append(path)
                     if len(files) > _MAX_FILES:
                         raise ValueError(
-                            f"Selecciona un máximo de {_MAX_FILES} registros a la vez."
+                            spanish(
+                                "reports", "session_report.select_directory", _MAX_FILES
+                            )
                         )
     return sorted(files, key=lambda p: p.name, reverse=True)
 
@@ -251,9 +257,7 @@ def _parse(file, name, size, cancelled):
             _check(cancelled)
         consumed += len(raw)
         if i >= 200_000 or len(raw) > 65536 or consumed > size:
-            raise ValueError(
-                "El registro es demasiado extenso o ha cambiado durante la lectura."
-            )
+            raise ValueError(spanish("reports", "session_report.invalid_log"))
         digest.update(raw)
         # A concatenated log may have a second UTF-8 byte order mark.
         line = raw.decode("utf-8", "replace").removeprefix("\ufeff").rstrip("\r\n")
@@ -270,10 +274,10 @@ def _parse(file, name, size, cancelled):
         if line.startswith(("FATAL:", "[fatal]", "[coffeeport]", "[nexo]")) and any(
             marker in line.replace("CoffeePort:", "Nexo:")
             for marker in (
-                "Nexo: falta game/code/",
-                "Nexo: este RPX no coincide con la edicion",
-                "Nexo: este RPX no coincide con la compilacion",
-                "Nexo: error al cargar RPX",
+                spanish("reports", "session_report.missing_game"),
+                spanish("reports", "session_report.invalid_rpx"),
+                spanish("reports", "session_report.changed_rpx"),
+                spanish("reports", "session_report.load_error"),
             )
         ):
             game_data_issue = True
@@ -313,21 +317,23 @@ def _parse(file, name, size, cancelled):
         if line.startswith(("[coffeeport] ", "[nexo] ")):
             if ", build " in line:
                 if has_header:
-                    raise _MixedSessions(
-                        "El registro contiene varias sesiones. Selecciona un archivo por sesión."
-                    )
+                    raise _MixedSessions(spanish("reports", "session_report.wrong_log"))
                 has_header = True
                 legacy_header = line.startswith("[nexo] ")
                 title, _, stamp = line.partition("] ")[2].partition(", build ")
                 if header := re.fullmatch(
-                    r"(.{1,120}), (?:CoffeePort|Nexo) ([0-9][0-9a-zA-Z.+_-]{0,30})", title
+                    r"(.{1,120}), (?:CoffeePort|Nexo) ([0-9][0-9a-zA-Z.+_-]{0,30})",
+                    title,
                 ):
                     title, version = header.groups()
                 # Keep the existing identity for matching prior dedicated sessions.
                 if title == "New Super Mario Bros. U + New Super Luigi U EUR v0":
                     title = "Mario + Luigi U EUR v0"
                 profile, build = title[:120], stamp[:64]
-            elif line in ("[coffeeport] fin del hilo principal", "[nexo] fin del hilo principal"):
+            elif line in (
+                spanish("reports", "session_report.coffee_end"),
+                spanish("reports", "session_report.legacy_end"),
+            ):
                 exited = True
         elif line.startswith(("[exit] ", "[game] ")):
             if detail := _exit_detail(line):
@@ -473,9 +479,9 @@ def _parse(file, name, size, cancelled):
         elif match := _SURFACE.match(line) or _COPY.match(line):
             formats.update(f"0x{int(code, 16):X}" for code in match.groups())
             if len(formats) > 256:
-                raise ValueError("Demasiados formatos GX2 distintos en un registro.")
+                raise ValueError(spanish("reports", "session_report.too_many_formats"))
     if consumed != size:
-        raise ValueError("El registro cambió durante la lectura. Vuelve a analizarlo.")
+        raise ValueError(spanish("reports", "session_report.multiple_sessions"))
     status = "exit" if exited else "unknown"
     if fatal or crash:
         status = "branch" if branch else "fatal" if fatal else "crash"
@@ -589,7 +595,7 @@ def graphics_fields(session, lang):
     reason = detail.get("reason")
     if reason == "guest":
         code = detail["code"]
-        label = t("Game exit code", "Código de salida del juego")
+        label = t("Game exit code", spanish("reports", "session_report.game_exit_code"))
         value = f"{code} · {detail['api']}"
         if detail.get("lr"):
             value += f" · LR {detail['lr']}"
@@ -597,39 +603,47 @@ def graphics_fields(session, lang):
     elif reason == "main-return":
         fields.append(
             (
-                t("Session end", "Fin de la sesión"),
+                t("Session end", spanish("reports", "session_report.session_end")),
                 t(
                     "The main game thread returned",
-                    "Terminó el hilo principal del juego",
+                    spanish("reports", "session_report.main_game_thread_returned"),
                 ),
             )
         )
     elif reason in ("host-stop", "applet-stop", "host-quit"):
         source = {
             "applet-stop": t(
-                "Console requested a stop", "La consola solicitó el cierre"
+                "Console requested a stop",
+                spanish("reports", "session_report.console_requested_stop"),
             ),
             "host-quit": t(
-                "Application requested a stop", "La aplicación solicitó el cierre"
+                "Application requested a stop",
+                spanish("reports", "session_report.application_requested_stop"),
             ),
-            "host-stop": t("Host loop ended", "Terminó el bucle de la aplicación"),
+            "host-stop": t(
+                "Host loop ended", spanish("reports", "session_report.host_loop_ended")
+            ),
         }[reason]
         phase = (
-            t("during startup", "durante el arranque")
+            t("during startup", spanish("reports", "session_report.during_startup"))
             if detail["phase"] == "boot"
-            else t("after launch", "tras el arranque")
+            else t("after launch", spanish("reports", "session_report.after_launch"))
         )
         value = f"{source} · {phase}"
         if "frame" in detail:
-            value += t(" · frame ", " · fotograma ") + str(detail["frame"])
-        fields.append((t("Session end", "Fin de la sesión"), value))
+            value += t(" · frame ", spanish("reports", "session_report.frame")) + str(
+                detail["frame"]
+            )
+        fields.append(
+            (t("Session end", spanish("reports", "session_report.session_end")), value)
+        )
     if session.get("skip_requested"):
         fields.append(
             (
-                t("Startup", "Arranque"),
+                t("Startup", spanish("reports", "session_report.startup")),
                 t(
                     "Skip requested with the controller",
-                    "Se solicitó omitir la preparación con el mando",
+                    spanish("reports", "session_report.skip_requested_with_controller"),
                 ),
             )
         )
@@ -638,7 +652,10 @@ def graphics_fields(session, lang):
     if reads:
         fields.append(
             (
-                t("Content read during play", "Contenido leído durante la partida"),
+                t(
+                    "Content read during play",
+                    spanish("reports", "session_report.content_read_during_play"),
+                ),
                 f"RAM · {reads['ram']} bytes · microSD · {reads['sd']} bytes",
             )
         )
@@ -646,19 +663,37 @@ def graphics_fields(session, lang):
     if queries:
         fields.append(
             (
-                t("GPU visibility queries", "Consultas de visibilidad de la GPU"),
+                t(
+                    "GPU visibility queries",
+                    spanish("reports", "session_report.gpu_visibility_queries"),
+                ),
                 t(
                     f"{queries['queries']} completed · {queries['visible']} with visible samples · {queries['zero']} with none",
-                    f"{queries['queries']} completadas · {queries['visible']} con muestras visibles · {queries['zero']} sin ellas",
+                    spanish(
+                        "reports",
+                        "session_report.visibility_summary",
+                        queries["queries"],
+                        queries["visible"],
+                        queries["zero"],
+                    ),
                 ),
             )
         )
         fields.append(
             (
-                t("GPU synchronization", "Sincronización de la GPU"),
+                t(
+                    "GPU synchronization",
+                    spanish("reports", "session_report.gpu_synchronization"),
+                ),
                 t(
                     f"{queries['via_stamp']} results at a timestamp · {queries['pending']} pending reports · {queries['waits']} waits",
-                    f"{queries['via_stamp']} resultados al completar una marca de tiempo · {queries['pending']} informes pendientes · {queries['waits']} esperas",
+                    spanish(
+                        "reports",
+                        "session_report.waits",
+                        queries["via_stamp"],
+                        queries["pending"],
+                        queries["waits"],
+                    ),
                 ),
             )
         )
@@ -666,22 +701,32 @@ def graphics_fields(session, lang):
     if session.get("depth_alias"):
         fields.append(
             (
-                t("Shared texture memory", "Memoria compartida de texturas"),
+                t(
+                    "Shared texture memory",
+                    spanish("reports", "session_report.shared_texture_memory"),
+                ),
                 t(
                     "Used a newer depth image instead of an older color image",
-                    "Se usó la imagen de profundidad más reciente en lugar de la imagen de color anterior",
+                    spanish("reports", "session_report.newer_depth_image"),
                 ),
             )
         )
     if sites:
         passes = []
         if 0 in sites or 1 in sites:
-            passes.append(t("GPU queries", "Consultas de GPU"))
+            passes.append(
+                t("GPU queries", spanish("reports", "session_report.gpu_queries"))
+            )
         if 2 in sites:
-            passes.append(t("CPU occluders", "Ocultación por CPU"))
+            passes.append(
+                t("CPU occluders", spanish("reports", "session_report.cpu_occluders"))
+            )
         fields.append(
             (
-                t("Scene filters bypassed", "Filtros de escena omitidos"),
+                t(
+                    "Scene filters bypassed",
+                    spanish("reports", "session_report.scene_filters_bypassed"),
+                ),
                 " · ".join(passes),
             )
         )
@@ -691,32 +736,46 @@ def graphics_fields(session, lang):
             (
                 t(
                     "Visibility results read by the game",
-                    "Resultados de visibilidad leídos por el juego",
+                    spanish(
+                        "reports", "session_report.visibility_results_read_by_game"
+                    ),
                 ),
                 t(
                     f"{results['reads']} reads · {results['zero']} with no visible samples · {results['unresolved']} unresolved · {results['invalid']} invalid",
-                    f"{results['reads']} lecturas · {results['zero']} sin muestras visibles · {results['unresolved']} sin resolver · {results['invalid']} no válidas",
+                    spanish(
+                        "reports",
+                        "session_report.invalid_read_count",
+                        results["reads"],
+                        results["zero"],
+                        results["unresolved"],
+                        results["invalid"],
+                    ),
                 ),
             )
         )
     if "mode" in files:
         mode = (
-            t("Full scan", "Lectura completa")
+            t("Full scan", spanish("reports", "session_report.full_scan"))
             if files["mode"] == "full"
-            else t("Warm start", "Inicio con caché")
+            else t("Warm start", spanish("reports", "session_report.warm_start"))
         )
         status = (
-            t(" · skipped the rest", " · resto omitido") if files["skipped"] else ""
+            t(" · skipped the rest", spanish("reports", "session_report.skipped_rest"))
+            if files["skipped"]
+            else ""
         )
         fields.append(
             (
-                t("Game files", "Archivos del juego"),
+                t("Game files", spanish("reports", "session_report.game_files")),
                 f"{mode} · {files['read']}/{files['planned']} · {files['bytes']} bytes · {files['elapsed_ms']} ms{status}",
             )
         )
         fields.append(
             (
-                t("Files retained in RAM", "Archivos conservados en RAM"),
+                t(
+                    "Files retained in RAM",
+                    spanish("reports", "session_report.files_retained_ram"),
+                ),
                 f"{files['kept']} · {files['ram']} bytes",
             )
         )
@@ -724,44 +783,70 @@ def graphics_fields(session, lang):
         detail = (
             t(
                 f"Unverified files · {files['errors']}",
-                f"Archivos sin verificar · {files['errors']}",
+                spanish("reports", "session_report.unverified_files", files["errors"]),
             )
             if "mode" in files
-            else t("A file check failed", "Falló una comprobación de archivos")
+            else t(
+                "A file check failed",
+                spanish("reports", "session_report.file_check_failed"),
+            )
         )
         fields.append(
             (
-                t("Game data warning", "Aviso sobre datos del juego"),
+                t(
+                    "Game data warning",
+                    spanish("reports", "session_report.game_data_warning"),
+                ),
                 detail
                 + t(
                     ". Check the game files on the SD card.",
-                    ". Comprueba los archivos del juego en la tarjeta SD.",
+                    spanish("reports", "session_report.check_game_files_sd_card"),
                 ),
             )
         )
     gpu = session.get("gpu") or {}
     if gpu.get("queue_fault"):
-        detail = t("Fault detected", "Fallo detectado")
+        detail = t(
+            "Fault detected", spanish("reports", "session_report.fault_detected")
+        )
         if "queue_frame" in gpu:
-            detail += t(" at frame ", " en el fotograma ") + str(gpu["queue_frame"])
-        fields.append((t("GPU queue", "Cola de la GPU"), detail))
+            detail += t(
+                " at frame ", spanish("reports", "session_report.at_frame")
+            ) + str(gpu["queue_frame"])
+        fields.append(
+            (t("GPU queue", spanish("reports", "session_report.gpu_queue")), detail)
+        )
     for key, labels, names in (
-        ("error", ("GPU error", "Error de GPU"), _GPU_ERRORS),
-        ("notification", ("GPU notification", "Aviso de la GPU"), _NOTIFICATIONS),
+        (
+            "error",
+            ("GPU error", spanish("reports", "session_report.gpu_error")),
+            _GPU_ERRORS,
+        ),
+        (
+            "notification",
+            ("GPU notification", spanish("reports", "session_report.gpu_notification")),
+            _NOTIFICATIONS,
+        ),
     ):
         value = gpu.get(key)
         if value in names:
             detail = t(value, names[value])
             if key == "error" and gpu.get("access") in ("Read", "Write"):
                 detail += " · " + t(
-                    gpu["access"], "Lectura" if gpu["access"] == "Read" else "Escritura"
+                    gpu["access"],
+                    spanish("reports", "session_report.read_access")
+                    if gpu["access"] == "Read"
+                    else spanish("reports", "session_report.write_access"),
                 )
             fields.append((t(*labels), detail))
     if "renderer_abort_frame" in gpu:
         fields.append(
             (
-                t("Render thread", "Hilo de renderizado"),
-                t("Aborted at frame ", "Interrumpido en el fotograma ")
+                t("Render thread", spanish("reports", "session_report.render_thread")),
+                t(
+                    "Aborted at frame ",
+                    spanish("reports", "session_report.aborted_frame"),
+                )
                 + str(gpu["renderer_abort_frame"]),
             )
         )
@@ -775,11 +860,18 @@ def graphics_fields(session, lang):
             (
                 t(
                     "Peak shader time during a hitch",
-                    "Mayor tiempo de shaders en una pausa",
+                    spanish("reports", "session_report.peak_shader_time_during_hitch"),
                 ),
                 t(
                     f"{peak} ms of {duration} ms · frame {frame} · {loads} DKSH loads",
-                    f"{peak.replace('.', ',')} ms de {duration} ms · fotograma {frame} · {loads} cargas DKSH",
+                    spanish(
+                        "reports",
+                        "session_report.shader_timing",
+                        peak.replace(".", ","),
+                        duration,
+                        frame,
+                        loads,
+                    ),
                 ),
             )
         )
@@ -787,63 +879,129 @@ def graphics_fields(session, lang):
     if "cached" in prep:
         fields.append(
             (
-                t("Shaders at startup", "Shaders al iniciar"),
+                t(
+                    "Shaders at startup",
+                    spanish("reports", "session_report.shaders_startup"),
+                ),
                 t(
                     f"{prep['cached']} cached · {prep['known_pending']} pending from earlier sessions · "
                     f"{prep['embedded']} included · {prep['new']} new",
-                    f"{prep['cached']} en caché · {prep['known_pending']} pendientes de sesiones anteriores · "
-                    f"{prep['embedded']} incluidos · {prep['new']} nuevos",
+                    spanish(
+                        "reports",
+                        "session_report.cached_shaders_summary",
+                        prep["cached"],
+                        prep["known_pending"],
+                        prep["embedded"],
+                        prep["new"],
+                    ),
                 ),
             )
         )
     if "cached" in prep or "status" in prep:
         status = {
-            "done": ("Finished", "Finalizada"),
-            "continued": ("Game continued", "El juego continuó"),
-            "starting now": ("Immediate start", "Inicio inmediato"),
-            "nothing pending": ("Nothing pending", "Sin pendientes"),
-        }.get(prep.get("status"), ("No final entry", "Sin registro final"))
+            "done": ("Finished", spanish("reports", "session_report.finished")),
+            "continued": (
+                "Game continued",
+                spanish("reports", "session_report.game_continued"),
+            ),
+            "starting now": (
+                "Immediate start",
+                spanish("reports", "session_report.immediate_start"),
+            ),
+            "nothing pending": (
+                "Nothing pending",
+                spanish("reports", "session_report.nothing_pending"),
+            ),
+        }.get(
+            prep.get("status"),
+            ("No final entry", spanish("reports", "session_report.no_final_entry")),
+        )
         detail = t(*status)
         if "ready" in prep:
             detail += (
                 " · "
                 + t(
                     f"{prep['ready']} ready · {prep['failed']} failed · {prep['remaining']} remaining",
-                    f"{prep['ready']} listos · {prep['failed']} fallidos · {prep['remaining']} pendientes",
+                    spanish(
+                        "reports",
+                        "session_report.preparation_summary",
+                        prep["ready"],
+                        prep["failed"],
+                        prep["remaining"],
+                    ),
                 )
                 + f" · {prep['elapsed_ms']} ms"
             )
         if "deferred" in prep:
-            detail += f" · {prep['deferred']} " + t("deferred", "aplazados")
-        fields.append((t("Shader preparation", "Preparación de shaders"), detail))
+            detail += f" · {prep['deferred']} " + t(
+                "deferred", spanish("reports", "session_report.deferred")
+            )
+        fields.append(
+            (
+                t(
+                    "Shader preparation",
+                    spanish("reports", "session_report.shader_preparation"),
+                ),
+                detail,
+            )
+        )
     if prep.get("invalid_list"):
         fields.append(
             (
-                t("Included shaders", "Shaders incluidos"),
-                t("Invalid list skipped", "Se ha omitido la lista por no ser válida"),
+                t(
+                    "Included shaders",
+                    spanish("reports", "session_report.included_shaders"),
+                ),
+                t(
+                    "Invalid list skipped",
+                    spanish("reports", "session_report.invalid_list_skipped"),
+                ),
             )
         )
     if prep.get("timeout"):
         fields.append(
             (
-                t("Preparation timeout", "Tiempo de preparación agotado"),
-                t("30 seconds without progress", "30 segundos sin avances"),
+                t(
+                    "Preparation timeout",
+                    spanish("reports", "session_report.preparation_timeout"),
+                ),
+                t(
+                    "30 seconds without progress",
+                    spanish("reports", "session_report.timeout_interval"),
+                ),
             )
         )
     if "compile_jobs" in prep:
         fields.append(
             (
-                t("Shader compilation", "Compilación de shaders"),
+                t(
+                    "Shader compilation",
+                    spanish("reports", "session_report.shader_compilation"),
+                ),
                 t(
                     f"{prep['compile_jobs']} jobs · {prep['worker_ms']} ms combined worker time · {prep['compile_elapsed_ms']} ms wall time",
-                    f"{prep['compile_jobs']} tareas · {prep['worker_ms']} ms de trabajo acumulado · {prep['compile_elapsed_ms']} ms de tiempo real",
+                    spanish(
+                        "reports",
+                        "session_report.compile_elapsed_ms",
+                        prep["compile_jobs"],
+                        prep["worker_ms"],
+                        prep["compile_elapsed_ms"],
+                    ),
                 ),
             )
         )
     if "new_vs" in prep:
         for prefix, en, es in (
-            ("new", "New shaders used", "Shaders nuevos utilizados"),
-            ("cached", "Cached shaders used", "Shaders de caché utilizados"),
+            (
+                "new",
+                "New shaders used",
+                spanish("reports", "session_report.new_shaders_used"),
+            ),
+            (
+                "cached",
+                "Cached shaders used",
+                spanish("reports", "session_report.cached_shaders_used"),
+            ),
         ):
             vs, ps = prep[prefix + "_vs"], prep[prefix + "_ps"]
             fields.append(
@@ -851,17 +1009,25 @@ def graphics_fields(session, lang):
                     t(en, es),
                     t(
                         f"{vs} vertex · {ps} pixel",
-                        f"{vs} de vértices · {ps} de píxeles",
+                        spanish("reports", "session_report.vertex_pixel", vs, ps),
                     ),
                 )
             )
     elif "used_vs" in prep:
         fields.append(
             (
-                t("Prepared shaders used", "Shaders preparados que se usaron"),
+                t(
+                    "Prepared shaders used",
+                    spanish("reports", "session_report.prepared_shaders_used"),
+                ),
                 t(
                     f"{prep['used_vs']} vertex · {prep['used_ps']} pixel",
-                    f"{prep['used_vs']} de vértices · {prep['used_ps']} de píxeles",
+                    spanish(
+                        "reports",
+                        "session_report.vertex_pixel",
+                        prep["used_vs"],
+                        prep["used_ps"],
+                    ),
                 ),
             )
         )
@@ -881,20 +1047,26 @@ def _card(session):
     title = " · ".join(filter(None, (session["profile"], version, session["build"])))
     end = _END[status]
     if status == "unknown" and session.get("exit_detail"):
-        end = "La aplicación se cerró. El motivo del cierre queda sin confirmar."
+        end = spanish("reports", "session_report.app")
     if session["crash_frame"] is not None:
-        end += " · Fotograma " + _number(session["crash_frame"])
+        end += spanish("reports", "session_report.frame_label") + _number(
+            session["crash_frame"]
+        )
     fps, audio, hitch = session["fps"], session["audio"], session["hitches"]
     n = fps["tail_samples"]
     tail = (
-        "Última muestra" if n == 1 else f"Últimas {n} muestras" if n else "Último tramo"
+        spanish("reports", "session_report.last_sample")
+        if n == 1
+        else spanish("reports", "session_report.last_samples", n)
+        if n
+        else spanish("reports", "session_report.final_period")
     )
     metrics = _metrics(
         [
-            ("FPS · Todas las muestras", _fps(fps["mean"])),
+            (spanish("reports", "session_report.all_fps_samples"), _fps(fps["mean"])),
             (f"FPS · {tail}", _fps(fps["tail_mean"])),
-            ("Mayor pausa", _ms(hitch["peak_ms"])),
-            ("Cortes de audio", _ms(audio["gaps_ms"])),
+            (spanish("reports", "session_report.longest_pause"), _ms(hitch["peak_ms"])),
+            (spanish("reports", "session_report.audio_gaps"), _ms(audio["gaps_ms"])),
         ]
     )
     notes = [
@@ -903,92 +1075,103 @@ def _card(session):
     ]
     if session.get("dynamic_imports"):
         notes.append(
-            "Funciones o datos dinámicos no disponibles · "
+            spanish("reports", "session_report.missing_imports")
             + escape(", ".join(session["dynamic_imports"]))
         )
     if fps["samples"]:
-        notes.append(f"Muestras de FPS · {fps['samples']}")
+        notes.append(spanish("reports", "session_report.fps_samples", fps["samples"]))
         if n > 1:
-            notes.append(f"Última lectura · {_fps(fps['last'])} FPS")
+            notes.append(
+                spanish("reports", "session_report.last_read", _fps(fps["last"]))
+            )
     if hitch["count"]:
-        notes.append(f"Pausas registradas · {_number(hitch['count'])}")
+        notes.append(
+            spanish("reports", "session_report.stalls", _number(hitch["count"]))
+        )
         if hitch["peak_frame"] is not None:
-            notes.append(f"Máxima en el fotograma {_number(hitch['peak_frame'])}")
+            notes.append(
+                spanish(
+                    "reports", "session_report.max_frame", _number(hitch["peak_frame"])
+                )
+            )
     if audio["last_ms"] is not None:
-        notes.append(f"Cortes en la última muestra · {_ms(audio['last_ms'])}")
+        notes.append(spanish("reports", "session_report.gaps", _ms(audio["last_ms"])))
     if status == "unknown":
-        notes.append("La ausencia de un error fatal no confirma una salida normal.")
+        notes.append(spanish("reports", "session_report.warning"))
     info = "".join(f"<span>{note}</span>" for note in notes)
-    return f"""<article class="panel">
-<div class="kicker">Sesión {session["id"]}</div><h3 class="title">{escape(session["name"])}</h3>
-<div class="meta">{escape(title)}</div><p class="{color}">{end}</p>
-{metrics}<div class="meta">{info}</div></article>"""
+    return spanish(
+        "reports",
+        "session_report.session_heading",
+        session["id"],
+        escape(session["name"]),
+        escape(title),
+        color,
+        end,
+        metrics,
+        info,
+    )
 
 
 def _render(data):
     sessions = data["sessions"]
     n = len(sessions)
-    title = "Una sesión analizada" if n == 1 else f"{n} sesiones analizadas"
+    title = (
+        spanish("reports", "session_report.one_session")
+        if n == 1
+        else spanish("reports", "session_report.many_sessions", n)
+    )
     issues = []
     for branch in data["branches"]:
         refs = ", ".join(map(str, branch["sessions"]))
-        label = "Sesión" if len(branch["sessions"]) == 1 else "Sesiones"
+        label = (
+            spanish("reports", "session_report.session")
+            if len(branch["sessions"]) == 1
+            else spanish("reports", "session_report.sessions")
+        )
         issues.append(
-            f"<li>{label} {refs} · Salto fatal a <code>0x{branch['target']}</code>.</li>"
+            spanish(
+                "reports", "session_report.fatal_jump", label, refs, branch["target"]
+            )
         )
     for code, ids in data["gx2_formats"].items():
         refs = ", ".join(map(str, ids))
-        label = "Sesión" if len(ids) == 1 else "Sesiones"
+        label = (
+            spanish("reports", "session_report.session")
+            if len(ids) == 1
+            else spanish("reports", "session_report.sessions")
+        )
         issues.append(
-            f"<li>{label} {refs} · GX2 omitió superficies o copias con formato <code>{code}</code>.</li>"
+            spanish("reports", "session_report.skipped_surfaces", label, refs, code)
         )
     if data["skipped"]:
-        issues.append(
-            f"<li>Registros omitidos por tamaño o por cabeceras ausentes o múltiples · {data['skipped']}</li>"
-        )
+        issues.append(spanish("reports", "session_report.logs", data["skipped"]))
     summary = ""
     if issues:
         summary = (
-            '<section class="panel notice"><h2>Conviene revisar</h2><ul>'
-            + "".join(issues)
-            + "</ul>"
+            spanish("reports", "session_report.review") + "".join(issues) + "</ul>"
         )
         if data["gx2_formats"]:
-            summary += '<p class="hint">Los avisos de GX2 indican posibles defectos gráficos. Por sí solos no explican un cierre.</p>'
+            summary += spanish("reports", "session_report.notes")
         summary += "</section>"
     cards = "".join(_card(session) for session in sessions)
-    return f"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
-<title>Sesiones · CoffeePort</title><style>{_STYLE}
-article dl{{margin:20px 0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
-article dd{{font-size:23px}} article p{{margin-top:8px}}</style></head>
-<body><main><header><div class="brand">CoffeePort<span>Wii U → Switch 2</span></div></header>
-<div class="kicker">Diagnóstico local</div><h1>{title}</h1>
-<p>Los FPS son medias de las lecturas registradas. El último tramo reúne hasta tres muestras.
-La sesión completa puede incluir menús y cargas.</p>{summary}
-<section><h2>Detalle por archivo</h2>{cards}</section>
-<footer>Los cortes de audio se suman solo en los intervalos medidos. La pausa máxima corresponde
-a los fotogramas con duración registrada. El guion indica que falta el dato.</footer>
-</main></body></html>"""
+    return spanish("reports", "session_report.page", _STYLE, title, summary, cards)
 
 
 def analyze(source: Path, output: Path, log, cancelled) -> Path:
-    """Analiza un .log o una carpeta no recursiva. Devuelve la ruta del informe HTML."""
+    """Analyze one .log file or a directory without recursion. Return the HTML report path."""
     _check(cancelled)
     sources = list(source) if isinstance(source, (tuple, list)) else [source]
     paths = [Path(v).expanduser().absolute() for v in sources]
     out = Path(output).expanduser().absolute()
     if any(linked(p) for path in (*paths, out) for p in (path, *path.parents)):
-        raise ValueError("Selecciona rutas directas, sin enlaces.")
+        raise ValueError(spanish("reports", "session_report.select_source"))
     paths = [p.resolve() for p in paths]
     out = out.resolve()
     root = out / "Sesiones"
     if any(src == out or src == root or src in out.parents for src in paths) or linked(
         root
     ):
-        raise ValueError("Elige un destino sin enlaces fuera de la carpeta de entrada.")
+        raise ValueError(spanish("reports", "session_report.select_destination"))
     sessions = []
     skipped = used = mixed = 0
     files = set()
@@ -996,7 +1179,7 @@ def analyze(source: Path, output: Path, log, cancelled) -> Path:
         files.update(_files(src, cancelled))
         if len(files) > _MAX_FILES:
             raise ValueError(
-                f"Selecciona un máximo de {_MAX_FILES} registros a la vez."
+                spanish("reports", "session_report.select_directory", _MAX_FILES)
             )
     for path in sorted(files, key=lambda p: (p.name, str(p)), reverse=True):
         _check(cancelled)
@@ -1010,11 +1193,9 @@ def analyze(source: Path, output: Path, log, cancelled) -> Path:
                 continue
             used += size
             if used > _TOTAL_BYTES:
-                raise ValueError(
-                    "Selecciona menos registros. El máximo conjunto es de 64 MiB."
-                )
+                raise ValueError(spanish("reports", "session_report.select_fewer"))
             file.seek(0)
-            log(f"Leyendo sesión {len(sessions) + 1}…")
+            log(spanish("reports", "session_report.reading", len(sessions) + 1))
             try:
                 sessions.append(_parse(file, path.name, size, cancelled))
             except _MixedSessions as exc:
@@ -1024,12 +1205,8 @@ def analyze(source: Path, output: Path, log, cancelled) -> Path:
                 mixed += 1
     if not sessions:
         if mixed:
-            raise ValueError(
-                "Se han detectado registros con varias sesiones. Selecciona un archivo por sesión."
-            )
-        raise ValueError(
-            "No hay registros .log compatibles con CoffeePort de hasta 16 MiB."
-        )
+            raise ValueError(spanish("reports", "session_report.detected"))
+        raise ValueError(spanish("reports", "session_report.no_logs"))
     _check(cancelled)
     data = _group(sessions, skipped)
     key = hashlib.sha256()
@@ -1040,11 +1217,11 @@ def analyze(source: Path, output: Path, log, cancelled) -> Path:
     dest = root / key.hexdigest()[:16]
     report, metadata = dest / "Informe.html", dest / "sesion.json"
     if dest in paths or any(linked(path) for path in (dest, report, metadata)):
-        raise ValueError("Elige otra carpeta de salida para guardar el diagnóstico.")
+        raise ValueError(spanish("reports", "session_report.other_directory"))
     html = _render(data)
     _check(cancelled)
     dest.mkdir(parents=True, exist_ok=True)
     store(metadata, data)
     write(report, html)
-    log("Informe de sesiones guardado.")
+    log(spanish("reports", "session_report.report"))
     return report

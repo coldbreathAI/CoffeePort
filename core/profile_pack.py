@@ -12,6 +12,8 @@ import zipfile
 import zlib
 from pathlib import Path
 
+from core.locales import spanish
+
 from .catalog import linked
 from .engine_verify import (
     _MANIFEST,
@@ -25,7 +27,7 @@ from .engine_verify import (
     validate,
 )
 
-_INVALID = "El archivo del motor está incompleto o dañado."
+_INVALID = spanish("diagnostics", "profile_pack.corrupt_engine")
 
 
 def _verify(folder, spec):

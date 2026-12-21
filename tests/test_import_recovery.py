@@ -8,8 +8,10 @@ from pathlib import Path
 from core import build, catalog, library, pipeline, presentation, session_report
 
 if __package__:
+    from .spanish import ES
     from .test_pipeline import demo, fixture
 else:
+    from spanish import ES
     from test_pipeline import demo, fixture
 
 
@@ -40,7 +42,7 @@ class ImportRecovery(unittest.TestCase):
                 self.logs.clear()
                 [report] = self.prepare(self.src)
                 self.assertIn("second.rpx", report.read_text(encoding="utf-8"))
-                self.assertTrue(any("incompleta" in line for line in self.logs))
+                self.assertTrue(any(ES["incomplete"] in line for line in self.logs))
                 self.assertEqual(json.loads(state.read_text(encoding="utf-8")), invalid)
 
     def test_incomplete_manifest_does_not_break_library(self):
@@ -100,7 +102,7 @@ class ImportRecovery(unittest.TestCase):
             with self.subTest(record=invalid):
                 build.store(code / "translation.json", invalid)
                 self.logs.clear()
-                with self.assertRaisesRegex(RuntimeError, "código guardado"):
+                with self.assertRaisesRegex(RuntimeError, ES["saved_code"]):
                     build.generate_c(
                         self.src / "sample.rpx",
                         self.out,
@@ -109,7 +111,7 @@ class ImportRecovery(unittest.TestCase):
                         self.logs.append,
                         lambda: False,
                     )
-                self.assertFalse(any("verificado" in msg for msg in self.logs))
+                self.assertFalse(any(ES["verified"] in msg for msg in self.logs))
 
     def test_invalid_cached_library_is_not_reported_as_verified(self):
         code = self.out / "Codigo"
@@ -121,11 +123,11 @@ class ImportRecovery(unittest.TestCase):
             with self.subTest(record=invalid):
                 build.store(code / "arm64.json", invalid)
                 self.logs.clear()
-                with self.assertRaisesRegex(RuntimeError, "biblioteca guardada"):
+                with self.assertRaisesRegex(RuntimeError, ES["saved_library"]):
                     build.arm64(
                         self.out, {"functions": 1}, self.logs.append, lambda: False
                     )
-                self.assertFalse(any("verificada" in msg for msg in self.logs))
+                self.assertFalse(any(ES["verified_feminine"] in msg for msg in self.logs))
 
     def test_subfolder_selection_protects_entire_game_before_creating_output(self):
         for folder in ("code", "content", "meta"):

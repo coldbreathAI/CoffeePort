@@ -19,6 +19,7 @@ import coffee_theme as theme
 from coffee_home import Banner, activity_text, small_icon
 from core import portable
 from core.edition import VERSION
+from core.locales import spanish
 from core.presentation import project_state, state_text
 from studio import icon, mark
 
@@ -99,7 +100,7 @@ class Header(QFrame):
             self.toggle,
             "collapse",
             "link",
-            t("Toggle sidebar", "Mostrar u ocultar barra"),
+            t("Toggle sidebar", spanish("desktop", "toggle_sidebar")),
         )
         self.collapse.setFixedSize(30, 32)
         self.collapse.setFocusPolicy(Qt.ClickFocus)
@@ -129,7 +130,7 @@ class Header(QFrame):
             rail.addWidget(b)
             return b
 
-        group(t("WORKSPACE", "PROYECTOS"))
+        group(t("WORKSPACE", spanish("desktop", "workspace_section")))
 
         def create():
             if win.page == "home":
@@ -138,23 +139,23 @@ class Header(QFrame):
             else:
                 win.navigate("home")
 
-        self.main = item("home", t("New port", "Nuevo port"), "add", create)
+        self.main = item("home", t("New port", spanish("desktop", "new_port")), "add", create)
         self.list_button = item(
             "library",
-            t("Library", "Biblioteca"),
+            t("Library", spanish("desktop", "library")),
             "cards",
             lambda: win.navigate("library"),
         )
         item(
             "ports",
-            t("Output folder", "Carpeta de salida"),
+            t("Output folder", spanish("desktop", "output_folder")),
             "folder",
             win.open_destination,
         )
-        group(t("TOOLS", "HERRAMIENTAS"))
+        group(t("TOOLS", spanish("desktop", "tools_section")))
         item(
             "logs",
-            t("Diagnostics", "Diagnóstico"),
+            t("Diagnostics", spanish("desktop", "diagnostics")),
             "logs",
             lambda: win.navigate("logs"),
         )
@@ -162,7 +163,7 @@ class Header(QFrame):
         rail.addStretch()
         item(
             "settings",
-            t("Settings", "Ajustes"),
+            t("Settings", spanish("desktop", "settings")),
             "settings",
             lambda: win.navigate("settings"),
         )
@@ -179,9 +180,9 @@ class Header(QFrame):
         bottom.addWidget(light)
         bottom.addWidget(
             caption(
-                t("Engine ready", "Motor disponible")
+                t("Engine ready", spanish("desktop", "engine_ready"))
                 if good
-                else t("Check engine", "Revisar motor"),
+                else t("Check engine", spanish("desktop", "check_engine")),
                 "status",
             )
         )
@@ -192,7 +193,7 @@ class Header(QFrame):
             win.open_appearance,
             "appearance",
             "round",
-            t("Appearance", "Apariencia"),
+            t("Appearance", spanish("desktop", "appearance")),
         )
         self.adapt(win.width())
 
@@ -227,16 +228,16 @@ class Appearance(QFrame):
         col = layout(self, v=True, pad=10, gap=3)
         self.options = {}
         for k, title, glyph in [
-            ("system", t("System", "Sistema"), "chip"),
-            ("light", t("Light", "Claro"), "sun"),
-            ("dark", t("Dark", "Oscuro"), "moon"),
+            ("system", t("System", spanish("desktop", "system")), "chip"),
+            ("light", t("Light", spanish("desktop", "light")), "sun"),
+            ("dark", t("Dark", spanish("desktop", "dark")), "moon"),
         ]:
             b = Action(title, lambda k=k: win.set_theme(k), glyph, "nav")
             b.setCheckable(True)
             self.options[k] = b
             col.addWidget(b)
         self.settings = Action(
-            t("Settings", "Ajustes"),
+            t("Settings", spanish("desktop", "settings")),
             lambda: win.navigate("settings"),
             "settings",
             "nav",
@@ -264,12 +265,12 @@ class ProjectList(QWidget):
         self.query = QLineEdit()
         self.query.setClearButtonEnabled(True)
         self.query.setPlaceholderText(
-            t("Search by name or title ID", "Buscar por nombre o ID del juego")
+            t("Search by name or title ID", spanish("desktop", "search_by_title"))
         )
         self.query.setAccessibleName(self.query.placeholderText())
         top.addWidget(self.query, 1)
         self.grid = Action(
-            t("New port", "Nuevo port"), lambda: win.navigate("home"), "add", "cta"
+            t("New port", spanish("desktop", "new_port")), lambda: win.navigate("home"), "add", "cta"
         )
         top.addWidget(self.grid)
         col.addLayout(top)
@@ -306,14 +307,14 @@ class ProjectList(QWidget):
             lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             line.addWidget(lab)
             op = Action(
-                t("Open", "Abrir"),
+                t("Open", spanish("desktop", "open")),
                 lambda p=p, d=d: win.show_project(p, d),
                 "",
                 "secondary",
             )
             line.addWidget(op)
             more = Action(
-                "", lambda: None, "ellipsis", "round", t("More options", "Más opciones")
+                "", lambda: None, "ellipsis", "round", t("More options", spanish("desktop", "more_options"))
             )
             more.clicked.connect(lambda _, b=more, p=p, d=d: win.project_menu(b, p, d))
             line.addWidget(more)
@@ -347,11 +348,11 @@ class ProjectList(QWidget):
         if not any_match:
             self.empty.setMinimumHeight(155)
             self.empty.setText(
-                self.win.t("No matches", "Sin coincidencias")
+                self.win.t("No matches", spanish("desktop", "no_matches"))
                 if self.rows
                 else self.win.t(
                     "Your projects will appear here after the first build.",
-                    "Tus proyectos aparecerán aquí tras la primera compilación.",
+                    spanish("desktop", "empty_library"),
                 )
             )
 
@@ -372,7 +373,7 @@ class BuildPanel(QWidget):
                     record[1]["title"] if record else src.name,
                 )
             )
-        win.step = caption(t("Preparing…", "Preparando…"), "item")
+        win.step = caption(t("Preparing…", spanish("desktop", "preparing")), "item")
         win.step.setWordWrap(True)
         col.addWidget(win.step)
         win.bar = QProgressBar()
@@ -386,6 +387,6 @@ class BuildPanel(QWidget):
         col.addWidget(self.log, 1)
         row = layout()
         row.addStretch()
-        win.stopbtn = Action(t("Cancel", "Cancelar"), win.cancel, "close")
+        win.stopbtn = Action(t("Cancel", spanish("desktop", "cancel")), win.cancel, "close")
         row.addWidget(win.stopbtn)
         col.addLayout(row)

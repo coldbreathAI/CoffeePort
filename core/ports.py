@@ -13,6 +13,8 @@ import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from core.locales import spanish
+
 from . import (
     automatic,
     codegen,
@@ -35,9 +37,7 @@ CFLAGS = codegen.CFLAGS
 
 def checkpoint(cancelled):
     if cancelled():
-        raise InterruptedError(
-            "Construcción cancelada. Se conservan las fases terminadas."
-        )
+        raise InterruptedError(spanish("diagnostics", "ports.cancelled"))
 
 
 def engines(root=None, *, strict=True):
@@ -49,7 +49,7 @@ def engines(root=None, *, strict=True):
         except (ValueError, OSError) as exc:
             if strict:
                 raise ValueError(
-                    "El motor integrado está dañado o incompleto. Reinstala CoffeePort o extrae el ZIP completo."
+                    spanish("diagnostics", "ports.invalid_engine")
                 ) from exc
 
 
@@ -72,9 +72,7 @@ def find_profile(data, module, root=None):
             if not re.fullmatch(r"[a-zA-Z0-9_-]+", spec["folder"]) or not re.fullmatch(
                 r"\d+\.\d+\.\d+", spec["release"]
             ):
-                raise ValueError(
-                    "El motor integrado tiene un nombre o una versión incorrectos."
-                )
+                raise ValueError(spanish("diagnostics", "ports.damaged_engine"))
             return folder, spec
     if fallback and (candidate := automatic.bind(fallback[1], data, module)):
         return fallback[0], candidate
@@ -140,9 +138,9 @@ def diagnose(dest, data, module, error=None):
         },
         "unresolved_in_static_library": pending,
         "requires": [
-            "entorno y servicios del título",
-            "integración de gráficos y mandos",
-            "prueba en consola",
+            spanish("diagnostics", "ports.runtime"),
+            spanish("diagnostics", "ports.integration"),
+            spanish("diagnostics", "ports.console_test"),
         ],
     }
     from .report import UNSUPPORTED_MESSAGE
@@ -158,17 +156,15 @@ def diagnose(dest, data, module, error=None):
         ),
     }
     if data["kind"] in ("update", "dlc"):
-        message = (
-            "Este contenido requiere su juego base y no se puede arrancar por separado."
-        )
-        result["requires"] = ["juego base compatible"]
+        message = spanish("diagnostics", "ports.content")
+        result["requires"] = [spanish("diagnostics", "ports.base_game")]
         issue = "base_required"
     elif not module:
         issue = "ambiguous_entry"
-        message = "Hace falta un único ejecutable RPX y los datos del juego para crear el port."
+        message = spanish("diagnostics", "ports.missing_input")
     elif data["kind"] == "module":
         issue = "module_only"
-        message = "Para crear el port selecciona la carpeta completa con code, content y meta."
+        message = spanish("diagnostics", "ports.requirements")
     missing = []
     dependencies = []
     if data["kind"] == "base" and module and error is None:
@@ -178,10 +174,10 @@ def diagnose(dest, data, module, error=None):
                 if dependencies:
                     result["guest_libraries"] = dependencies
                     result["requires"] = [
-                        "carga de bibliotecas RPL adicionales",
-                        "prueba en consola",
+                        spanish("diagnostics", "ports.binary_loader"),
+                        spanish("diagnostics", "ports.console_test"),
                     ]
-                    message = "Esta edición incluye bibliotecas RPL que el motor no puede enlazar todavía."
+                    message = spanish("diagnostics", "ports.unsupported")
                 resolved, aliases, missing = automatic.resolve_imports(spec, module)
                 # A title-owned dependency needs the guest loader, not a Cafe stub.
                 if dependencies:
@@ -211,11 +207,16 @@ def diagnose(dest, data, module, error=None):
                     result["missing_imports"] = missing
                     issue = "missing_imports"
                     message = (
-                        "Falta una función del sistema."
+                        spanish("diagnostics", "ports.missing_function")
                         if len(missing) == 1
-                        else f"Faltan {len(missing)} funciones del sistema."
-                    ) + " Se conserva el trabajo realizado."
-                    result["requires"] = ["funciones del sistema", "prueba en consola"]
+                        else spanish(
+                            "diagnostics", "ports.missing_functions", len(missing)
+                        )
+                    ) + spanish("diagnostics", "ports.saved")
+                    result["requires"] = [
+                        spanish("diagnostics", "ports.pending_functions"),
+                        spanish("diagnostics", "ports.console_test"),
+                    ]
                 break
     if error is not None:
         message = str(error)
@@ -255,13 +256,9 @@ def tools():
         not (sdk / "devkitA64/bin/aarch64-none-elf-g++.exe").is_file()
         or not (sdk / "libounce/switch.specs").is_file()
     ):
-        raise RuntimeError(
-            "No se encuentra el SDK de Switch 2. Comprueba la instalación de CoffeePort."
-        )
+        raise RuntimeError(spanish("diagnostics", "ports.sdk_not_found"))
     if not ffmpeg.is_file():
-        raise RuntimeError(
-            "Falta FFmpeg para convertir el icono del juego. Comprueba la instalación de CoffeePort."
-        )
+        raise RuntimeError(spanish("diagnostics", "ports.ffmpeg_missing"))
     return sdk, ffmpeg
 
 
@@ -271,11 +268,11 @@ def verify_kit(kit, spec):
             not re.fullmatch(r"[A-Za-z0-9._-]+\.(?:a|o|h|txt)", name)
             or digest(kit / name) != h
         ):
-            raise ValueError("El entorno de ejecución está incompleto o ha cambiado.")
+            raise ValueError(spanish("diagnostics", "ports.sdk_missing"))
     if len(set(spec["hooks"])) != len(spec["hooks"]) or any(
         not re.fullmatch(r"[A-F0-9]{8}", s) for s in spec["hooks"]
     ):
-        raise ValueError("Direcciones incorrectas en el motor integrado.")
+        raise ValueError(spanish("diagnostics", "ports.invalid_addresses"))
 
 
 def hooks(code, work, spec, kit):
@@ -289,14 +286,14 @@ def hooks(code, work, spec, kit):
     def replace(m):
         key = m[1].decode()
         if key in found:
-            raise ValueError("Punto de integración duplicado.")
+            raise ValueError(spanish("diagnostics", "ports.entry_point"))
         found.add(key)
         return b"void f_" + m[1] + b"_orig(Cpu* __restrict c) {"
 
     files = []
     for src in sorted(code.glob("code_*.c")):
         if not re.fullmatch(r"code_\d+\.c", src.name):
-            raise ValueError("Unidad C no válida.")
+            raise ValueError(spanish("diagnostics", "ports.invalid_source"))
         raw = src.read_bytes()
         if spec.get("csv_unit") == src.name:
             from .scan_patch import patch_unit
@@ -306,9 +303,7 @@ def hooks(code, work, spec, kit):
                 raw.decode("utf-8"), scan.get("sha256"), scan.get("counts")
             ).encode("utf-8")
             if patched == raw:
-                raise ValueError(
-                    "El código del mapa no coincide con la optimización prevista."
-                )
+                raise ValueError(spanish("diagnostics", "ports.wrong_code"))
             shutil.copyfile(kit / "nexo_csv.h", work / "nexo_csv.h")
             raw = patched
         patched, n = pattern.subn(replace, raw)
@@ -316,9 +311,7 @@ def hooks(code, work, spec, kit):
             (work / src.name).write_bytes(patched)
             files.append(src.stem)
     if found != set(spec["hooks"]):
-        raise ValueError(
-            "El código traducido no contiene todos los puntos de integración."
-        )
+        raise ValueError(spanish("diagnostics", "ports.source_mismatch"))
     return files
 
 
@@ -326,26 +319,22 @@ def validate_nro(nro, nacp, icon, spec):
     with nro.open("rb") as f:
         h = f.read(0x80)
         if len(h) < 0x80 or h[16:20] != b"NRO0":
-            raise ValueError("Cabecera NRO incorrecta.")
+            raise ValueError(spanish("diagnostics", "ports.nro_header"))
         offset = struct.unpack_from("<I", h, 0x18)[0]
         f.seek(offset)
         asset = f.read(0x38)
         if len(asset) != 0x38 or asset[:4] != b"ASET":
-            raise ValueError("Falta la información de la aplicación.")
+            raise ValueError(spanish("diagnostics", "ports.missing_app_info"))
         for pos, source in [(8, icon), (24, nacp)]:
             start, n = struct.unpack_from("<QQ", asset, pos)
             f.seek(offset + start)
             if n != source.stat().st_size or f.read(n) != source.read_bytes():
-                raise ValueError(
-                    "Los recursos del NRO no coinciden con la compilación."
-                )
+                raise ValueError(spanish("diagnostics", "ports.resources"))
     meta = nacp.read_bytes()
     if not identity.valid_nacp(
         meta, spec["title"], spec["author"], spec.get("port_version", spec["release"])
     ) or not icon.read_bytes().startswith(b"\xff\xd8"):
-        raise ValueError(
-            "El icono, el título, el autor o la versión del NRO no son correctos."
-        )
+        raise ValueError(spanish("diagnostics", "ports.invalid_artwork"))
 
 
 def _icon(source, target):
@@ -353,7 +342,7 @@ def _icon(source, target):
 
     with Image.open(source, formats=["TGA"]) as img:
         if max(img.size) > 4096:
-            raise ValueError("El icono original es demasiado grande.")
+            raise ValueError(spanish("diagnostics", "ports.bad_icon"))
         out = img.convert("RGB").resize((256, 256), Image.Resampling.LANCZOS)
         out.save(target, "JPEG", quality=95, subsampling=0)
 
@@ -382,8 +371,7 @@ def verify_linked_services(spec, names, symbols):
     if missing or not dynamic.issubset(expected):
         symbol = min(missing or dynamic - expected)
         raise LinkFailure(
-            "Falta un servicio de Wii U en el registro del ejecutable. "
-            f"Primer símbolo ausente · {symbol}",
+            spanish("diagnostics", "ports.missing_symbol", symbol),
             "registration",
             missing | (dynamic - expected),
         )
@@ -436,7 +424,7 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
             output.seek(0)
             if proc.returncode:
                 raise RuntimeError(
-                    f"Falló {Path(cmd[0]).name}. "
+                    spanish("diagnostics", "ports.command_failed", Path(cmd[0]).name)
                     + output.read(1400).decode(errors="replace")
                 )
             return output.read()
@@ -455,7 +443,7 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
         )
     boot_files.embed(game, entries, work, lambda: checkpoint(cancelled), log)
     invoke("gcc", "-c", "coffee.s", "-o", "coffee.o")
-    log("Enlace · Integrando los mandos, la memoria, el sonido y los gráficos…")
+    log(spanish("diagnostics", "ports.linking"))
     if spec.get("type") == "automatic":
         files = visibility.stage(code, work, spec, lambda: checkpoint(cancelled))
         (work / "automatic.c").write_text(automatic.source(spec), encoding="ascii")
@@ -480,9 +468,9 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
             flags.extend(n + ".o" for n in files)
         arg = x.replace("@SDK@", sdk.as_posix()).replace("@KIT@", kit.as_posix())
         if any(c in arg for c in ("\n", "\r", '"')):
-            raise ValueError("Ruta de compilación incorrecta.")
+            raise ValueError(spanish("diagnostics", "ports.invalid_path"))
         flags.append(arg)
-    log("Enlace · Creando el ejecutable ARM64…")
+    log(spanish("diagnostics", "ports.creating_arm64_executable"))
     # GCC's frontend and linker disagree on the encoding of response files
     # under Windows. Pass paths natively so accented directories survive.
     if len(subprocess.list2cmdline(flags)) < 30000:
@@ -492,11 +480,11 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
             "\n".join('"' + arg + '"' for arg in flags), encoding="utf-8"
         )
         invoke("g++", "@link.rsp")
-    log("Validación · Comprobando funciones, importaciones y cabeceras…")
+    log(spanish("diagnostics", "ports.validation"))
     names = invoke("nm", "nexo.elf").decode(errors="replace")
     symbols = set(re.findall(r" [tT] (\w+)\r?$", names, re.MULTILINE))
     if visibility.applies(spec) and "coffee_visible_store" not in symbols:
-        raise ValueError("No se ha enlazado el ajuste de visibilidad de la escena.")
+        raise ValueError(spanish("diagnostics", "ports.visibility_link"))
     verify_linked_services(spec, names, symbols)
     if aliases := spec.get("import_aliases"):
         addresses = {
@@ -509,9 +497,7 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
             not addresses.get(name) or addresses[name] != addresses.get(target)
             for name, target in aliases.items()
         ):
-            raise ValueError(
-                "El enlace de un servicio de Wii U no coincide con su destino."
-            )
+            raise ValueError(spanish("diagnostics", "ports.link_failed"))
     table = (code / "table.c").read_text(encoding="utf-8")
     guest = set(re.findall(r"\bf_[0-9A-F]{8}\b", table))
     imports = set(re.findall(r"\bimp_\w+", table))
@@ -522,7 +508,7 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
         or re.search(r" [wW] imp_| U | ppc_unimplemented\b", names)
     ):
         raise LinkFailure(
-            "Faltan funciones en el ejecutable o hay servicios sin resolver.",
+            spanish("diagnostics", "ports.unresolved"),
             "link",
             ((guest | imports) - symbols)
             | set(re.findall(r" [wWU] (\w+)\r?$", names, re.MULTILINE)),
@@ -591,7 +577,7 @@ def inventory(index, game):
             or ":" in name
             or name.casefold() in seen
         ):
-            raise ValueError(f"Ruta de juego no válida para la tarjeta SD · {name}")
+            raise ValueError(spanish("diagnostics", "ports.invalid_game_path", name))
         src = game / name
         if (
             not src.is_file()
@@ -599,16 +585,14 @@ def inventory(index, game):
             or src.is_symlink()
             or game.resolve() not in src.resolve().parents
         ):
-            raise ValueError(f"Archivo no apto para la tarjeta SD · {name}")
+            raise ValueError(spanish("diagnostics", "ports.invalid_file", name))
         entries[name] = h
         seen.add(name.casefold())
     if (
         not any(n.startswith("content/") for n in entries)
         or "meta/iconTex.tga" not in entries
     ):
-        raise ValueError(
-            "Falta la carpeta de contenido o el icono original de la edición."
-        )
+        raise ValueError(spanish("diagnostics", "ports.missing_directory"))
     return entries
 
 
@@ -621,9 +605,7 @@ def verify_zip(file, nro, prefix, entries, help_text, cancelled, log=None):
     expected.update((game_root + name, h) for name, h in entries.items())
     with zipfile.ZipFile(file) as z:
         if len(z.infolist()) != len(expected) or set(z.namelist()) != set(expected):
-            raise RuntimeError(
-                "La estructura final del paquete no coincide con el proyecto."
-            )
+            raise RuntimeError(spanish("diagnostics", "ports.invalid_layout"))
         total = sum(member.file_size for member in z.infolist())
         progress = ZipMeter(
             log, "verify_full" if entries else "verify_update", total, len(entries)
@@ -632,7 +614,9 @@ def verify_zip(file, nro, prefix, entries, help_text, cancelled, log=None):
             checkpoint(cancelled)
             with z.open(path) as f:
                 if progress.digest(f, cancelled) != h:
-                    raise RuntimeError(f"No se pudo validar el archivo {path}.")
+                    raise RuntimeError(
+                        spanish("diagnostics", "ports.read_failed", path)
+                    )
             if path.startswith(game_root):
                 progress.file_done()
     progress.finish()
@@ -640,19 +624,23 @@ def verify_zip(file, nro, prefix, entries, help_text, cancelled, log=None):
 
 def package_help(source, spec):
     """Keep bundled instructions, licenses and SD paths while labeling this port."""
-    header = (
-        f"{spec.get('title', spec['folder'])}\n"
-        f"Port author / Autor del port    {spec['author']}\n"
-        f"Port version / Versión del port    {spec['port_version']}\n"
-        f"SD    {sd_layout.prefix(spec)}\n\n"
+    header = spanish(
+        "diagnostics",
+        "ports.automatic_port",
+        spec.get("title", spec["folder"]),
+        spec["author"],
+        spec["port_version"],
+        sd_layout.prefix(spec),
     )
     text = source.read_text(encoding="utf-8-sig")
     # Migrate old templates while leaving third-party credits intact.
     text = re.sub(r"^NEXO [A-Z0-9 -]+ \d+\.\d+\.\d+ +/ +", "", text)
     text = re.sub(
         r"switch/(Nexo-[A-Za-z0-9_-]+)/(\1\.nro)?",
-        lambda match: sd_layout.prefix(spec)
-        + (sd_layout.game_name(spec) + ".nro" if match[2] else ""),
+        lambda match: (
+            sd_layout.prefix(spec)
+            + (sd_layout.game_name(spec) + ".nro" if match[2] else "")
+        ),
         text,
     )
     text = re.sub(r"\bNexo(?: Studio| 0\.3)?\b", "CoffeePort", text)
@@ -675,7 +663,7 @@ def package(stage, game, entries, nro, spec, kit, log, cancelled, *, game_bytes=
     prefix = sd_layout.prefix(spec)
     title = sd_layout.game_name(spec)
     if nro.name != title + ".nro":
-        raise ValueError("El nombre del ejecutable no coincide con la carpeta de juego.")
+        raise ValueError(spanish("diagnostics", "ports.invalid_name"))
     name = title + "-Switch2-" + spec["port_version"]
     full = stage / (name + "-completo-privado.zip")
     update = stage / (name + "-actualizacion.zip")
@@ -718,7 +706,7 @@ def result(dest, spec, receipt):
         "version": spec["port_version"],
         "engine_release": spec["release"],
         "sd_prefix": sd_layout.prefix(spec),
-        "message": "Instalación y actualización verificadas. Falta la prueba en la consola.",
+        "message": spanish("diagnostics", "ports.installation"),
         "zip": str(dest / receipt["full"]),
         "update_zip": str(dest / receipt["update"]),
         "nro_sha256": receipt["nro_sha256"],
@@ -737,7 +725,7 @@ def previous_build(root):
     manifest = root / "compilacion.json"
     if not root.exists() and not linked(root):
         return None
-    msg = "Ya hay una carpeta Switch2 ajena o incompleta. Elige otro destino para conservarla."
+    msg = spanish("diagnostics", "ports.existing_folder")
     if linked(root) or not manifest.is_file() or linked(manifest):
         raise ValueError(msg)
     receipt = read(manifest)
@@ -776,7 +764,12 @@ def build_port(game, dest, data, module, log, cancelled):
     kit, spec = pair
     labels = identity.resolve(spec)
     spec = dict(spec, author=labels["author"], port_version=labels["version"])
-    log("Compatibilidad · " + spec["name"] + " · " + spec["release"])
+    log(
+        spanish("diagnostics", "ports.compatibility")
+        + spec["name"]
+        + " · "
+        + spec["release"]
+    )
     code = dest / "Codigo"
     tr = data["translation"]
     if (
@@ -785,11 +778,9 @@ def build_port(game, dest, data, module, log, cancelled):
         or not tr.get("arm64")
         or tr.get("has_unimplemented")
     ):
-        raise ValueError(
-            "La traducción requiere revisión antes de crear el ejecutable."
-        )
+        raise ValueError(spanish("diagnostics", "ports.translation"))
     if not game.is_dir() or digest(game / "code" / spec["rpx"]) != spec["sha256"]:
-        raise ValueError("El ejecutable del juego ha cambiado.")
+        raise ValueError(spanish("diagnostics", "ports.executable"))
     if spec.get("type") == "automatic":
         from . import rpx_memory
         from .rpx import translated_startup
@@ -797,13 +788,13 @@ def build_port(game, dest, data, module, log, cancelled):
         if module.get("preinit_user") and not translated_startup(
             code, module["preinit_user"]
         ):
-            raise ValueError("La inicialización del juego falta en el código generado.")
+            raise ValueError(spanish("diagnostics", "ports.initialization"))
         spec["code_end"] = rpx_memory.plan(game / "code" / spec["rpx"])
         pending = set(read(code / "arm64.json")["pending"])
         internal = {s for s in pending if re.fullmatch(r"f_[0-9a-fA-F]{8}", s)}
         if internal:
             raise LinkFailure(
-                f"Falta una función interna del juego · {min(internal)}",
+                spanish("diagnostics", "ports.missing_game_function", min(internal)),
                 "internal",
                 internal,
             )
@@ -814,19 +805,24 @@ def build_port(game, dest, data, module, log, cancelled):
         )
         if missing:
             raise LinkFailure(
-                f"El código requiere {len(missing)} servicios adicionales. Primero · {missing[0]}",
+                spanish(
+                    "diagnostics",
+                    "ports.additional_services_required",
+                    len(missing),
+                    missing[0],
+                ),
                 "archive",
                 missing,
             )
         if not aliases.keys() <= pending:
-            raise ValueError("La lista de servicios del juego ha cambiado.")
+            raise ValueError(spanish("diagnostics", "ports.service_list"))
         spec["imports"] = len({s for s in pending if s.startswith("imp_")})
     verify_kit(kit, spec)
     entries = inventory(dest / "Archivos.sha256", game)
     missing = set(spec.get("required_files", ())) - set(entries)
     if missing:
         raise ValueError(
-            f"Copia incompleta. Faltan {len(missing)} archivos del juego, entre ellos {min(missing)}."
+            spanish("diagnostics", "ports.incomplete_copy", len(missing), min(missing))
         )
     signature = {
         "kit": digest(kit / "runtime.json"),
@@ -854,17 +850,13 @@ def build_port(game, dest, data, module, log, cancelled):
                     )
                     != expected
                 ):
-                    raise RuntimeError(
-                        "Un paquete ha cambiado. Conserva el anterior y elige otro destino."
-                    )
-            log("Port · Se han verificado los paquetes existentes.")
+                    raise RuntimeError(spanish("diagnostics", "ports.package_changed"))
+            log(spanish("diagnostics", "ports.verified_packages"))
             return result(root, spec, dict(previous, knowledge=applied))
         # Keep previous builds and never clobber any directory or saved game.
-        log("Paquete · Se conservará la compilación anterior.")
+        log(spanish("diagnostics", "ports.preserving_previous_build"))
     if shutil.disk_usage(dest).free < data["bytes"] + (900 << 20):
-        raise RuntimeError(
-            "No hay suficiente espacio para el juego y los archivos temporales de compilación."
-        )
+        raise RuntimeError(spanish("diagnostics", "ports.insufficient_space"))
     with tempfile.TemporaryDirectory(dir=dest, prefix=".port-") as temp:
         work = Path(temp)
         stage = work / "salida"
@@ -901,9 +893,7 @@ def build_port(game, dest, data, module, log, cancelled):
         checkpoint(cancelled)
         old = None
         if previous_build(root) != previous:
-            raise RuntimeError(
-                "La carpeta de salida ha cambiado durante la compilación. Vuelve a intentarlo."
-            )
+            raise RuntimeError(spanish("diagnostics", "ports.output_changed"))
         if previous:
             old = dest / ("Switch2-anterior-" + str(time.time_ns()))
             root.rename(old)
@@ -913,5 +903,5 @@ def build_port(game, dest, data, module, log, cancelled):
             if old and not root.exists():
                 old.rename(root)
             raise
-    log("Port · Instalación y actualización listas para la prueba en consola.")
+    log(spanish("diagnostics", "ports.installing"))
     return result(root, spec, receipt)

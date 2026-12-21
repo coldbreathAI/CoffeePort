@@ -4,9 +4,9 @@ import hashlib
 
 # Keep translated object boundaries stable when the runtime changes size.
 # A visibility pragma also covers extern declarations, unlike the compiler flag.
-HEADER = r'''__asm__(".pushsection .text.0_align, \"axR\", @progbits\n\t.balign 64\n\t.popsection");
+HEADER = r"""__asm__(".pushsection .text.0_align, \"axR\", @progbits\n\t.balign 64\n\t.popsection");
 #pragma GCC visibility push(hidden)
-'''
+"""
 HEADER_NAME = "coffee_codegen.h"
 CFLAGS = [
     "-march=armv8-a+crc+crypto",

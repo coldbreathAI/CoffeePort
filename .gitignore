@@ -41,7 +41,7 @@ ESTADO.md
 *.jpg
 *.png
 !docs/images/desktop.png
-!docs/images/launcher.png
+!docs/images/launcher.jpg
 !docs/images/icon.png
 .env*
 **/logs/
@@ -50,3 +50,18 @@ ESTADO.md
 **/game/
 **/switch/
 native/upstream/
+
+# Local credentials and signing material
+*.pem
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.kdbx
+*.ovpn
+.netrc
+.npmrc
+**/.ssh/
+**/.aws/
+**/.azure/
+**/.gnupg/

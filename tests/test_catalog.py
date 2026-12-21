@@ -1,4 +1,4 @@
-"""Reconocimiento, metadatos y TMD construidos solo con datos sintéticos."""
+"""Test recognition, metadata and TMD parsing with synthetic data."""
 
 import hashlib
 import struct
@@ -9,8 +9,10 @@ from pathlib import Path
 from core import catalog, packages
 
 if __package__:
+    from .spanish import ES
     from .test_rpx import module
 else:
+    from spanish import ES
     from test_rpx import module
 
 
@@ -38,8 +40,7 @@ class Fixture(unittest.TestCase):
             root / "meta/meta.xml",
             f"""<meta xmlns="urn:fixture">
           <title_id>{tid.lower()}</title_id><title_version>32</title_version>
-          <longname_en>Sample</longname_en><longname_es>  Mi    juego
-             ficticio </longname_es><product_code>TEST-0001</product_code>
+          <longname_en>Sample</longname_en><longname_es>{ES["catalog_title_with_whitespace"]}</longname_es><product_code>TEST-0001</product_code>
           <region>00000004</region></meta>\0\0""",
         )
         if tid != _DLC:
@@ -67,12 +68,12 @@ class CatalogTests(Fixture):
             ("RPX", module(True)),
         ):
             with self.subTest(expected=expected):
-                path = self.write("renombrado.iso", data)
+                path = self.write("renamed.iso", data)
                 self.assertEqual(catalog.sniff(path), expected)
                 self.assertEqual(list(catalog.discover(path)), [(expected, path)])
         self.assertEqual(catalog.sniff(self.write("lib.RPL", module())), "RPL")
         with self.assertRaises(ValueError):
-            catalog.sniff(self.write("truncado.wua", bytes.fromhex("61bf3a01169f52d6")))
+            catalog.sniff(self.write("truncated.wua", bytes.fromhex("61bf3a01169f52d6")))
 
     def test_nested_scan_stops_at_each_title_and_first_volume(self):
         base = self.title("library/retail/title", _BASE)
@@ -86,12 +87,12 @@ class CatalogTests(Fixture):
         ignored = self.write("library/output/saved.zip", b"PK\x03\x04").parent
         self.write("library/unrelated.iso", b"placeholder")
         found = list(catalog.discover(self.root, ignore=ignored))
-        self.assertCountEqual(found, [("Carpeta", base), ("RAR", volume), ("7z", split)])
+        self.assertCountEqual(found, [(ES["folder"], base), ("RAR", volume), ("7z", split)])
 
     def test_base_update_and_dlc_are_identified_separately(self):
         roots = [self.title("base", _BASE), self.title("update", _UPDATE), self.title("extra", _DLC)]
         found = list(catalog.discover(self.root))
-        self.assertCountEqual(found, [("Carpeta", root) for root in roots])
+        self.assertCountEqual(found, [(ES["folder"], root) for root in roots])
         inspected = [catalog.inspect(path, fmt) for fmt, path in found]
         reports = {r["kind"]: r for r in inspected}
         self.assertEqual(
@@ -101,7 +102,7 @@ class CatalogTests(Fixture):
         for name, result in reports.items():
             with self.subTest(name=name):
                 self.assertEqual(result["version"], 32)
-                self.assertEqual(result["title"], "Mi juego ficticio")
+                self.assertEqual(result["title"], ES["catalog_title"])
                 self.assertEqual(result["product_code"], "TEST-0001")
                 self.assertEqual(result["region"], "00000004")
                 if name != "base":
@@ -109,7 +110,7 @@ class CatalogTests(Fixture):
                     self.assertTrue(result["warnings"])
         base = reports["base"]
         self.assertEqual(base["warnings"], [])
-        self.assertEqual(base["format"], "Carpeta")
+        self.assertEqual(base["format"], ES["folder"])
         self.assertEqual(base["files"], 4)
         self.assertEqual(base["bytes"], sum(f.stat().st_size for f in roots[0].rglob("*") if f.is_file()))
         self.assertEqual([m["name"] for m in base["modules"]], ["zmain.rpx", "a.rpl"])
@@ -127,19 +128,19 @@ class CatalogTests(Fixture):
             "code/a.rpl",
         ):
             with self.subTest(subpath=subpath):
-                self.assertEqual(list(catalog.discover(root / subpath)), [("Carpeta", root)])
+                self.assertEqual(list(catalog.discover(root / subpath)), [(ES["folder"], root)])
 
     def test_selecting_a_dlc_folder_without_code(self):
         root = self.title("extra", _DLC)
         self.write(root / "content/asset.zip", b"PK\x03\x04")
         for folder in ("content", "meta"):
             with self.subTest(folder=folder):
-                self.assertEqual(list(catalog.discover(root / folder)), [("Carpeta", root)])
+                self.assertEqual(list(catalog.discover(root / folder)), [(ES["folder"], root)])
 
     def test_fallback_title_prefers_main_module(self):
         root = self.title("base", _BASE)
         (root / "meta/meta.xml").unlink()
-        result = catalog.inspect(root, "Carpeta")
+        result = catalog.inspect(root, ES["folder"])
         self.assertEqual(result["title"], "zmain")
         self.assertTrue(result["warnings"])
 
@@ -148,7 +149,7 @@ class CatalogTests(Fixture):
         valid = self.title("library/title", _BASE)
         warnings = []
         found = list(catalog.discover(self.root, warn=warnings.append))
-        self.assertEqual(found, [("Carpeta", valid)])
+        self.assertEqual(found, [(ES["folder"], valid)])
         self.assertTrue(any(broken.name in text for text in warnings))
         with self.assertRaises(ValueError):
             list(catalog.discover(broken))
@@ -166,13 +167,13 @@ class CatalogTests(Fixture):
     def test_conflicting_or_malformed_identifiers(self):
         game = self.title("base", _BASE)
         self.write(game / "code/app.xml", f"<app><title_id>{_UPDATE}</title_id></app>")
-        with self.assertRaisesRegex(ValueError, "no coinciden"):
-            catalog.inspect(game, "Carpeta")
+        with self.assertRaisesRegex(ValueError, ES["mismatch"]):
+            catalog.inspect(game, ES["folder"])
         self.write(game / "code/app.xml", "<app/>")
         for tid in ("0011", "00050000ZBCD1234", _BASE + "FF"):
-            with self.subTest(tid=tid), self.assertRaisesRegex(ValueError, "Identificador"):
+            with self.subTest(tid=tid), self.assertRaisesRegex(ValueError, ES["identifier"]):
                 self.write(game / "meta/meta.xml", f"<meta><title_id>{tid}</title_id></meta>")
-                catalog.inspect(game, "Carpeta")
+                catalog.inspect(game, ES["folder"])
 
     def test_update_with_base_metadata_stays_separate(self):
         root = self.title("patch", _BASE)
@@ -199,7 +200,7 @@ class CatalogTests(Fixture):
                     self.assertEqual(result["kind"], "update")
                     self.assertEqual(result["version"], 32)
                 else:
-                    with self.assertRaisesRegex(ValueError, "no coinciden"):
+                    with self.assertRaisesRegex(ValueError, ES["mismatch"]):
                         catalog.inspect(root, "WUP")
 
     def test_xml_and_missing_game_module(self):
@@ -210,7 +211,7 @@ class CatalogTests(Fixture):
         self.write("game/meta/meta.xml", f"<meta><title_id>{_BASE}</title_id></meta>")
         self.write("game/code/lib.rpl", module())
         with self.assertRaisesRegex(ValueError, "RPX"):
-            catalog.inspect(self.root / "game", "Carpeta")
+            catalog.inspect(self.root / "game", ES["folder"])
 
 
 def _tmd(records):
@@ -268,7 +269,7 @@ class PackageTests(Fixture):
 
     def test_size_and_h3_mismatch(self):
         for amount in (20, 22, 31, 33):
-            with self.subTest(amount=amount), self.assertRaisesRegex(ValueError, "tamaño"):
+            with self.subTest(amount=amount), self.assertRaisesRegex(ValueError, ES["size"]):
                 self.first.write_bytes(bytes(amount))
                 packages.check_package(self.package)
         self.first.write_bytes(bytes(21))
