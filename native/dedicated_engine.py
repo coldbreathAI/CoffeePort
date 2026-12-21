@@ -19,6 +19,7 @@ from pathlib import Path
 
 import gpu_report
 import port
+from package_guides import runtime_guide
 
 ROOT = port.ROOT.parent
 ENGINES = ROOT / "local/engines"
@@ -156,7 +157,7 @@ def rebuild(units):
             if name in direct.values():
                 shutil.copyfile(work / name, kit / name)
             elif name in DOCS:
-                shutil.copyfile(port.ROOT / name, kit / name)
+                (kit / name).write_bytes(runtime_guide("dedicated", name))
             else:
                 shutil.copyfile(BASE / name, kit / name)
                 if digest(kit / name) != sha:

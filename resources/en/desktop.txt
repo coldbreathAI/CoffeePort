@@ -1,5 +1,4 @@
 CoffeePort 0.4.23  ·  Windows x64
-Para leer las instrucciones en español, abre LEEME.txt.
 
 CREATE YOUR FIRST PORT
 
@@ -137,7 +136,7 @@ All changes includes improvements to the app and both engines. In a new
 port's project, Details lists changes included in its engine. Some changes
 apply only to specific games.
 
-Each workspace keeps its own history. Keep its Sesiones folder when you
+Each workspace keeps its own history. Keep the session history folder when you
 upgrade. New solutions arrive with CoffeePort updates. Logs cannot install
 code. Games on the microSD stay unchanged until you install their packages.
 

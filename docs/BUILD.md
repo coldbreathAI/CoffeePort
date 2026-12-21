@@ -9,10 +9,10 @@ The Windows installer includes a portable compiler for people creating ports. Bu
 Run this from the repository root on Windows x64 with Python 3.13. It uses only the standard library. No SDK, console, game, engine kit or network connection is needed.
 
 ```powershell
-py -3.13 -B -S -m unittest tests.test_wua tests.test_sd_layout tests.test_report tests.test_source_checkout
+py -3.13 -B -S -m unittest tests.test_wua tests.test_sd_layout tests.test_report tests.test_source_checkout tests.test_packaged_guides
 ```
 
-The 29 checks exercise synthetic archives, SD layout, reporting, the catalog seal, Python logic and portable kit inventory. Do this before installing the development packages.
+The 32 checks cover synthetic archives, SD layout, reporting, packaged guides, the catalog seal, Python logic and portable kit inventory. Do this before installing the development packages.
 
 If a Windows checkout predates the line-ending fix, run `git ls-files --eol core/knowledge_catalog.json`. Both the index and the working file should show LF. If they differ, preserve your edits and test in a fresh clone. Never regenerate the seal just to accept an altered checkout.
 
@@ -35,6 +35,7 @@ The full suite also uses native compilers, reference headers, tool binaries and 
 | `native/src/` | Runtime services, rendering, input, asset loading and metrics |
 | `native/launcher/` | Switch 2 library, settings, session viewer and packaging |
 | `native/shader_host/` | Windows shader translation and compilation helpers |
+| `resources/` | Localized guides for each package and third-party notices |
 | `tools/` and `tests/` | Build tooling, installer sources, checks and regression fixtures |
 
 ## Prepare the native toolchain
@@ -81,7 +82,7 @@ The following inputs are required for a release build. Obtain them through the m
 
 - **Runtime kits.** Each kit lives in `local/engines/<manifest SHA-256>/`. The two release hashes are pinned in `core/edition.py`. Both engine rebuild scripts require the existing game-free baseline named by their `BASE` constants and the reference build's compilation database. The source checkout alone cannot regenerate that baseline.
 - **Portable tools.** The packager reads `local/portable/manifest.json` and verifies each listed file. `tools/portable_kit.py` assembles a kit from a prepared SDK and `local/portable-notices/`. It requires an unused destination.
-- **Windows helpers.** Stage the required 7-Zip, CDecrypt and shader tools in the corresponding `tools/` subdirectories with their notices. The shader helpers need the matching Cemu sources, LLVM-MinGW, glslang and prepared UAM2 and Mesa host dependencies. The automatic runtime also uses an OpenH264 decoder built for the target.
+- **Windows helpers.** Stage the archive reader, standalone converter and shader helpers listed in [the packager](../tools/pack.py) in the corresponding `tools/` subdirectories with their notices. The shader helpers need the matching Cemu sources, LLVM-MinGW, glslang and prepared UAM2 and Mesa host dependencies. The automatic runtime also uses an OpenH264 decoder built for the target.
 - **Installer.** The Windows setup builder uses the .NET Framework x64 C# compiler, PyInstaller and the original UI assets. Setup targets .NET Framework 4.8.
 
 To assemble a **new** portable toolchain, first stage both release kits and the license texts named in [portable_kit.py](../tools/portable_kit.py). The SDK layout also needs the associated source notices under `Switch2-SDK/src/`. Use an explicit SDK path to avoid a legacy local setting. The default destination `local/portable/` must be absent. To test alongside an existing kit, pass a fresh directory with `--output` and validate that candidate separately.
@@ -110,4 +111,4 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 
 The packager creates `local/candidateCoffee/CoffeePort-Setup-0.4.23.exe` and refuses to overwrite an existing installer. Verify the extracted payload and check the launcher and a port separately on hardware. Host tests can check code paths and package structure. They cannot measure console performance.
 
-Keep local build directories, compiled games, converted inputs, logs, saves and SDK artifacts out of commits. Preserve the [third-party notices](CREDITS.md) with the components they describe.
+Keep local build directories, compiled games, converted inputs, logs, saves and SDK artifacts out of commits. Preserve the [third-party notices](../resources/THIRD_PARTY_NOTICES.txt) with the components they describe.

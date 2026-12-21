@@ -1,29 +1,50 @@
-# Pruebas locales del motor automático
+# Automatic runtime tests
 
-En Linux x86-64, `smoke_auto.py` ejecuta la traducción de un proyecto de confianza sin escribir en las partidas de la consola. Requiere Python 3.11 o posterior, Clang 21, g++, zlib y el árbol de referencia empleado para desarrollar el motor. Estas dependencias son solo para desarrollo. La prueba queda fuera del instalador de Windows.
+[`smoke_auto.py`](smoke_auto.py) rebuilds a trusted CoffeePort translation for Linux x86-64 and counts draw commands and buffer swaps. It uses simulated input and temporary saves. The Windows installer does not include this development harness.
 
-    python3 native/test/smoke_auto.py "$PROYECTO" "$JUEGO" "$REFERENCIA" --swaps 600 --jobs 4
+## Run the Linux smoke test
 
-El primer directorio contiene manifest.json y Codigo. El segundo contiene code y content. El tercero contiene runtime/third_party. El script comprueba la huella del RPX y de las unidades generadas antes de compilar. Trabaja sobre una copia temporal del motor con la cola de trabajo de Switch y pilas de 16 MiB. Usa el juego como origen de lectura. Los guardados temporales se eliminan al terminar.
+Use Python 3.11 or later, Clang 21, g++, zlib and the reference source tree used to build the runtime. Set the following shell variables to directory paths and run the command from the repository root.
 
-La prueba exige órdenes de dibujo y el número solicitado de intercambios de imagen, en múltiplos de 60. Si hay un cierre temprano, una textura rechazada o un fallo al crear hilos, devuelve un error. La entrada es simulada y el destino gráfico solo cuenta órdenes. Un resultado positivo no verifica la imagen, el sonido, el rendimiento, la progresión ni la estabilidad en consola. Las comparaciones entre dos cambios deben usar el mismo juego, los mismos datos, el mismo límite y guardados nuevos.
+| Variable | Required contents |
+| --- | --- |
+| `PROJECT` | A project for the automatic runtime with `manifest.json` and `Codigo/` |
+| `GAME` | The matching game with `code/` and `content/` |
+| `REFERENCE` | The reference checkout containing `runtime/third_party/` |
 
-## Archivo histórico de Mario y Luigi U
+```sh
+python3 native/test/smoke_auto.py "$PROJECT" "$GAME" "$REFERENCE" --swaps 600 --jobs 4
+```
 
-Las notas siguientes describen el prototipo Nexo y dependen de material local que quedó fuera de Git. El antiguo empaquetador `bundle.py` que requiere `check_release.py` no está en esta versión. Para el árbol actual, usa la [guía de compilación](../../docs/BUILD.md) y el [protocolo en consola](../../docs/TESTING.md).
+The script checks the title ID, RPX digest and generated source files before compiling. It uses a temporary copy of the runtime with the Switch work queue and 16 MiB stacks. It reads the game from the supplied directory and removes temporary saves when the test ends. Use fresh saves, identical game data and the same swap count when comparing builds.
 
-## Cierre en Dehesa Bellotera-1, versión 0.1.0
+## Interpret the result
 
-Los dos cierres en la consola tienen el mismo destino 02836388 y registro de retorno 02836334. El ejecutable de Wii U contiene una tabla de 16 instrucciones de salto inmediatamente después de 02836380. La reubicación del inmediato bajo está 46 bytes antes de la tabla. El detector antiguo miraba solo 40 bytes. El nuevo reconoce también una dirección formada con antelación y comprueba su uso por mtctr y bctr. Conserva las entradas de llamada y los punteros independientes.
+Choose a positive multiple of 60 for `--swaps`. The test requires draw commands and the requested number of swaps. It fails on an early exit, an invalid user surface or a thread creation failure.
 
-La generación corregida se conserva en local/native/regen-011. El armazón de la 0.1.0 se usa para los objetos sin cambios. Al ejecutar port.py prep se verifican ambas traducciones y se sustituyen code_059.o y table.o además de las unidades con enganches. La reducción a 86.431 funciones refleja que ahora las 16 ramas pertenecen a la función 028362A8. El NRO conserva sus 456 importaciones de función.
+If the draw count stays constant for at least half the sample, the script reports `INDETERMINATE`. A stable menu can produce the same pattern. With `--require-progress`, this result returns exit code 3.
 
-En WSL, branch_4136.sh requiere W como ruta del proyecto WiiU-Switch2, CODE como ruta de la traducción original, BUILD como directorio de trabajo de las pruebas, el SDK de Linux en DEVKITPRO y devkitA64/bin en PATH. Se ejecuta con Bash. Extrae el objeto de la versión anterior y emplea en paralelo el objeto ARM64 que entró en la versión 0.1.1. A partir de registros y memoria de prueba, ejecuta las instrucciones reales de la función en QEMU hasta la primera llamada externa de cada caso. Las funciones externas quedan sustituidas por comprobaciones. Se verifican el destino y el retorno de cada caso, además de PC, LR, CTR, r3 y r4 en la ruta antigua. El informe de 32 casos se guarda en local/native/qa/branch_4136.log para --traces.
+The harness counts commands without rendering the image. Verify graphics, sound, physical controls, game progress, performance and stability separately using the [hardware test protocol](../../docs/TESTING.md).
 
-## Prueba de carga en Linux
+## Historical tests for Mario + Luigi U
 
-Los ensayos están en ~/.local/share/nexo/mario/host en Ubuntu-24.04 de WSL. Allí se usa host.a con las traducciones recompiladas para x86-64, las seis unidades ajustadas y table.c. El fichero head.cpp inicia la entrada real del RPX. Se usan el planificador, los servicios de archivo y guardado, las instrucciones GX2 y los cálculos de superficies reales. El procesado de órdenes termina en null_render.cpp. El dispositivo de audio y los botones están simulados. Estos ficheros quedan fuera del NRO.
+These notes describe the Nexo prototype. The original tests used local files outside this repository. In particular, `check_release.py` depends on the missing `bundle.py`. For current builds, follow the [build guide](../../docs/BUILD.md).
 
-La primera secuencia, con headless.cpp y null_render.cpp, usa A y + y crea una partida en una carpeta de prueba independiente. El directorio pilot contiene el resultado. La segunda usa headless_level.cpp y null_render_level.cpp bajo los mismos nombres de compilación. Se realiza desde nextlevel con una copia de rp_savedata.dat de la primera secuencia. Emplea A, derecha y Y para comprobar el paso al juego después de cargar el guardado. La prueba registra aperturas de archivos con LOG en la copia de hle/fs.cpp de WSL. El registro del NRO es menos detallado para reducir las escrituras a la SD.
+### Acorn Plains-1 crash in 0.1.0
 
-El binario run/test de WSL queda configurado para la segunda secuencia. Para repetirla, trabajar en un directorio de prueba nuevo, enlazar game al directorio Juego ya extraído y copiar el guardado de pilot en save/common. Ejecutar el binario desde ese directorio. No usar partidas de la consola. Los archivos cc, ccgx y lnk documentan las opciones de este entorno. Las pruebas informan del número de intercambios procesados. No miden los FPS, la calidad de imagen o el sonido en hardware.
+Both console crashes had the same target (`02836388`) and link register (`02836334`). A table of 16 branch instructions followed `02836380`. The low-immediate relocation was 46 bytes before the table, beyond the original 40-byte search window. The revised detector recognizes an address formed earlier and checks how `mtctr` and `bctr` use it. It preserves call entry points and independent pointers.
+
+The corrected translation was stored in `local/native/regen-011`. The prototype reused unchanged objects from 0.1.0. Its `port.py prep` step verified both translations and replaced `code_059.o`, `table.o` and the units containing hooks. The function count fell to 86,431 because all 16 branches now belong to `028362A8`. The NRO retained all 456 function imports.
+
+The original WSL run of [`branch_4136.sh`](branch_4136.sh) used Bash, the Linux SDK in `DEVKITPRO` and `devkitA64/bin` on `PATH`. The environment variables `W`, `CODE` and `BUILD` pointed to the `WiiU-Switch2` project, the original translation and the test directory respectively.
+
+The script compared the old object with the ARM64 object from 0.1.1. Each QEMU run used test registers and memory and executed the function up to its first external call. Stubs checked the target and return address for each case, along with PC, LR, CTR, r3 and r4 on the old path. The original run saved 32 results in `local/native/qa/branch_4136.log` for `--traces`.
+
+### Linux loading and save tests
+
+The WSL Ubuntu 24.04 harness ran in `~/.local/share/nexo/mario/host`. Its `host.a` contained the x86-64 translations, six adjusted units and `table.c`. The entry point in `head.cpp` used the RPX startup code, scheduler, file and save services, GX2 commands and surface calculations. Command processing stopped in `null_render.cpp`. Audio and controller input were simulated. The NRO excluded the host test files.
+
+1. The first run used `headless.cpp` and `null_render.cpp`. Simulated A and + presses created a separate test save in `pilot`.
+2. The second run used `headless_level.cpp` and `null_render_level.cpp` under the same build names. From `nextlevel`, it loaded a copy of `rp_savedata.dat` from the first run. A, Right and Y tested the transition into gameplay. The WSL copy of `hle/fs.cpp` recorded file opens with `LOG`. The NRO logged fewer details to limit microSD writes.
+
+The WSL binary `run/test` was configured for the second run. To repeat it in that environment, create a fresh test directory, link `game` to the extracted game directory, copy the test save from `pilot` to `save/common` and run the binary there. Keep console saves separate. The files `cc`, `ccgx` and `lnk` record the original build options. The result is a count of processed swaps, with no measurement of console FPS, image quality or sound.

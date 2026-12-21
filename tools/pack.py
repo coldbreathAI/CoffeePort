@@ -35,6 +35,19 @@ def check_dynamic_services(spec):
             raise ValueError(f"The automatic engine is missing dynamic service {lib}.")
 
 
+def stage_guides(dist):
+    """Keep installed filenames compatible with setup and the desktop help button."""
+    resources = ROOT / "resources"
+    for language, filename in (("en", "README.txt"), ("es", "LEEME.txt")):
+        shutil.copyfile(resources / language / "desktop.txt", dist / filename)
+    shutil.copyfile(resources / "THIRD_PARTY_NOTICES.txt", dist / "TERCEROS.txt")
+    guides = [
+        (resources / language / "formats.txt").read_text("utf-8")
+        for language in ("en", "es")
+    ]
+    (dist / "FORMATOS.txt").write_text("\n".join(guides), encoding="utf-8")
+
+
 def create_icon():
     """Render the same symbol at each Windows DPI from the local SVG."""
     from tools.brand import ico_bytes
@@ -182,9 +195,7 @@ def main():
             shutil.copyfile(src, dst)
     (bundle / "manifest.json").write_text(json.dumps(index, indent=2), encoding="utf-8")
 
-    for name in ["LEEME.txt", "TERCEROS.txt", "FORMATOS.txt", "README.txt"]:
-        if (ROOT / name).is_file():
-            shutil.copyfile(ROOT / name, dist / name)
+    stage_guides(dist)
     licenses = dist / "_internal/licenses"
     licenses.mkdir(exist_ok=True)
     for package in (

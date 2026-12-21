@@ -1,12 +1,12 @@
 # Installation and updates
 
-[CoffeePort](../README.md) · [Español](ES.md) · [Input formats](COMPATIBILITY.md#input-formats) · [Building from source](BUILD.md)
+[CoffeePort](../README.md) · [Input formats](COMPATIBILITY.md#input-formats) · [Building from source](BUILD.md)
 
 You need the Windows x64 installer, a complete base game you supply, a Switch 2 homebrew environment that supports application mode and enough free space for the extracted game. The launcher ZIP is optional. The GitHub source ZIP contains neither the installer nor a ready-to-run launcher.
 
 ## First installation
 
-1. Install **CoffeePort Desktop**. Windows needs .NET Framework 4.8 for setup. The packaged application includes its compiler. Choose **Settings → Language** to switch to Spanish.
+1. Install **CoffeePort Desktop**. Windows needs .NET Framework 4.8 for setup. The packaged application includes its compiler. Select your preferred language in **Settings → Language**.
 2. If you want to work entirely offline, select **Settings → Game artwork → Local only** before importing. Automatic artwork is enabled by default. It can look up the product code in Nintendo's catalog when local images are missing.
 3. In **New port**, select the directory containing `code/`, `content/` and `meta/` or a [supported input](COMPATIBILITY.md#input-formats). Keep multipart archives together. Select an output directory separate from the source and workspace.
 4. Choose **Create port**. Author and port version are optional menu labels. CoffeePort selects a runtime. If the result is **Missing functions** or **ARM64 library**, open **View report** to find the blocker.
@@ -45,7 +45,7 @@ Back up the **whole title folder**, including `save/`, outside the library. Comp
 
 Use **L/R** to select the handheld or docked profile, **ZL/ZR** to change tabs, **X** to edit, **A** to save and **B** to cancel. **−** changes language. The game reads the profile for the physical mode at launch. A specific screen layout overrides the PC export. Select **Game default** to use the exported layout.
 
-Start with **Balanced**. To try **Max preload**, select the active profile and open **Startup → X → Load**. Move one step right from Balanced and save with **A**. This needs automatic 0.4.23 or dedicated 0.1.10 in the game. [Read the memory limits](COMPATIBILITY.md#startup-and-performance) before comparing modes. The [launcher manual](../native/launcher/README.txt) covers all presets, controls and cache backups.
+Start with **Balanced**. To try **Max preload**, select the active profile and open **Startup → X → Load**. Move one step right from Balanced and save with **A**. This needs automatic 0.4.23 or dedicated 0.1.10 in the game. [Read the memory limits](COMPATIBILITY.md#startup-and-performance) before comparing modes. The [launcher manual](../resources/en/launcher.txt) covers all presets, controls and cache backups.
 
 ## Diagnostics
 
@@ -53,4 +53,4 @@ Use **Diagnostics → Read only** to review a log without initiating a repair. C
 
 For a hardware report, follow the [test protocol](TESTING.md). Share a short redacted excerpt. Both package types can contain translated code and artwork from your own copy.
 
-[Desktop manual](../README.txt) · [Spanish manual](../LEEME.txt) · [Troubleshooting](COMPATIBILITY.md)
+[Desktop manual](../resources/en/desktop.txt) · [Input reference](../resources/en/formats.txt) · [Troubleshooting](COMPATIBILITY.md)

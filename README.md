@@ -2,19 +2,19 @@
 
 # CoffeePort
 
-Build a Switch 2 homebrew application from a Wii U game on Windows. CoffeePort translates PowerPC code to ARM64 and links it with a runtime for graphics, audio, input and saves. The optional launcher organizes the resulting ports on your microSD.
+CoffeePort turns a Wii U game you supply into a Switch 2 homebrew application on Windows. It translates PowerPC code to ARM64 and links it with a runtime for graphics, audio, input and saves. The optional launcher organizes the resulting ports on your microSD.
 
-[Español](docs/ES.md) · [Installation](docs/START.md) · [Game reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md) · [Changelog](CHANGELOG.md)
+[Installation](docs/START.md) · [Game reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md) · [Changelog](CHANGELOG.md)
 
 | Desktop 0.4.23 · Windows x64 | Launcher 1.3.0 · Switch 2 |
 |:---|:---|
-| [![Desktop showing the drop area, output folder and build fields](docs/images/desktop.png)](docs/images/desktop.png) | [![Launcher showing the Max preload setting for a sample title](docs/images/launcher.png)](docs/images/launcher.png) |
+| [![Desktop showing the drop area, output folder and build fields](docs/images/desktop.png)](docs/images/desktop.png) | [![Startup panel with Max preload selected](docs/images/launcher.png)](docs/images/launcher.png) |
 
-*The desktop capture uses an empty workspace. The launcher was rendered on a PC with a sample title.*
+*The desktop capture uses an empty workspace. The launcher’s Startup panel was rendered in a PC simulation.*
 
 ## What you can do with this checkout
 
-**This is a source snapshot.** The Windows installer, prepared runtime kits and console SDK are separate. A fresh checkout supports [29 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer requires the [maintainer environment](docs/BUILD.md#release-inputs).
+**This is a source snapshot.** The Windows installer, prepared runtime kits and console SDK are separate. A fresh checkout supports [32 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer requires the [maintainer environment](docs/BUILD.md#release-inputs).
 
 - **Already have the installer?** [Build a first port](docs/START.md#first-installation) with a complete base game. Keep Full and Update packages private.
 - **Updating an existing port?** [Check the edition and back up the title folder](docs/START.md#updating-a-port). The launcher and the game executable update separately.
@@ -28,6 +28,6 @@ Earlier runs reached gameplay in five titles. Two have reports of major slowdown
 
 ## Development
 
-[Architecture](docs/ARCHITECTURE.md) · [Testing on hardware](docs/TESTING.md) · [Credits and third-party notices](docs/CREDITS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Testing on hardware](docs/TESTING.md) · [Project credits](docs/CREDITS.md) · [Third-party notices](resources/THIRD_PARTY_NOTICES.txt)
 
-CoffeePort builds on OunceWakerHD, NSMBU-Recomp, Cemu and the devkitPro and homebrew communities. The repository excludes games, keys, saves and generated ports.
+The repository excludes games, keys, saves and generated ports.

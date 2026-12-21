@@ -1,0 +1,13 @@
+CoffeePort Launcher 1.3.0
+En Inicio > Carga pulsa X, cambia de Equilibrada a Precarga máxima con
+derecha y guarda con A. El juego conserva en RAM los archivos completos
+que caben dejando margen para jugar. El inicio puede tardar más.
+El launcher busca los ports en switch/CoffeePort/games/ de la microSD.
+Combina la carpeta switch con la raíz de la tarjeta. Conserva el nombre
+y la carpeta completa de cada port, con el ejecutable y game en su interior.
+El launcher se instala aparte. Si actualizas un port anterior, respalda
+tus partidas y mueve primero la carpeta completa desde switch/ hasta
+switch/CoffeePort/games/. Ponle el mismo nombre que tiene dentro del ZIP
+de actualización antes de copiar el ejecutable nuevo. Conserva game, save,
+logs y las cachés. No mezcles partidas ni inicies el ejecutable antiguo
+en la nueva ubicación.

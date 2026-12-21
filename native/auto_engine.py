@@ -11,6 +11,7 @@ from pathlib import Path
 
 import gpu_report
 import port
+from package_guides import runtime_guide
 
 ROOT = port.ROOT.parent
 QA = ROOT / "local/qa04"
@@ -172,7 +173,7 @@ def prepare(target):
             check=True,
         )
     for name in ["LEEME.txt", "ACTUALIZAR.txt"]:
-        shutil.copyfile(port.ROOT / "automatic" / name, target / name)
+        (target / name).write_bytes(runtime_guide("automatic", name))
     license_file = QA / "h264/switch270/OpenH264-LICENSE.txt"
     shutil.copyfile(license_file, target / license_file.name)
     for name in ("LEEME.txt", "ACTUALIZAR.txt"):

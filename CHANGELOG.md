@@ -4,6 +4,11 @@
 
 These milestones describe private builds. The original source import was a single snapshot. Earlier milestones are reconstructed from build notes and the [versioned change catalog](core/knowledge_catalog.json).
 
+## Repository documentation
+
+- Use English throughout the repository guides and keep application translations in separate resource files.
+- Separate project credits from component notices and verify that the packaged guides retain their expected names and versions.
+
 ## Under review
 
 - Preserve the exact bytes of the catalog on Windows. Keep Bash fixtures in LF format for WSL.

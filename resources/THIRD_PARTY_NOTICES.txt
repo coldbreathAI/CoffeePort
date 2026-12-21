@@ -1,0 +1,106 @@
+CoffeePort | Third-party components and notices
+
+Paths under _internal refer to the Windows installation.
+
+Runtime and translation
+-----------------------
+
+OunceWakerHD (a11127f)
+https://github.com/PalindromicBreadLoaf/OunceWakerHD
+CoffeePort adapts the runtime, PowerPC translator, headers and disc reader.
+The WUA reader supports multiple titles. The HLE symbol table derives from
+upstream declarations. See _internal/vendor for source files and the
+Mozilla Public License 2.0.
+
+NSMBU-Recomp (d35573d)
+https://github.com/nsmbu-recomp/nsmbu-recomp
+The dedicated runtime incorporates code from this revision.
+
+Cemu, ZArchive and fmt
+https://github.com/cemu-project/Cemu
+https://github.com/Exzap/ZArchive
+Cemu and ZArchive serve as disc and WUA format references. Attributions
+remain in the corresponding source files. The shader translator uses Cemu's
+Latte decompiler from OunceWakerHD and the fmt library. License files are
+in _internal/tools/shaders.
+
+WUHB format reference
+https://github.com/devkitPro/wut-tools/tree/master/src/wuhbtool
+
+Additional runtime libraries
+glslang and SPIR-V, Dear ImGui, Zstandard and UAM
+https://github.com/KhronosGroup/glslang
+https://github.com/ocornut/imgui
+https://github.com/facebook/zstd
+https://github.com/devkitPro/uam
+
+Cisco OpenH264 2.7.0
+https://github.com/cisco/openh264
+The automatic runtime uses OpenH264 for video decoding. The two-clause
+BSD license accompanies the runtime in OpenH264-LICENSE.txt and is
+included in generated packages.
+
+The console runtime and launcher also use libounce, libnx, mimalloc,
+drako3d, LZ4 and stb_image. The launcher ZIP includes the DejaVu Sans
+license. Graphics and shader tooling includes UAM2, Mesa, NAK and NIR.
+See the notices in _internal/tools/shaders for host dependencies.
+
+Windows application and build tools
+-----------------------------------
+
+Python, Qt for Python (PySide6 and Shiboken), Pillow, PyInstaller,
+PyCryptodome and python-zstandard
+https://www.python.org/
+https://www.qt.io/qt-for-python
+https://python-pillow.org/
+https://pyinstaller.org/
+https://www.pycryptodome.org/
+https://github.com/indygreg/python-zstandard
+
+The Windows distribution includes devkitA64, libounce and build utilities
+from GCC, GNU binutils, newlib and switch-tools. Host components also use
+LLVM-MinGW, Rust libraries, BLAKE3 and zlib.
+See _internal/licenses and _internal/portable/licenses for notices. Compiler
+and dependency source packages are not bundled.
+
+CDecrypt 4.8 by VitaSmith and contributors
+https://github.com/VitaSmith/cdecrypt/releases/tag/v4.8
+Standalone conversion tool. See _internal/tools/cdecrypt for the license
+and documentation.
+
+7-Zip by Igor Pavlov
+https://www.7-zip.org/
+Archive extraction. See _internal/tools/7zip for the license and notices.
+
+Fonts and icons
+---------------
+
+Nunito by The Nunito Project Authors
+https://github.com/googlefonts/nunito
+SIL Open Font License 1.1 in _internal/coffee_assets/nunito/OFL.txt.
+
+Lucide by Lucide Contributors, including Feather icons by Cole Bemis
+https://lucide.dev/
+ISC and MIT notices in _internal/coffee_assets/lucide/LICENSE.txt.
+
+Wii U reference index · devkitPro/wut v1.9.2
+https://github.com/devkitPro/wut/tree/0e216c360a305f2fa9ff7eca948132204bfc13ae
+Derived symbol and declaration index, reformatted for offline lookup by CoffeePort.
+
+Copyright (c) 2015-present devkitPro, wut Authors
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
