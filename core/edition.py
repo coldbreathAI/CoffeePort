@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-VERSION = "0.4.23"
+VERSION = "0.4.24"
 DATA = (
     Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     / "CoffeePort"

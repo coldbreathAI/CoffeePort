@@ -60,7 +60,7 @@ development/
 $env:NEXO_REFERENCE = (Resolve-Path -LiteralPath '..\OunceWakerHD').Path
 ```
 
-The launcher uses PowerShell 7 (`pwsh.exe`), devkitA64, libounce, the Switch tools, `stb_image.h`, Pillow, the CoffeePort SVG icon and DejaVu Sans with its license. The build script can copy the font and license from an Ubuntu 24.04 WSL installation. Otherwise stage both files in `local/qa64/` as `DejaVuSans.ttf` and `DejaVu-LICENSE.txt` first. The host UI check uses LLVM-MinGW and simulated controller input.
+The launcher uses PowerShell 7 (`pwsh.exe`), devkitA64, libounce, the Switch tools, `stb_image.h`, Pillow, the layered CoffeePort SVG icon and DejaVu Sans with its license. The build script can copy the font and license from an Ubuntu 24.04 WSL installation. Otherwise stage both files in `local/qa64/` as `DejaVuSans.ttf` and `DejaVu-LICENSE.txt` first. The host UI check uses LLVM-MinGW and simulated controller input.
 
 ```powershell
 .\.venv\Scripts\python.exe -B native\launcher\build.py
@@ -68,7 +68,7 @@ The launcher uses PowerShell 7 (`pwsh.exe`), devkitA64, libounce, the Switch too
 .\.venv\Scripts\python.exe -B native\launcher\package.py
 ```
 
-Inspect the resulting ZIP under the sibling `outputs/` directory. It should contain one launcher NRO, an empty `games/` folder, documentation, a font license and a checksum.
+Inspect the resulting ZIP under the sibling `outputs/` directory. It should contain one launcher NRO, an empty `games/` folder, documentation, the icon source and notices, a font license and a checksum.
 
 ## Release inputs
 
@@ -109,6 +109,6 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 .\.venv\Scripts\python.exe -B tools\pack.py --installer
 ```
 
-The packager creates `local/candidateCoffee/CoffeePort-Setup-0.4.23.exe` and refuses to overwrite an existing installer. Verify the extracted payload and check the launcher and a port separately on hardware. Host tests can check code paths and package structure. They cannot measure console performance.
+The packager creates `local/candidateCoffee/CoffeePort-Setup-0.4.24.exe` and refuses to overwrite an existing installer. Verify the extracted payload and check the launcher and a port separately on hardware. Host tests can check code paths and package structure. They cannot measure console performance.
 
 Keep local build directories, compiled games, converted inputs, logs, saves and SDK artifacts out of commits. Preserve the [third-party notices](../resources/THIRD_PARTY_NOTICES.txt) with the components they describe.

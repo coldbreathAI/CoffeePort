@@ -11,8 +11,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("CoffeePort")]
 [assembly: AssemblyProduct("CoffeePort")]
-[assembly: AssemblyVersion("0.4.23.0")]
-[assembly: AssemblyFileVersion("0.4.23.0")]
+[assembly: AssemblyVersion("0.4.24.0")]
+[assembly: AssemblyFileVersion("0.4.24.0")]
 
 namespace CoffeePortSetup
 {

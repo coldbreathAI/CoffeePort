@@ -1,12 +1,12 @@
-CoffeePort Launcher 1.3.0   /   Switch 2
-Perfiles avanzados con CoffeePort 0.4.23 para Windows
+CoffeePort Launcher 1.3.1   /   Switch 2
+Perfiles avanzados con CoffeePort 0.4.24 para Windows
 
 INSTALACIÓN
 Copia la carpeta switch del ZIP a la raíz de la microSD.
 CoffeePort se instala en switch/CoffeePort/CoffeePort.nro. El launcher
 incluye una carpeta games vacía y la vuelve a crear si falta.
 
-Para añadir juegos usa el ZIP completo que genera CoffeePort 0.4.23 para PC.
+Para añadir juegos usa el ZIP completo que genera CoffeePort 0.4.24 para PC.
 Combina su carpeta switch con la de la microSD. Si copias el port a mano,
 mantén su carpeta completa y el nombre que le dio el programa.
 
@@ -29,7 +29,7 @@ El launcher no cambia el nombre de ninguna carpeta.
 ACTUALIZAR UN PORT ANTERIOR
 Los ejecutables de versiones anteriores utilizaban otra ruta. Para
 conservar las partidas, guarda una copia de la carpeta completa del port.
-Genera su actualización en CoffeePort 0.4.23 para PC. Mueve la carpeta
+Genera su actualización en CoffeePort 0.4.24 para PC. Mueve la carpeta
 anterior entera a switch/CoffeePort/games/. Cámbiale el nombre para que
 coincida con el de la carpeta del ZIP nuevo. Después aplica la actualización.
 Conserva game, save, logs y las cachés. Arranca el nuevo ejecutable y guarda

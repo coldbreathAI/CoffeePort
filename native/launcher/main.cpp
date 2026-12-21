@@ -232,7 +232,7 @@ static void pill(int x,int y,int w,int h,int radius,u32 c){
 static void brand(){
     draw_coffee_logo(pixels,pitch,42,28);
     label(112,29,"CoffeePort",34);
-    label(320,42,"LAUNCHER  1.3.0",17,muted);
+    label(320,42,"LAUNCHER  1.3.1",17,muted);
 }
 static void draw_library(std::vector<Game>& games,int sel){
     int top=std::clamp(sel-3,0,std::max(0,int(games.size())-5));
@@ -288,7 +288,7 @@ static void draw_profile(const Game& game,int tab,int row,bool editDock,bool doc
         label(519,261,tr("This version manages loading automatically.","Esta versión gestiona la carga automáticamente."),22);
         pill(514,330,715,196,16,panel);
         label(538,354,tr("Want to change loading or show FPS?","¿Quieres cambiar la carga o ver los FPS?"),24);
-        label(538,407,tr("Create an update for this game in CoffeePort 0.4.23 on PC.","Crea una actualización del juego en CoffeePort 0.4.23 para PC."),20,muted,1207);
+        label(538,407,tr("Create an update for this game in CoffeePort 0.4.24 on PC.","Crea una actualización del juego en CoffeePort 0.4.24 para PC."),20,muted,1207);
         label(538,449,tr("Replace the matching NRO. Keep your game and saves.","Sustituye el NRO de esta edición. Conserva los datos y partidas."),20,muted,1207);
         return;
     }
@@ -317,7 +317,7 @@ static void draw_profile(const Game& game,int tab,int row,bool editDock,bool doc
     }
     label(519,555,hint(pages[tab][std::max(row,0)]),20,muted);
     if(editDock==dock&&tab==0&&row<=0){
-        if(game.level<3)label(519,588,tr("Update this port with CoffeePort 0.4.23 to unlock Max preload.","Actualiza el port con CoffeePort 0.4.23 para usar Precarga máxima."),18,blue);
+        if(game.level<3)label(519,588,tr("Update this port with CoffeePort 0.4.24 to unlock Max preload.","Actualiza el port con CoffeePort 0.4.24 para usar Precarga máxima."),18,blue);
         else if(maximum(cfg))label(519,588,tr("Reserves memory for play. Startup can take longer.","Reserva memoria para jugar. El inicio puede tardar más."),18,blue);
         else label(519,588,row<0?tr("X   Choose how to load, including Max preload","X   Elige la carga, incluida la precarga máxima"):tr("< >   Choose a loading mode, then A to save","< >   Elige la carga y pulsa A para guardar"),18,blue);
     }

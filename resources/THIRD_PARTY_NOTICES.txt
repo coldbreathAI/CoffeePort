@@ -75,6 +75,13 @@ Archive extraction. See _internal/tools/7zip for the license and notices.
 Fonts and icons
 ---------------
 
+CoffeePort icon, adapted on 2026-12-21
+The waves and bubbles derive from The Homebrew Channel banner by souLLy
+(ENOTHERE), licensed under GPL-2.0-or-later. The white U is adapted from
+Nintendo's Wii U logo. See NOTICE.txt, COPYING and the editable
+CoffeePort.svg under _internal/licenses/artwork in the Windows installation
+or artwork/ in the launcher ZIP. These notices cover the artwork only.
+
 Nunito by The Nunito Project Authors
 https://github.com/googlefonts/nunito
 SIL Open Font License 1.1 in _internal/coffee_assets/nunito/OFL.txt.

@@ -1,33 +1,35 @@
-<img align="right" width="82" alt="" src="coffee_assets/marca/CoffeePort.svg">
+<img align="right" width="86" alt="" src="docs/images/icon.png">
 
 # CoffeePort
 
-CoffeePort turns a Wii U game you supply into a Switch 2 homebrew application on Windows. It translates PowerPC code to ARM64 and links it with a runtime for graphics, audio, input and saves. The optional launcher organizes the resulting ports on your microSD.
+Build Switch 2 homebrew ports of Wii U games on Windows. CoffeePort translates PowerPC code to ARM64 and links it with a runtime for graphics, audio, input and saves. The optional launcher manages your library on the microSD card.
 
-[Installation](docs/START.md) · [Game reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md) · [Changelog](CHANGELOG.md)
+**[Download for Windows](https://github.com/coldbreathAI/CoffeePort/releases/download/v0.4.24/CoffeePort-Setup-0.4.24.exe)** · **[Download the launcher](https://github.com/coldbreathAI/CoffeePort/releases/download/v0.4.24/CoffeePort-Launcher-1.3.1.zip)** · [Release notes and checksums](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.24)
 
-| Desktop 0.4.23 · Windows x64 | Launcher 1.3.0 · Switch 2 |
+| Desktop 0.4.24 · Windows x64 | Launcher 1.3.1 · Switch 2 |
 |:---|:---|
-| [![Desktop showing the drop area, output folder and build fields](docs/images/desktop.png)](docs/images/desktop.png) | [![Startup panel with Max preload selected](docs/images/launcher.png)](docs/images/launcher.png) |
+| [![Desktop with the drop area, output folder and build fields](docs/images/desktop.png)](docs/images/desktop.png) | [![Startup options with Max preload selected in the PC simulator](docs/images/launcher.png)](docs/images/launcher.png) |
 
-*The desktop capture uses an empty workspace. The launcher’s Startup panel was rendered in a PC simulation.*
+## Getting started
 
-## What you can do with this checkout
+1. Install CoffeePort on a Windows x64 PC. The installer includes the compiler. You supply a complete base game in a [supported format](docs/COMPATIBILITY.md#input-formats).
+2. In **New port**, choose the game and a separate output folder, then select **Create port**. If the build stops, use **View report** to identify the missing dependency.
+3. Extract the **Full** package and the launcher ZIP on your PC. Merge their `switch/` folders into the microSD root. Launch CoffeePort in application mode.
 
-**This is a source snapshot.** The Windows installer, prepared runtime kits and console SDK are separate. A fresh checkout supports [32 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer requires the [maintainer environment](docs/BUILD.md#release-inputs).
+Already have a library? [Back up the title folder and check the edition](docs/START.md#updating-a-port) before applying an update. Replacing the launcher leaves each game's runtime unchanged.
 
-- **Already have the installer?** [Build a first port](docs/START.md#first-installation) with a complete base game. Keep Full and Update packages private.
-- **Updating an existing port?** [Check the edition and back up the title folder](docs/START.md#updating-a-port). The launcher and the game executable update separately.
-- **Investigating a failure?** [Read the log without starting a repair](docs/START.md#diagnostics) or [report a reproducible issue](CONTRIBUTING.md).
+[Installation and controls](docs/START.md) · [Diagnostics](docs/START.md#diagnostics) · [Changelog](CHANGELOG.md)
 
 ## Compatibility
 
-The automatic runtime is **0.4.23**. A dedicated runtime, **0.1.10**, matches one edition of New Super Mario Bros. U + New Super Luigi U. Compatibility depends on the executable and the services it calls. A successful build still needs a hardware test.
+Earlier builds reached gameplay in five titles. Two showed major slowdowns and one crashed during an area transition. The [game reports](docs/COMPATIBILITY.md#hardware-reports) list the tested versions and remaining issues.
 
-Earlier runs reached gameplay in five titles. Two have reports of major slowdowns, and one has an unresolved crash during an area change. [See the observations by title and engine](docs/COMPATIBILITY.md#hardware-reports) before choosing a test case. Comparable measurements for the current runtimes are pending.
+The current runtimes are **0.4.23** for automatic ports and **0.1.10** for a specific edition of New Super Mario Bros. U + New Super Luigi U. Both still need comparable tests on hardware. The launcher screenshot shows the Startup panel in the PC simulator.
 
 ## Development
 
-[Architecture](docs/ARCHITECTURE.md) · [Testing on hardware](docs/TESTING.md) · [Project credits](docs/CREDITS.md) · [Third-party notices](resources/THIRD_PARTY_NOTICES.txt)
+A fresh checkout supports [32 checks with Python 3.13](docs/BUILD.md#source-checks). Building the installer also requires the [prepared SDK and runtime kits](docs/BUILD.md#release-inputs).
 
-The repository excludes games, keys, saves and generated ports.
+[Architecture](docs/ARCHITECTURE.md) · [Hardware testing](docs/TESTING.md) · [Contributing](CONTRIBUTING.md) · [Credits](docs/CREDITS.md) · [Third-party notices](resources/THIRD_PARTY_NOTICES.txt)
+
+Keep game data, keys, saves and generated ports private.

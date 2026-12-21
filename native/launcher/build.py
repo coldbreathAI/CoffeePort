@@ -41,6 +41,6 @@ with (out/"font.inc").open("w") as f:
 maps = ["-ffile-prefix-map="+variant+"=." for root in (port.WW,port.ROOT,port.DK,port.HOME)
         for variant in sorted({str(root),root.as_posix()})]
 run(port.PFX+"g++.exe",*maps,"-std=c++20","-O2","-mcpu=cortex-a78c+crypto","-mtp=soft","-fPIE","-D__SWITCH__","-D__SWITCH2__","-isystem",str(port.WW/"runtime/third_party/stb"),"-I"+str(sdk/"include"),"-I"+str(out),"-L"+str(sdk/"lib"),"-specs="+str(sdk/"switch.specs"),"-Wall","-Wextra","-Wno-missing-field-initializers",src/"main.cpp","-o","CoffeePort.elf","-lounce","-lm")
-run(tools/"nacptool.exe","--create","CoffeePort Launcher","CoffeePort","1.3.0","CoffeePort.nacp")
+run(tools/"nacptool.exe","--create","CoffeePort Launcher","CoffeePort","1.3.1","CoffeePort.nacp")
 run("pwsh.exe","-NoProfile","-NonInteractive","-File",src/"package_icon.ps1",out/"CoffeePort.jpg")
 run(tools/"elf2nro.exe","CoffeePort.elf","CoffeePort.nro","--icon="+str(out/"CoffeePort.jpg"),"--nacp=CoffeePort.nacp")

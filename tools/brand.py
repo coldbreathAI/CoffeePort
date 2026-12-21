@@ -1,11 +1,11 @@
-"""Build the desktop, homebrew and framebuffer icons from one local vector."""
+"""Build desktop and console icons from the layered CoffeePort artwork."""
 
 import argparse
 import struct
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QImage, QPainter, QPainterPath
 from PySide6.QtSvg import QSvgRenderer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,15 +14,22 @@ SIZES = (16, 20, 24, 32, 36, 40, 48, 64, 96, 128, 256)
 
 
 def render(size, square=False):
-    data = MARK.read_bytes()
-    if square:
-        data = data.replace(b' rx="56"', b"")
+    # Apply the same mask in the painter. Qt SVG does not reliably clip
+    # embedded PNG layers. The console menu supplies its own outer frame.
+    data = MARK.read_bytes().replace(b' clip-path="url(#tile)"', b"")
     svg = QSvgRenderer(QByteArray(data))
     if not svg.isValid() or svg.defaultSize() != QSize(256, 256):
         raise ValueError("Invalid CoffeePort symbol")
     result = QImage(size * 4, size * 4, QImage.Format_ARGB32_Premultiplied)
     result.fill(Qt.transparent)
     with QPainter(result) as painter:
+        if not square:
+            painter.setRenderHint(QPainter.Antialiasing)
+            mask = QPainterPath()
+            edge = result.width()
+            radius = edge * 56 / 256
+            mask.addRoundedRect(0, 0, edge, edge, radius, radius)
+            painter.setClipPath(mask)
         svg.render(painter)
     return result.scaled(size, size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
@@ -69,7 +76,7 @@ def header():
     icon = render(54).convertToFormat(QImage.Format_RGBA8888)
     values = struct.unpack("<2916I", bytes(icon.constBits()))
     lines = [
-        "// SPDX-License-Identifier: MPL-2.0",
+        "// Drawing routine: MPL-2.0. Icon artwork: see resources/artwork/NOTICE.txt.",
         "// Generated from CoffeePort.svg with tools/brand.py --header",
         "#pragma once",
         "static void draw_coffee_logo(u32* pixels,u32 pitch,int x,int y){",

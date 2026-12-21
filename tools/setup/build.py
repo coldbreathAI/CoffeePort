@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
 TEMP = Path(tempfile.gettempdir())
-VERSION = "0.4.23"
+VERSION = "0.4.24"
 ASSETS = PROJECT / "coffee_assets"
 ASSET_FILES = (
     "medidas-y-colores.json",

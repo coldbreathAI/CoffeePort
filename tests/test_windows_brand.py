@@ -32,8 +32,15 @@ class WindowsBrand(unittest.TestCase):
                 self.assertEqual((console.format, console.mode), ("JPEG", "RGB"))
                 self.assertEqual(console.size, (256, 256))
                 self.assertNotIn("progressive", console.info)
-                self.assertGreater(min(console.getpixel((176, 128))), 200)
-                self.assertLess(max(console.getpixel((5, 5))), 140)
+                # The white rim and symbol must survive the console JPEG.
+                for pos in ((5, 5), (128, 128), (185, 128)):
+                    self.assertGreater(min(console.getpixel(pos)), 235)
+                # Open space inside the U and the bottom edge show water.
+                for pos in ((94, 122), (100, 235)):
+                    red, green, blue = console.getpixel(pos)
+                    self.assertLess(red, 110)
+                    self.assertGreater(blue, green)
+                    self.assertGreater(green - red, 45)
 
     def test_distribution(self):
         with tempfile.TemporaryDirectory() as work:

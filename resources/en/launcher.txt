@@ -1,8 +1,8 @@
-CoffeePort Launcher 1.3.0   /   Switch 2
+CoffeePort Launcher 1.3.1   /   Switch 2
 
 Merge the switch directory into the microSD root. This package contains an
 empty switch/CoffeePort/games folder. CoffeePort creates it again if needed.
-Extract full ports made in CoffeePort for Windows 0.4.23 to the SD root.
+Extract full ports made in CoffeePort for Windows 0.4.24 to the SD root.
 Keep the original title folder and its matching NRO, game/code and game/content
 together. The launcher scans only this folder at startup. Press R3 to rescan.
 Unconverted Wii U files, ZIPs and standalone game executables are insufficient.

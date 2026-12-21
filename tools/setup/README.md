@@ -15,9 +15,9 @@ in the [build guide](../../docs/BUILD.md). Run this command from the project roo
 
 The command stages `CoffeePort.exe` and its complete `_internal` folder in
 `local\candidateCoffee\dist\CoffeePort`. It writes one installer to
-`local\candidateCoffee\CoffeePort-Setup-0.4.23.exe` and refuses to overwrite an existing installer.
+`local\candidateCoffee\CoffeePort-Setup-0.4.24.exe` and refuses to overwrite an existing installer.
 
-The icon source is `coffee_assets/marca/CoffeePort.svg`. The app, installer and uninstaller share
+The [icon source](../../coffee_assets/marca/CoffeePort.svg) embeds the original banner textures. See the [artwork notice](../../resources/artwork/NOTICE.txt). The app, installer and uninstaller share
 the 16–256 px variants. Run `tools/pack.py --icon-only` to refresh the ICO
 and `tools/brand.py --header` to refresh the launcher header after a change.
 The brand files include SVG wordmarks, Lucide icons, Nunito fonts, the UI palette and both
@@ -46,9 +46,9 @@ Neither test makes changes to the user's Installed apps or desktop.
 
 ## Install or repair
 
-The installer opens in English. Select **ES** for Spanish. It installs version 0.4.23 in
-`%LOCALAPPDATA%\Programs\CoffeePort\0.4.23`, registers it in the current user's Installed apps,
-and offers a CoffeePort 0.4.23 desktop shortcut. Other versions and projects stay in place.
+The installer opens in English. Select **ES** for Spanish. It installs version 0.4.24 in
+`%LOCALAPPDATA%\Programs\CoffeePort\0.4.24`, registers it in the current user's Installed apps,
+and offers a CoffeePort 0.4.24 desktop shortcut. Other versions and projects stay in place.
 Running the same installer again restores missing files. If application files have changed,
 setup stops before replacing them. Move changed files somewhere safe before retrying.
 
@@ -61,7 +61,7 @@ without installing. Both commands return 0 on success and 1 on failure. An
 unsupported argument combination returns 2.
 
 ~~~powershell
-$setup = (Resolve-Path -LiteralPath '.\local\candidateCoffee\CoffeePort-Setup-0.4.23.exe').Path
+$setup = (Resolve-Path -LiteralPath '.\local\candidateCoffee\CoffeePort-Setup-0.4.24.exe').Path
 $process = Start-Process -FilePath $setup -ArgumentList '--install' -WindowStyle Hidden -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }
 ~~~

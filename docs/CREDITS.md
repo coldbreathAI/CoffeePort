@@ -1,6 +1,6 @@
 # Project credits
 
-[CoffeePort](../README.md) · [Third-party notices](../resources/THIRD_PARTY_NOTICES.txt)
+[CoffeePort](../README.md) · [Third-party notices](../resources/THIRD_PARTY_NOTICES.txt) · [Icon sources](../resources/artwork/NOTICE.txt)
 
 Three projects provided the foundation for its translation and runtime code.
 

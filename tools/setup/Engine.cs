@@ -29,7 +29,7 @@ namespace CoffeePortSetup
 
     internal sealed class Engine
     {
-        internal const string Version = "0.4.23";
+        internal const string Version = "0.4.24";
         internal const string Name = "CoffeePort";
         internal const string Executable = Name + ".exe";
         internal const string Product = Name + " " + Version;

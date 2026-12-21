@@ -2,7 +2,7 @@
 
 [CoffeePort](../README.md) · [Input formats](COMPATIBILITY.md#input-formats) · [Building from source](BUILD.md)
 
-You need the Windows x64 installer, a complete base game you supply, a Switch 2 homebrew environment that supports application mode and enough free space for the extracted game. The launcher ZIP is optional. The GitHub source ZIP contains neither the installer nor a ready-to-run launcher.
+You need the Windows x64 installer, a complete base game you supply, a Switch 2 homebrew environment that supports application mode and enough free space for the extracted game. Get the installer and optional launcher ZIP from [Releases](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.24). The source archives contain the code only.
 
 ## First installation
 
@@ -27,6 +27,8 @@ switch/CoffeePort/
 Open CoffeePort in application mode. **R3** scans the library and **A** starts the selected title. If the host lacks NextLoad support, start the game's own NRO directly. The first run may take longer while files are verified and known shaders are prepared.
 
 ## Updating a port
+
+Desktop 0.4.24 installs alongside 0.4.23. Both versions use the same preferences and workspace. To update the launcher alone, replace `switch/CoffeePort/CoffeePort.nro` with the one from the new launcher ZIP. Leave `games/` in place.
 
 Back up the **whole title folder**, including `save/`, outside the library. Compare the edition and folder names first. Two editions can produce the same name. When in doubt, keep the installations separate and stop before merging files.
 

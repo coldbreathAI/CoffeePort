@@ -198,6 +198,17 @@ def main():
     stage_guides(dist)
     licenses = dist / "_internal/licenses"
     licenses.mkdir(exist_ok=True)
+    artwork = licenses / "artwork"
+    artwork.mkdir()
+    for source in (
+        ROOT / "resources/artwork/NOTICE.txt",
+        ROOT / "resources/artwork/COPYING",
+        ROOT / "coffee_assets/marca/CoffeePort.svg",
+    ):
+        target = artwork / source.name
+        shutil.copyfile(source, target)
+        if not source.stat().st_size or target.read_bytes() != source.read_bytes():
+            raise ValueError(f"Missing or changed artwork file: {source.name}")
     for package in (
         "zstandard",
         "pycryptodome",

@@ -2,21 +2,16 @@
 
 [Project](README.md) · [Compatibility reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md)
 
-These milestones describe private builds. The original source import was a single snapshot. Earlier milestones are reconstructed from build notes and the [versioned change catalog](core/knowledge_catalog.json).
+## [Desktop 0.4.24 and Launcher 1.3.1](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.24) · 21 December 2026
 
-## Repository documentation
+- Windows and Switch 2 now share a new [application icon](resources/artwork/NOTICE.txt). Desktop installs alongside 0.4.23.
+- Windows checkouts preserve the catalog and shell scripts. The portable toolchain builder now finds the runtime manifests and generates the header GCC needs to resolve dependencies.
+- The launcher icon exporter now selects a single Python interpreter when there is no local virtual environment.
+- Package guides are stored by language. The build checks their names, versions and layout.
 
-- Use English throughout the repository guides and keep application translations in separate resource files.
-- Separate project credits from component notices and verify that the packaged guides retain their expected names and versions.
+The automatic and dedicated runtimes remain at 0.4.23 and 0.1.10. Existing ports need no rebuild for this release.
 
-## Under review
-
-- Preserve the exact bytes of the catalog on Windows. Keep Bash fixtures in LF format for WSL.
-- Assemble the portable SDK from the two verified engine manifests. Stage the generated C header before asking GCC for dependencies.
-- Use one Python interpreter when exporting the launcher icon without a local virtual environment.
-- Add five source checks and separate the installer guide, development prerequisites, hardware reports and test protocol.
-
-These changes do not replace the runtime or the installed applications.
+Earlier entries are based on private build notes and the [change catalog](core/knowledge_catalog.json).
 
 ## 0.4.23 · Launcher 1.3.0 · 16 December 2026
 

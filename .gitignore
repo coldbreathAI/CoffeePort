@@ -42,6 +42,7 @@ ESTADO.md
 *.png
 !docs/images/desktop.png
 !docs/images/launcher.png
+!docs/images/icon.png
 .env*
 **/logs/
 **/save/

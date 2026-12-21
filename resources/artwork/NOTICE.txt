@@ -1,0 +1,27 @@
+CoffeePort icon | Artwork sources and changes
+2026-12-21
+
+CoffeePort.svg is the editable source for the application and launcher
+icons. This notice covers the artwork only.
+
+Waves and bubbles
+-----------------
+Original banner artwork by souLLy (ENOTHERE) for The Homebrew Channel.
+https://github.com/fail0verflow/hbc/tree/13305cfbe5db47eebc5e62aeed14f7adfbb83a5a/channel/banner/banner
+
+The CoffeePort icon uses a new composition. The original PNG files are
+embedded unchanged in the SVG. Their placement and display sizes differ
+from the original banner.
+
+The Homebrew Channel artwork and its adaptation are distributed under the
+GNU General Public License, version 2 or any later version
+(GPL-2.0-or-later). See COPYING for the full text of version 2.
+
+Wii U glyph
+-----------
+The U outline comes from Nintendo's Wii U logo, reproduced at
+https://commons.wikimedia.org/wiki/File:WiiU.svg
+
+CoffeePort uses the U path alone, resized and filled in white.
+Wii U is a trademark of Nintendo. CoffeePort is independent of Nintendo
+and has no affiliation with or endorsement from Nintendo.
