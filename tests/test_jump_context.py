@@ -1,9 +1,14 @@
 """Synthetic PPC functions and generated C excerpts. No native compiler needed."""
 
+import hashlib
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from core import jump_context, translate
 from vendor.rpx import Rpx
@@ -192,3 +197,148 @@ class AdaptJump(unittest.TestCase):
                 self.source("code_000.c", content)
                 with self.assertRaisesRegex(ValueError, reason):
                     jump_context.adapt(self.root, PAIR)
+
+    def test_os_continuation_cache_is_selective(self):
+        manifest = self.root / "translation.json"
+        old = {"sha256": "a" * 64}
+        module = dict(old, imports={"coreinit.rpl": ["OSLoadCoroutine"]})
+        stale = jump_context.needs_retranslation
+        self.assertFalse(stale(self.root, module))
+        manifest.write_text(json.dumps(old))
+        self.assertTrue(stale(self.root, module))
+        for name in jump_context.OS_LOADS:
+            self.assertTrue(stale(self.root, dict(old, imports={"COREINIT": [name]})))
+        for lib, name in (("x", "OSLoadContext"), ("coreinit", "OSSaveContext"),
+                          ("coreinit", "OSSwitchCoroutine"), ("coreinit", "OSLoadFPUContext")):
+            self.assertFalse(stale(self.root, dict(old, imports={lib: [name]})))
+        self.assertFalse(stale(self.root, dict(module, sha256="b" * 64)))
+        perf = dict(old, imports={"coreinit": ["OSSetPerformanceMonitor"]})
+        self.assertFalse(stale(self.root, perf))
+        self.source("code_001.c", b"c->r[3] = 0; /* mfspr 937 */\n")
+        self.assertTrue(stale(self.root, perf))
+        manifest.write_text(json.dumps(dict(old, os_continuations=1)))
+        self.assertFalse(stale(self.root, module))
+        self.source("code_001.c", b"c->pc = t; PPC_ICALL(c, t);\n")
+        self.assertTrue(stale(self.root, module))
+        self.source("code_001.c", b"c->r[3] = nexo_read_monitor(937);\n")
+        self.assertTrue(stale(self.root, perf))
+        manifest.write_text(json.dumps(dict(old, os_continuations=jump_context.OS_CONTINUATIONS)))
+        self.assertFalse(stale(self.root, module))
+        self.assertFalse(stale(self.root, perf))
+
+    def test_indirect_routes_and_unrelated_branches(self):
+        routes = SimpleNamespace(
+            import_data={3: ("coreinit", "OSLoadContext", 0xC0000010, 1),
+                         4: ("unknown", "OSSaveContext", 0xC0000020, 1)},
+            import_calls={6: ("coreinit", "OSSaveContext", 0xC0000020),
+                          8: ("coreinit.rpl", "OSSaveCoroutine", 0xC0000028),
+                          12: ("coreinit", "OSSaveContext", 0xC0000020)},
+            in_text=lambda pc: pc < 16,
+            word=lambda pc: 0x48000001 if pc == 12 else 0x48000000,
+        )
+        pointers, wrappers = jump_context.context_routes(routes, {6, 8, 12})
+        self.assertEqual(pointers, {"OSLoadContext"})
+        self.assertEqual(wrappers, {8: "OSSaveCoroutine"})
+        unit = self.source("code_001.c", b"""void f_02002000(Cpu* __restrict c) {
+    { uint32_t t = c->ctr; c->lr = 0x02002004u; c->pc = t; PPC_ICALL(c, t); }
+}
+""")
+        self.assertEqual(jump_context.adapt(self.root, None, os_context=True), [])
+        jump_context.adapt(self.root, None, os_context=True, indirect=pointers)
+        self.assertIn(b"nexo_context_indirect(t, &service)", unit.read_bytes())
+        self.assertNotIn(b"setjmp(", unit.read_bytes())
+
+    def test_counter_runs_are_bounded_and_only_added_for_pmc_readers(self):
+        row = b"    c->r[3] = 0; /* 02001000: 80680000 */\n"
+        unit = self.source("code_001.c", b"void f_02001000(Cpu* __restrict c) {\n" + row*256 + b"}\n")
+        self.assertEqual(jump_context.adapt(self.root, None, monitor=True), [])
+        self.source("code_002.c", b"""void f_02002000(Cpu* __restrict c) {
+    c->r[3] = 0; /* mfspr 937 */
+}
+""")
+        jump_context.adapt(self.root, None, monitor=True)
+        self.assertIn(b"nexo_monitor_block(0x0000FFFFu)", unit.read_bytes())
+        self.assertIn(b"nexo_monitor_block(0x00000101u)", unit.read_bytes())
+        self.assertTrue(jump_context.os_monitor("coreinit", "PPCMtmmcr1"))
+        self.assertFalse(jump_context.os_monitor("coreinit", "PPCMtpmc5"))
+
+    def test_pipeline_preserves_old_translation_and_revision_suffix(self):
+        from core import pipeline
+
+        revision = "131313131313"
+        digest = "a" * 64
+        module = {"name": "test.rpx", "sha256": digest, "imports": {"coreinit": ["OSLoadContext"]}}
+        data = {
+            "kind": "base", "title": "Fixture", "title_id": "0005000012345600",
+            "version": 1, "files": 1, "modules": [module],
+        }
+        old = self.root / "Proyectos" / f"0005000012345600-v1-aaaaaaaaaaaa-port02-r{revision}"
+        old_code = old / "Codigo"
+        old_code.mkdir(parents=True)
+        manifest = old_code / "translation.json"
+        before = json.dumps({"sha256": digest}).encode()
+        manifest.write_bytes(before)
+        with (
+            patch.object(pipeline.catalog, "inspect", return_value=data),
+            patch.object(pipeline.ports, "find_profile", return_value=None),
+            patch.object(pipeline, "stamp", return_value=digest),
+            patch.object(pipeline, "service_preflight", return_value=True),
+            patch.object(pipeline, "publish", side_effect=lambda folder, _: folder),
+        ):
+            target = pipeline.prepare(
+                self.root, self.root, "port", "Folder", None, lambda _: None,
+                lambda: False, revision=revision,
+            )
+        self.assertEqual(target, old.with_name(old.name.replace("-port02", "-port04")))
+        self.assertEqual(manifest.read_bytes(), before)
+        self.assertTrue(target.is_dir())
+
+    def test_synthetic_imports_reach_the_worker_and_generated_callers(self):
+        from tests.test_rpx_tls import tls_executable
+
+        # mfspr r3, UPMC1 (SPR 937), followed by two statically imported calls.
+        read_counter = (31 << 26) | (3 << 21) | ((937 & 31) << 16) | ((937 >> 5) << 11) | (339 << 1)
+        for first, second, expected in (
+            (b"OSSaveContext", b"OSLoadContext", "nexo_load_os(c, imp_coreinit_OSLoadContext);"),
+            (b"OSSetPerformanceMonitor", b"OSGetCoreId", "c->r[3] = nexo_read_monitor(937);"),
+        ):
+            executable = self.root / "sample.rpx"
+            out = self.root / first.decode()
+            blob = tls_executable(first, second, read_counter)
+            executable.write_bytes(blob)
+            subprocess.run(
+                [
+                    sys.executable, "-B", "-c",
+                    (
+                        "from pathlib import Path; import sys; from core.translate import generate; "
+                        "generate(Path(sys.argv[1]), Path(sys.argv[2]), '0005000012345600', sys.argv[3])"
+                    ),
+                    executable, out, hashlib.sha256(blob).hexdigest(),
+                ],
+                cwd=Path(__file__).resolve().parents[1], check=True, timeout=30,
+            )
+            text = "\n".join(f.read_text() for f in out.glob("code_*.c"))
+            self.assertIn(expected, text)
+            self.assertEqual("setjmp(" in text, first == b"OSSaveContext")
+            info = json.loads((out / "translation.json").read_bytes())
+            self.assertEqual(info["os_continuations"], jump_context.OS_CONTINUATIONS)
+            self.assertEqual(len(info["jump_units"]), 1)
+
+    def test_ghs_and_os_jumps_share_live_chain_and_ignore_unrelated_calls(self):
+        extra = b"""void f_02003900(Cpu* __restrict c) {
+    c->lr = 0x02003904u; imp_coreinit_OSSaveContext(c);
+    c->lr = 0x02003908u; imp_coreinit_OSSaveCoroutine(c);
+    c->lr = 0x0200390Cu; imp_coreinit_OSSaveFPUContext(c);
+    MUSTTAIL return imp_coreinit_OSLoadCoroutine(c);
+}
+"""
+        unit = self.source("code_001.c", CALLS + RESTORE_BODY + extra)
+        self.assertEqual(jump_context.adapt(self.root, PAIR, os_context=True), [unit.name])
+        content = unit.read_bytes()
+        self.assertEqual(content.count(b"#include <setjmp.h>"), 1)
+        self.assertEqual(content.count(b"if (setjmp("), 4)
+        self.assertIn(b"nexo_j0.kind = 1;", content)
+        self.assertIn(b"nexo_j1.kind = 2;", content)
+        self.assertIn(b"nexo_load_os(c, imp_coreinit_OSLoadCoroutine);", content)
+        self.assertIn(b"0x0200390Cu; imp_coreinit_OSSaveFPUContext(c);", content)
+        self.assertNotIn(b"MUSTTAIL return nexo_load", content)

@@ -42,6 +42,18 @@ static bool release(unsigned i, uint32_t address) {
     std::fill_n(w.reserved + start, n, 0);
     return true;
 }
+static uint32_t available(bool contiguous) {
+    auto& w = cache[core()];
+    std::lock_guard<std::mutex> guard(w.lock);
+    uint32_t span = 0, largest = 0, total = 0;
+    for (auto block : w.reserved) {
+        if (block) { span = 0; continue; }
+        total += unit;
+        span += unit;
+        largest = std::max(largest, span);
+    }
+    return contiguous ? largest : total;
+}
 static void copy(Cpu* c, bool store) {
     const uint32_t dst = arg(c, 0), src = arg(c, 1), count = arg(c, 2);
     const unsigned i = core();
@@ -63,6 +75,23 @@ static void copy(Cpu* c, bool store) {
 }
 }
 HLE(coreinit, LCAlloc) { ret(c, cafe_lc::allocate(cafe_lc::core(), arg(c, 0))); }
+HLE(coreinit, LCGetAllocatableSize) { ret(c, cafe_lc::available(true)); }
+HLE(coreinit, LCGetUnallocated) { ret(c, cafe_lc::available(false)); }
+HLE(coreinit, LCHardwareIsAvailable) {
+    ret(c, unsigned(threads::current_core()) < 3);
+}
+HLE(coreinit, LCIsDMAEnabled) {
+    auto& w = cafe_lc::cache[cafe_lc::core()];
+    std::lock_guard<std::mutex> guard(w.lock);
+    ret(c, w.dmaUsers != 0);
+}
+// Transfers complete while holding the window lock. A query waits for any
+// in-flight copy just like LCWaitDMAQueue; nothing remains queued afterwards.
+HLE(coreinit, LCGetDMAQueueLength) {
+    auto& w = cafe_lc::cache[cafe_lc::core()];
+    std::lock_guard<std::mutex> guard(w.lock);
+    ret(c, 0);
+}
 HLE(coreinit, LCDealloc) {
     ret(c, cafe_lc::release(cafe_lc::core(), arg(c, 0)) ? 0u : UINT32_MAX);
 }

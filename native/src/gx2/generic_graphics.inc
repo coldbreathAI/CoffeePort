@@ -58,8 +58,8 @@ static void resolve(Cpu* c) {
 }
 } // namespace gx2::extra
 
-HLE(gx2, GX2GetSystemTVAspectRatio) { ret(c, 1); } // 16:9
-HLE(gx2, GX2GetSystemTVScanMode) { ret(c, 4); } // progressive 720-line guest canvas
+HLE(gx2, GX2GetSystemTVAspectRatio) { ret(c, gx2::display::tv_aspect); }
+HLE(gx2, GX2GetSystemTVScanMode) { ret(c, gx2::display::tv_resolution); }
 HLE(gx2, GX2GetDisplayListWriteStatus) { ret(c, recording_display_list()); }
 HLE(gx2, GX2SetStreamOutEnable) { set_reg(mmVGT_STRMOUT_EN, arg(c, 0) ? 1u : 0u); }
 HLE(gx2, GX2SetPointLimits) {
@@ -166,18 +166,31 @@ HLE(gx2, GX2QueryGetOcclusionResult) {
     ret(c, 1);
 }
 
-// The developer capture driver is optional. Expose optional marker logging,
-// preserve settings, and report no external capture client.
+// The guest capture client and local marker logging are independent.
 HLE(gx2, GX2SetDebugMode) { ret(c, extra::debug_mode.exchange(arg(c, 0))); }
 HLE(gx2, GX2SetVerifyCallback) { ret(c, extra::verifier.exchange(arg(c, 0))); }
-HLE(gx2, GX2DebugCaptureStart) { extra::debug_capture.store(true); ret(c, 0); }
-HLE(gx2, GX2DebugCaptureEnd) { extra::debug_capture.store(false); ret(c, 0); }
+HLE(gx2, GX2DebugCaptureStart) { extra::debug_capture.store(true); gx2::capture::immediate(c, true); }
+HLE(gx2, GX2DebugCaptureEnd) { extra::debug_capture.store(false); gx2::capture::immediate(c, false); }
 HLE(gx2, GX2DebugTagUserString) { extra::tag(c); }
 HLE(gx2, GX2DebugTagUserStringVA) { extra::tag(c); }
 HLE(gx2, GX2Shutdown) {
+    gx2::capture::reset(c);
+    gx2::display::stopping.store(true);
+    gx2::display::main_core.store(UINT32_MAX);
+    gx2::events::reset();
     BlockingScope scope;
+    emit_host(OP_CONDITIONAL, {});
     emit_host(OP_DRAW_DONE, {1});
     render_sync(kSyncShutdown);
+    // A queued user timestamp may have retired after events::reset().
+    // Its interrupt belongs only to the device being shut down.
+    gx2::display::pending_pipe_events.clear();
+    gx2::display::reset_gamma();
+    gx2::scan::reset();
+    {
+        std::lock_guard lk(last_scan_mutex);
+        for (auto& cb : last_scan) cb = {};
+    }
     extra::debug_capture.store(false);
     extra::debug_mode.store(0);
     extra::verifier.store(0);

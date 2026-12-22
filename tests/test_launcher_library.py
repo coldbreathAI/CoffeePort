@@ -95,9 +95,10 @@ class Library(unittest.TestCase):
                 self.assertIn("CoffeePort Launcher 1.3.0", doc)
                 self.assertIn("Max preload", doc)
                 self.assertIn(ES["maximum_preload"], doc)
-                if spec["release"] == "0.1.10":
-                    self.assertIn("COFFEEPORT 0.1.10", doc)
-        self.assertEqual(len(releases), 2)
+                if spec.get("shared_engine"):
+                    self.assertIn("COFFEEPORT " + spec["release"], doc)
+                self.assertIn("Cisco OpenH264", doc)
+        self.assertEqual(len(releases), 1)
 
     def test_startup_support(self):
         with tempfile.TemporaryDirectory() as work:

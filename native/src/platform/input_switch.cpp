@@ -16,6 +16,9 @@
 #ifdef NEXO_GENERIC
 #include "../automatic.h"
 #include "../vpad_state.h"
+#include "../coffee_return.h"
+#include "../coffee_keyboard.h"
+#include "../overlay/hostui.h"
 #endif
 #include "../input_map.h"
 #include "../nexo_pad.h"
@@ -307,6 +310,15 @@ void init() {
     LOG("[input] Switch controller acts as %s", g_pro.load() ? "Pro Controller" : "GamePad");
 }
 
+#ifdef NEXO_GENERIC
+static bool return_to_library() {
+    if (!envHasNextLoad() || !coffee_return::installed()) return false;
+    const auto args = coffee_return::resume(nexo_base_path);
+    return !args.empty() && appletGetFocusState() == AppletFocusState_InFocus &&
+           R_SUCCEEDED(envSetNextLoad(coffee_return::launcher, args.c_str()));
+}
+#endif
+
 void update() {
     // pad: both together (buttons, sticks); hh and p1 apart, for the controller rumble follows
     static ::PadState pad, hh, p1;
@@ -326,8 +338,36 @@ void update() {
     update_rumble(p1);
 #ifdef NEXO_GENERIC
     sensor.poll(p1,focused);
+    if (coffee_keyboard::requested.load()) {
+        static const bool setup = [] { hidInitializeKeyboard(); return true; }();
+        (void)setup;
+        HidKeyboardState kb{};
+        if (!focused) coffee_keyboard::sample({},0,false);
+        else if (hidGetKeyboardStates(&kb,1)) {
+            coffee_keyboard::Bits keys{};
+            std::copy_n(kb.keys,keys.size(),keys.begin());
+            coffee_keyboard::sample(keys,kb.modifiers,true);
+        }
+    }
 #endif
-    const u64 held = focused ? padGetButtons(&pad) : 0;
+    u64 held = focused ? padGetButtons(&pad) : 0;
+#ifdef NEXO_GENERIC
+    if (coffee_return::enabled) {
+        static coffee_return::Gesture gesture;
+        constexpr u64 chord = HidNpadButton_Plus | HidNpadButton_Minus | HidNpadButton_L | HidNpadButton_R;
+        // Never combine partial button sets from two physical controllers.
+        const unsigned device = padGetButtons(&hh) == chord ? 1 : padGetButtons(&p1) == chord ? 2 : 0;
+        const auto status = gesture.poll(armTicksToNs(armGetSystemTick()), focused, !(held & chord),
+            device, [] { return coffee_return::schedule(return_to_library); });
+        coffee_return::progress.store(status, std::memory_order_relaxed);
+        if (gesture.consumed) held &= ~chord;
+        if (status == coffee_return::Status::leaving) {
+            LOG("[launch] returning to CoffeePort Launcher");
+            hostui::quit();
+            return;
+        }
+    }
+#endif
     static const struct { u64 hid; uint32_t vpad; } kMap[] = {
         {HidNpadButton_A, kA},         {HidNpadButton_B, kB},          {HidNpadButton_X, kX},
         {HidNpadButton_Y, kY},         {HidNpadButton_L, kL},          {HidNpadButton_R, kR},
@@ -348,7 +388,7 @@ void update() {
         nexo_pad::deadzone(s.lx, s.ly, .14f);
         nexo_pad::deadzone(s.rx, s.ry, .17f);
     }
-    // Raw controller values for host consumers. Minus always belongs to the game.
+    // Raw controller values for host consumers. Individual menu buttons remain available.
     float v[input_map::kPadCount] = {};
     {
         using namespace input_map;

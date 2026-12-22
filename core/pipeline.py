@@ -14,6 +14,7 @@ from . import archives, catalog, disc, library, packages, ports, report, wua, wu
 from .build import ROOT, arm64, digest, generate_c, read, store, write
 from .edition import WORKSPACE as DEFAULT_OUTPUT
 from .presentation import ZipMeter
+from .project_bin import building
 
 CONVERTER = ROOT / "tools/cdecrypt/cdecrypt.exe"
 FORMATS = {
@@ -186,7 +187,7 @@ def prepare(
     module = modules[0] if len(modules) == 1 else None
     if module and any(m.get("function_exports") for m in data["modules"]):
         chosen = ports.find_profile(data, module)
-        if chosen and chosen[1].get("type") == "automatic":
+        if chosen and ports.uses_runtime(chosen[1]):
             # The automatic binder accepted every RPL as a built-in service.
             # Its own private imports are not dependencies of the linked game.
             for m in data["modules"]:
@@ -241,6 +242,13 @@ def prepare(
             # Leave previously delivered projects intact. Rebuild only where the
             # old translator failed to discover a required function.
             dest = output / "Proyectos" / folder.replace("-port02", "-port03", 1)
+    if mode == "port" and module and (dest / "Codigo").is_dir():
+        from . import jump_context
+
+        if jump_context.needs_retranslation(dest / "Codigo", module):
+            # Keep the original translation untouched. Generate just the
+            # required OS continuations or guest counter reads in a sibling.
+            dest = output / "Proyectos" / folder.replace("-port02", "-port04", 1)
     dest.mkdir(parents=True, exist_ok=True)
     try:
         data["data_path"] = os.path.relpath(path, dest)
@@ -450,11 +458,15 @@ def process(
             except (OSError, RuntimeError, ValueError) as exc:
                 warn(str(exc))
 
-    try:
+    if mode == "wud":
         visit(src)
-    finally:
-        if mode != "wud" and (out / "Proyectos").exists():
-            library.update(out)
+    else:
+        with building(out):
+            try:
+                visit(src)
+            finally:
+                if (out / "Proyectos").exists():
+                    library.update(out)
     if not results:
         raise RuntimeError(
             errors[0] if errors else spanish("diagnostics", "pipeline.select_input")

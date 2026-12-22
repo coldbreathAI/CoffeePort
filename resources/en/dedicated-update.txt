@@ -1,4 +1,4 @@
-COFFEEPORT 0.1.10    /    UPDATE    /    EUROPE v0
+COFFEEPORT 0.4.34    /    UPDATE    /    EUROPE v0
 
 For an existing New Super Mario Bros. U + New Super Luigi U installation of Mario + Luigi U only.
 Close the game. Extract the ZIP on your PC. Merge switch with the folder

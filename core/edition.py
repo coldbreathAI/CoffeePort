@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-VERSION = "0.4.24"
+VERSION = "0.4.35"
 DATA = (
     Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     / "CoffeePort"
@@ -13,7 +13,7 @@ CONFIG = DATA / "settings.json"
 # Digests of built-in runtime manifests, each pinning all of its components.
 ALLOWED = frozenset(
     {
-        "db36a2a753fd1c831ae19c15ad4da4deb38fe47ac9dead17e31fc38e1e8135a5",
-        "62ee4e18c0539c66475c167369d42e23085a430c8741a6962a318f2cbaa2f8da",
+        "b4edc275b4a30544eda5f548203c6776aafe3215e8c8ec8c1aa6709bde5d38c4",
+        "118e57d3ad59dc2ee87e5fe6fff6fa0c84514a88c92781e1e6aa8f6ea20546ab",
     }
 )

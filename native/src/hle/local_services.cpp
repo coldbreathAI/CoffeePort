@@ -2,8 +2,11 @@
 // Local single-player environment. No outbound traffic or host settings writes.
 #include "../runtime.h"
 #include "../automatic.h"
+#include "guest_menu.h"
 #include "coreinit_generic_range.inc"
 #include <atomic>
+#include <array>
+#include <mutex>
 #include <cstring>
 #include <cstdio>
 
@@ -17,8 +20,8 @@ constexpr uint32_t aoc_not_initialized = uint32_t(-2);
 constexpr uint32_t aoc_already_initialized = uint32_t(-3);
 constexpr uint32_t aoc_not_found = uint32_t(-16);
 std::atomic<bool> aoc_ready{};
-std::atomic<bool> friends_ready{}, ndm_ready{}, foreground_exit{};
-std::atomic<uint32_t> suspended{}, mem1_storage{};
+std::atomic<bool> friends_ready{}, foreground_exit{};
+std::atomic<uint32_t> mem1_storage{}, bucket_storage{};
 thread_local uint32_t socket_error{};
 void no_socket(Cpu *c, uint32_t result=failed) {
     socket_error=38; // SO_ENETDOWN
@@ -40,8 +43,7 @@ bool valid_aoc_work(uint32_t work, uint32_t size, uint32_t titles) {
     const uint32_t needed=aoc_work_bytes(titles);
     return size>=needed && writable_buffer(work,needed);
 }
-bool parse_ipv4(uint32_t p, uint32_t out) {
-    if(!writable_buffer(out,4)) return false;
+bool read_ipv4(uint32_t p, uint32_t& result) {
     uint32_t ip=0;
     for(unsigned i=0;i<4;i++){
         unsigned octet=0,n=0;
@@ -57,6 +59,12 @@ bool parse_ipv4(uint32_t p, uint32_t out) {
         }
         ip=(ip<<8)|octet;
     }
+    result=ip;
+    return true;
+}
+bool parse_ipv4(uint32_t p, uint32_t out) {
+    uint32_t ip;
+    if (!writable_buffer(out,4) || !read_ipv4(p,ip)) return false;
     st32(out,ip);
     return true;
 }
@@ -65,7 +73,7 @@ HLE(coreinit,MCP_Open) { ret(c,1); }
 HLE(coreinit,MCP_Close) { ret(c,arg(c,0)==1?0:failed); }
 HLE(coreinit,MCP_GetSysProdSettings) {
     const auto dst=arg(c,1);
-    if(!dst || arg(c,0)!=1) {ret(c,failed);return;}
+    if(!writable_buffer(dst,0x46) || arg(c,0)!=1) {ret(c,failed);return;}
 #ifdef __SWITCH__
     unsigned mask=nexo_region;
 #else
@@ -80,10 +88,19 @@ HLE(coreinit,MCP_GetSysProdSettings) {
     mem::write_cstr(dst+0x10,area==4?"PAL":"NTSC",5);
     ret(c,0);
 }
-HLE(coreinit,UCDeleteSysConfig) { ret(c,failed); }
-HLE(coreinit,UCWriteSysConfig) { ret(c,failed); }
 HLE(coreinit,OSEnableForegroundExit) { foreground_exit=true;ret(c,0); }
-HLE(coreinit,OSReleaseForeground) { mem1_storage=0;ret(c,0); }
+HLE(coreinit,OSReleaseForeground) {
+    mem1_storage = bucket_storage = 0;
+    ret(c,0);
+}
+// A single foreground process owns the bucket for its entire lifetime. Track
+// the optional backup reservation without touching guest data on registration.
+HLE(proc_ui, ProcUISetBucketStorage) {
+    const auto p=arg(c,0), size=arg(c,1);
+    if (!p) bucket_storage=0;
+    else if (size && p>=mem::kMem2Start && uint64_t(p)+size<=mem::kMem2End)
+        bucket_storage=p;
+}
 HLE(proc_ui,ProcUISetMEM1Storage) { mem1_storage=arg(c,0);ret(c,0); }
 HLE(nn_acp,ACPGetNetworkTime) {
     auto out=arg(c,0), accurate=arg(c,1);
@@ -97,15 +114,36 @@ HLE(nn_acp,ACPConvertNetworkTimeToOSCalendarTime) {
     if(!arg(c,2)){ret(c,failed);return;}
     imp_coreinit_OSTicksToCalendarTime(c);ret(c,0);
 }
+namespace {
+bool local_slot(uint8_t slot) { return slot == 1 || slot == 0xfe; }
+}
 #ifdef NEXO_GENERIC
+#include "guest_preferences.inc"
+#include "offline_adapters.inc"
+#include "video_session.inc"
+#include "power_session.inc"
+#include "annex_b.inc"
+#include "controller_session.inc"
+#include "usb_session.inc"
+#include "absent_devices.inc"
+#include "net_session.inc"
+#include "smd_pool.inc"
+#include "smd_ipc.inc"
+#include "local_radio.inc"
+#include "radio_bindings.inc"
+#include "reader_session.inc"
+#include "reader_bindings.inc"
+#include "local_bindings.inc"
+#include "title_catalog.inc"
+#include "session_feedback.inc"
+#include "system_unavailable.inc"
+#include "foreground_only.inc"
 namespace {
 // A reproducible local player. FFLStoreData is a 96-byte interchange record,
 // not a guest-native struct. Its name uses little-endian UTF-16. The ACT
 // screen-name API instead writes 11 big-endian code units including the NUL.
 constexpr char player[] = "Player";
 static_assert(sizeof(player) <= 11);
-
-bool local_slot(uint8_t slot) { return slot == 1 || slot == 0xfe; }
 
 uint32_t write_player_name(uint32_t out, bool valid) {
     if ((out & 1) || !writable_buffer(out, 22)) return unavailable;
@@ -177,22 +215,24 @@ HLE(nn_act,GetPersistentIdEx__Q2_2nn3actFUc) {
 }
 HLE(coreinit,OSGetShutdownReason) { ret(c,0); } // Normal launch, no shutdown requested.
 HLE(coreinit,OSGetCoreCount) { ret(c,3); }
-HLE(nn_act,GetAccountId__Q2_2nn3actFPc) {
-    if(arg(c,0))st8(arg(c,0),0);
-    ret(c,unavailable);
-}
+#include "profile_services.inc"
+#ifdef NEXO_GENERIC
+#include "background_records.inc"
+#endif
 HLE(nn_act,IsNetworkAccount__Q2_2nn3actFv) { ret(c,0); }
 HLE(nn_act,HasNfsAccount__Q2_2nn3actFv) { ret(c,0); }
 HLE(nn_act,AcquireNexServiceToken__Q2_2nn3actFP26ACTNexAuthenticationResultUi) { ret(c,unavailable); }
 HLE(nn_act,Cancel__Q2_2nn3actFv) { ret(c,0); }
 HLE(nn_act,GetErrorCode__Q2_2nn3actFRCQ2_2nn6Result) { ret(c,arg(c,0)&&ld32(arg(c,0))?1100:0); }
+#ifndef NEXO_GENERIC
 HLE(nn_ac,ConnectAsync__Q2_2nn2acFv) { ret(c,unavailable); }
+#endif
 HLE(nn_ac,GetAssignedAddress__Q2_2nn2acFPUl) { reply_word(c,0,unavailable); }
 HLE(nn_ac,GetAssignedSubnet__Q2_2nn2acFPUl) { reply_word(c,0,unavailable); }
 // The query succeeds, but the connection failed. Status 0 means connected.
 HLE(nn_ac,GetConnectStatus__Q2_2nn2acFPQ3_2nn2ac6Status) { reply_word(c,failed); }
 HLE(nn_ac,GetConnectResult__Q2_2nn2acFPQ2_2nn6Result) { reply_word(c,unavailable); }
-HLE(nn_ac,IsApplicationConnected__Q2_2nn2acFPb) { if(arg(c,0))st8(arg(c,0),0);ret(c,0); }
+
 
 // The local runtime has no installed add-on titles. Enumerating an empty
 // catalog is supported. Opening a title cannot return a mount path.
@@ -214,8 +254,14 @@ HLE(nn_aoc,AOC_OpenTitle) {
        !valid_aoc_work(arg(c,2),arg(c,3),0)){ret(c,failed);return;}
     ret(c,aoc_not_found);
 }
+#ifdef NEXO_GENERIC
+#include "friend_session.inc"
+HLE(nn_fp,Initialize__Q2_2nn2fpFv) { ret(c,cafe_friends::initialize(true)); }
+HLE(nn_fp,Finalize__Q2_2nn2fpFv) { ret(c,cafe_friends::initialize(false)); }
+#else
 HLE(nn_fp,Initialize__Q2_2nn2fpFv) { friends_ready=true;ret(c,0); }
 HLE(nn_fp,Finalize__Q2_2nn2fpFv) { friends_ready=false;ret(c,0); }
+#endif
 HLE(nn_fp,IsInitialized__Q2_2nn2fpFv) { ret(c,friends_ready.load()); }
 #ifdef NEXO_GENERIC
 namespace {
@@ -248,35 +294,20 @@ HLE(nn_fp,GetMyScreenName__Q2_2nn2fpFPw) {
 HLE(nn_fp,HasLoggedIn__Q2_2nn2fpFv) { ret(c,0); }
 HLE(nn_fp,IsOnline__Q2_2nn2fpFv) { ret(c,0); }
 HLE(nn_fp,Logout__Q2_2nn2fpFv) { ret(c,friends_ready ? 0 : unavailable); }
-HLE(nn_fp,LoginAsync__Q2_2nn2fpFPFQ2_2nn6ResultPv_vPv) {
-    // A request rejected before submission receives no completion. For an
-    // accepted request the offline result is already available. Deliver it
-    // once, on the guest thread, before the caller can wait on its event.
-    // Cafe passes the four-byte nn::Result object indirectly in r3.
-    const uint32_t callback = arg(c,0), context = arg(c,1), sp = c->r[1];
-    if (!friends_ready || !callback || (callback & 3) || !dispatch::lookup(callback) ||
-        (sp & 3) || sp < 0x60 || !writable_buffer(sp - 0x60, 0x60)) {
-        ret(c,unavailable);
-        return;
-    }
-    // Reserve above guest_call's linkage frame. No shared scratch location
-    // and no delayed use of the caller's possibly stack-owned context.
-    struct Restore { Cpu* cpu; uint32_t sp; ~Restore() { cpu->r[1] = sp; } } restore{c, sp};
-    c->r[1] = sp - 0x20;
-    st32(c->r[1], sp);
-    st32(sp - 8,unavailable);
-    guest_call(c, callback, {sp - 8, context});
-    ret(c,0);
-}
-#endif
-
+#include "friend_operations.inc"
+#include "friend_offline.inc"
+HLE(nn_fp,LoginAsync__Q2_2nn2fpFPFQ2_2nn6ResultPv_vPv) { cafe_friends::submit(c,0); }
+HLE(nn_fp,RegisterAccountAsync__Q2_2nn2fpFPFQ2_2nn6ResultPv_vPv) { cafe_friends::submit(c,0); }
+HLE(nn_fp,UpdateGameModeDescription__Q2_2nn2fpFPCw) { ret(c,cafe_friends::updateMode(c,false,true)); }
+#else
 HLE(nn_fp,RegisterAccountAsync__Q2_2nn2fpFPFQ2_2nn6ResultPv_vPv) { ret(c,unavailable); }
-HLE(nn_fp,ResultToErrorCode__Q2_2nn2fpFQ2_2nn6Result) { ret(c,arg(c,0)?1100:0); }
 HLE(nn_fp,UpdateGameModeDescription__Q2_2nn2fpFPCw) { ret(c,unavailable); }
-HLE(nn_ndm,Initialize__Q2_2nn3ndmFv) { ndm_ready=true;ret(c,0); }
-HLE(nn_ndm,Finalize__Q2_2nn3ndmFv) { suspended=0;ndm_ready=false;ret(c,0); }
-HLE(nn_ndm,ResumeDaemons__Q2_2nn3ndmFUi) { suspended.fetch_and(~arg(c,0));ret(c,ndm_ready?0:unavailable); }
-HLE(nn_ndm,SuspendDaemons__Q2_2nn3ndmFUi) { suspended.fetch_or(arg(c,0));ret(c,ndm_ready?0:unavailable); }
+#endif
+HLE(nn_fp,ResultToErrorCode__Q2_2nn2fpFQ2_2nn6Result) {
+    auto p=arg(c,0);
+    ret(c, cafe_sync::mapped(p,4) && !ld32(p) ? 0 : 1100);
+}
+#include "local_daemons.inc"
 
 #ifdef NEXO_GENERIC
 namespace {
@@ -307,16 +338,23 @@ HLE(mic,MICSetState) { ret(c,mic_invalid_handle); }
 HLE(mic,MICSetDataConsumed) { ret(c,mic_invalid_handle); }
 HLE(mic,MICUninit) { ret(c,mic_invalid_handle); }
 
+#include "guest_resolver.inc"
+#ifdef NEXO_GENERIC
+#include "local_profile_api.inc"
+#include "offline_transport.inc"
+#include "socket_pool.inc"
+#include "keyboard_queue.inc"
+#endif
 HLE(nsysnet,set_resolver_allocator) {
-    // The local resolver never allocates a hostent: DNS lookups report
-    // ENETDOWN. Validate the pair without retaining guest callback addresses.
     const uint32_t alloc = arg(c,0), release = arg(c,1);
-    if (!alloc && !release) { ret(c,0); return; }
-    if (!alloc || !release || ((alloc | release) & 3) ||
-        !dispatch::lookup(alloc) || !dispatch::lookup(release)) {
+    if ((alloc || release) && (!alloc || !release || ((alloc | release) & 3) ||
+        !dispatch::lookup(alloc) || !dispatch::lookup(release))) {
         ret(c,failed);
         return;
     }
+    std::lock_guard hold(cafe_resolver::guard);
+    cafe_resolver::allocator=alloc;
+    cafe_resolver::deallocator=release;
     ret(c,0);
 }
 #endif
@@ -340,7 +378,9 @@ HLE(nsysnet,inet_ntoa) {
     mem::write_cstr(text,address,16);
     ret(c,text);
 }
+#ifndef NEXO_GENERIC
 HLE(nsysnet,gethostbyname) { no_socket(c,0); }
+#endif
 HLE(nsysnet,socketlasterr) { ret(c,socket_error); }
 #define OFFLINE_NET(fn) HLE(nsysnet,fn) { no_socket(c); }
 OFFLINE_NET(socket)
@@ -358,9 +398,11 @@ OFFLINE_NET(sendto)
 OFFLINE_NET(setsockopt)
 OFFLINE_NET(shutdown)
 OFFLINE_NET(socketclose)
+#ifndef NEXO_GENERIC
 OFFLINE_NET(NSSLCreateContext)
 OFFLINE_NET(NSSLAddServerPKIGroups)
 OFFLINE_NET(NSSLDestroyContext)
+#endif
 #undef OFFLINE_NET
 
 // No guest network handle is issued. Fail operations with a documented error,

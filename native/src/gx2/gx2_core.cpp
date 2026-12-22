@@ -31,6 +31,7 @@
 #include "generic_gpu.h"
 #include "generic_surfaces.h"
 #include "generic_dma.h"
+#include "generic_packets.h"
 #endif
 #include "gx2_cmd.h"
 #include "submitted_uniforms.h"
@@ -59,6 +60,12 @@ namespace nexo_pad { void service_pro(Cpu* c); }
 #include "render_prof.h"
 
 using namespace Latte;
+#ifdef NEXO_GENERIC
+#include "generic_streamout.inc"
+#include "generic_vertex_exports.inc"
+#include "generic_predication.inc"
+#include "generic_user_stamp.inc"
+#endif
 
 namespace gx2 {
 
@@ -777,6 +784,9 @@ static void enqueue(Op op, const uint32* payload, uint32 n) {
             s.words.insert(s.words.end(), payload, payload + n);
         }
         if (s.words.size() >= kStageWords || (op >= OP_FLUSH && op <= OP_FENCE) ||
+#ifdef NEXO_GENERIC
+            op == OP_USER_STAMP ||
+#endif
             (g_progress.idle.load(std::memory_order_relaxed) && s.words.size() >= g_idlePublishWords))
             publish_staged();
         return;
@@ -954,14 +964,20 @@ static void emit_host(Op op, std::initializer_list<uint32> payload) {
         std::lock_guard<std::mutex> lk(display::producer_mutex);
         const uint64_t stamp = display::submitted.load(std::memory_order_relaxed) + 1;
         const uint32_t offset = op == OP_SWAP ? 6 : op == OP_DRAW_DONE ? 1 : 0;
-        uint32_t data[8]{};
+        uint32_t data[10]{};
         std::copy(payload.begin(), payload.end(), data);
         data[offset] = uint32_t(stamp);
         data[offset + 1] = uint32_t(stamp >> 32);
-        if (g_render_thread) enqueue(op, data, offset + 2);
+        const auto count = op == OP_SWAP ? 10u : offset + 2;
+        if (op == OP_SWAP) {
+            const auto gamma = display::capture_gamma();
+            data[8] = fbits(gamma.tv);
+            data[9] = fbits(gamma.pad);
+        }
+        if (g_render_thread) enqueue(op, data, count);
         else {
             std::lock_guard<std::recursive_mutex> exec(g_exec_mutex);
-            host::with_autorelease_pool([&] { execute_one(op, data, offset + 2); });
+            host::with_autorelease_pool([&] { execute_one(op, data, count); });
         }
         display::submitted.store(stamp, std::memory_order_release);
         return;
@@ -1052,6 +1068,19 @@ void execute(const uint32* words, uint32 count) {
         uint32 hdr = words[i];
         Op op = (Op)(hdr & 0xFF);
         uint32 n = hdr >> 8;
+#ifdef NEXO_GENERIC
+        if (op >= OP_COUNT) {
+            const auto context = packets::context(words + i, count - i);
+            if (context.count) {
+                uint32 values[64];
+                packets::decode(values, words + i + 2, context.count);
+                apply_regs(context.first, values, context.count);
+                i += 2 + context.count;
+                ++executed;
+                continue;
+            }
+        }
+#endif
         if (op >= OP_COUNT || i + 1 + n > count) {
             LOG("[gx2] corrupt display list command %08X", hdr);
             return;
@@ -1173,6 +1202,20 @@ static void test_frame_load(const char* name, bool hold = false) {
 
 #ifdef NEXO_GENERIC
 #include "generic_dma.inc"
+static void capture_exports(uint32_t primitive, uint32_t count, uint32_t base, uint32_t instances,
+                            uint32_t indices = 0, uint32_t index_type = 0) {
+    if (!(g_regs[mmVGT_STRMOUT_EN] & 1u)) return;
+    uint32_t written = 0;
+    if (streamout::capture(g_regs, primitive, count, base, instances, apply_regs,
+            [](uint32_t start, uint32_t bytes) { render::invalidate(1, start, bytes); },
+            written, indices, index_type, display::first_instance)) {
+        extra::software_primitives_written += written;
+        return;
+    }
+    static bool warned = false;
+    if (!warned) LOG("[gx2] unsupported stream-out program or draw layout, preserving output");
+    warned = true;
+}
 #endif
 
 static void execute_op(Op op, const uint32* p, uint32 n) {
@@ -1185,8 +1228,23 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
     case OP_SET_REG_PAIRS:
         for (uint32 i = 0; i + 1 < n; i += 2) apply_regs(p[i], &p[i + 1], 1);
         break;
-    case OP_DRAW: render::draw(g_regs, p[0], p[1], 0, 0, p[2], p[3]); break;
-    case OP_DRAW_INDEXED: render::draw(g_regs, p[0], p[1], p[2], p[3], p[4], p[5]); break;
+    case OP_DRAW:
+    case OP_DRAW_INDEXED: {
+        const auto count = op == OP_DRAW ? 4u : 6u;
+        if (n < count) break;
+#ifdef NEXO_GENERIC
+        if (!predicate::draw_enabled) break;
+        display::first_instance = n > count ? p[count] : 0;
+#endif
+        if (op == OP_DRAW) render::draw(g_regs, p[0], p[1], 0, 0, p[2], p[3]);
+        else render::draw(g_regs, p[0], p[1], p[2], p[3], p[4], p[5]);
+#ifdef NEXO_GENERIC
+        if (op == OP_DRAW) capture_exports(p[0], p[1], p[2], p[3]);
+        else if (p[3]) capture_exports(p[0], p[1], p[4], p[5], p[3], p[2]);
+        display::first_instance = 0;
+#endif
+        break;
+    }
 #ifdef NEXO_GENERIC
 #include "generic_commands.inc"
 #endif
@@ -1222,8 +1280,17 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
         break;
     }
     case OP_COPY_TO_SCAN: {
+        if (n != kColorBufferWords + 1) break;
         const uint32 target = p[kColorBufferWords];
         const uint32 cb = unpack_struct(p, kColorBufferWords, 0);
+#ifdef NEXO_GENERIC
+        // The backend exposes TV0 and DRC0 only. A guest copy to TV1 or
+        // DRC1 must never replace the picture on the primary GamePad.
+        const auto* src = reinterpret_cast<const GX2::GX2ColorBuffer*>(mem::ptr(cb));
+        if (!resources::valid(src->surface.imagePtr, src->surface.imageSize)) break;
+        display::mark_scan_output(target);
+        if (target != 1 && target != 4) break;
+#endif
         render::copy_to_scan(cb, target);
         if (target == 1 || target == 4) {
             std::lock_guard<std::mutex> lk(last_scan_mutex);
@@ -1231,7 +1298,17 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
         }
         break;
     }
-    case OP_CALL: execute((const uint32*)mem::ptr(p[0]), p[1] / 4); break;
+    case OP_CALL: {
+#ifdef NEXO_GENERIC
+        static thread_local unsigned depth = 0;
+        if (n != 2 || depth >= 16 || ((p[0] | p[1]) & 3) ||
+            p[1] > (16u << 20) || !resources::valid(p[0], p[1])) break;
+        struct Nested { ~Nested() { --depth; } } nested;
+        ++depth;
+#endif
+        execute((const uint32*)mem::ptr(p[0]), p[1] / 4);
+        break;
+    }
     case OP_SET_CONTEXT: set_context(p[0]); break;
     case OP_INVALIDATE: render::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
@@ -1262,9 +1339,14 @@ static void execute_op(Op op, const uint32* p, uint32 n) {
         if (n >= 5 && present_observer::enabled())
             present_observer::render_swap(uint64_t(p[3]) | (uint64_t(p[4]) << 32), render::frame_count());
         render::set_present_interval(n >= 6 ? p[5] : 0u, n >= 2 && p[1]);
+#ifdef NEXO_GENERIC
+        display::Presentation gamma(n == 10 ? display::FrameGamma{bitsf(p[8]), bitsf(p[9])}
+                                            : display::capture_gamma());
+#endif
         render::swap();
 #ifdef NEXO_GENERIC
-        if (n == 8) display::signal(uint64_t(p[6]) | (uint64_t(p[7]) << 32));
+        gamma.commit();
+        if (n == 8 || n == 10) display::signal(uint64_t(p[6]) | (uint64_t(p[7]) << 32));
         // Distinguish a long boot from a session interrupted after rendering.
         static const bool first_swap = [] {
             LOG("[gx2] frame 1 swap completed");
@@ -1523,7 +1605,17 @@ static void update_flips() {  // g_flip_mutex held
         g_last_flip_vsync = at;
         g_last_flip_time = timebase::simulation_now();
         g_flip_count++;
+#ifdef NEXO_GENERIC
+        gx2::display::presentations = uint32_t(g_flip_count);
+#endif
     }
+#ifdef NEXO_GENERIC
+    if (!g_pending_flips.empty() && render::frames_completed() < g_pending_flips.front().swap) {
+        const auto elapsed = std::chrono::steady_clock::now() - g_pending_flips.front().at;
+        gx2::display::observe_backlog(g_pending_flips.size(),
+            std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+    }
+#endif
 }
 // A flip whose vsync has come but whose frame is not ready yet (the game swapped late, or the
 // renderer has not finished it): GX2WaitForVsync waits for that frame in short steps instead of
@@ -1620,6 +1712,10 @@ static void watchdog_thread() {
 }
 
 HLE(gx2, GX2Init) {
+#ifdef NEXO_GENERIC
+    gx2::display::reset_wait_settings();
+    gx2::display::main_core.store(c->core);
+#endif
     static std::once_flag watchdog;
     std::call_once(watchdog, [] {
         const char* e = getenv("WWHD_NO_WATCHDOG");
@@ -1655,6 +1751,9 @@ HLE(gx2, GX2GetContextStateDisplayList) {
 }
 
 // ---------------------------------------------------------------- display lists
+#ifdef NEXO_GENERIC
+namespace gx2::events { inline void deliver(Cpu*, uint32_t); }
+#endif
 HLE(gx2, GX2BeginDisplayListEx) {
     if (Recording* rec = claim_rec()) {
         rec->start = rec->pos = arg(c, 0);
@@ -1681,7 +1780,11 @@ HLE(gx2, GX2EndDisplayList) {
             if (said < 32 && ++said) LOG("[gx2] display list overflow at %08X (%u bytes): %u bytes of commands dropped%s", rec->start, rec->end - rec->start, rec->dropped,
                                          said == 32 ? " (no more of these lines)" : "");
         }
+        const bool overrun = rec->dropped != 0;
         release_rec(rec);
+#ifdef NEXO_GENERIC
+        if (overrun) gx2::events::deliver(c, 4);
+#endif
     }
     ret(c, size);
 }
@@ -1774,6 +1877,9 @@ HLE(gx2, GX2CopySurface) {
     }
 }
 HLE(gx2, GX2CopyColorBufferToScanBuffer) {
+#ifdef NEXO_GENERIC
+    if ((arg(c, 0) & 3) || !resources::valid(arg(c, 0), sizeof(GX2::GX2ColorBuffer))) return;
+#endif
     std::vector<uint32> p;
     put_struct(p, arg(c, 0), kColorBufferWords);
     p.push_back(arg(c, 1));
@@ -1781,10 +1887,17 @@ HLE(gx2, GX2CopyColorBufferToScanBuffer) {
 }
 HLE(gx2, GX2ExpandAAColorBuffer) { emit(OP_EXPAND_COLOR, {arg(c, 0)}); }
 HLE(gx2, GX2ExpandDepthBuffer) { emit(OP_EXPAND_DEPTH, {arg(c, 0)}); }
-HLE(gx2, GX2Invalidate) { emit(OP_INVALIDATE, {arg(c, 0), arg(c, 1), arg(c, 2)}); }
 
+#ifdef NEXO_GENERIC
+#include "generic_draw_api.inc"
+#endif
 // ---------------------------------------------------------------- submission and presentation
-HLE(gx2, GX2Flush) { emit_host(OP_FLUSH, {}); }
+HLE(gx2, GX2Flush) {
+#ifdef NEXO_GENERIC
+    gx2::events::drain_stamps(c);
+#endif
+    emit_host(OP_FLUSH, {});
+}
 #ifdef NEXO_GENERIC
 void gx2::wait_for_buffer_users() {
     if (!recording_display_list() && g_render_thread) {
@@ -1794,17 +1907,41 @@ void gx2::wait_for_buffer_users() {
 }
 #endif
 HLE(gx2, GX2DrawDone) {
-    BlockingScope b;
-    emit_host(OP_DRAW_DONE, {});
-    render_sync(kSyncDrawDone);
+    {
+        BlockingScope b;
+        emit_host(OP_DRAW_DONE, {});
+        render_sync(kSyncDrawDone);
+    }
+#ifdef NEXO_GENERIC
+    gx2::events::drain_stamps(c);
+#endif
     ret(c, 1);
 }
 #ifdef NEXO_GENERIC
+#include "generic_scan.inc"
+static void capture_draw_done(Cpu* c) {
+    const uint32_t saved = c->r[3];
+    imp_gx2_GX2DrawDone(c);
+    c->r[3] = saved;
+}
+static void capture_flush(Cpu* c) { imp_gx2_GX2Flush(c); }
+#include "generic_capture.inc"
 #include "generic_graphics.inc"
 #include "generic_dma_services.inc"
+#include "generic_profiling.inc"
+#include "generic_device_api.inc"
 #endif
+HLE(gx2, GX2Invalidate) {
+    const auto flags = arg(c, 0), address = arg(c, 1), bytes = arg(c, 2);
+#ifdef NEXO_GENERIC
+    gx2::capture::notify(c, gx2::capture::Invalidate, address, bytes);
+#endif
+    emit(OP_INVALIDATE, {flags, address, bytes});
+}
 HLE(gx2, GX2SwapScanBuffers) {
 #ifdef NEXO_GENERIC
+    gx2::events::drain_stamps(c);
+    gx2::capture::swap(c);
     nexo_pad::service_pro(c);
 #endif
     const uint64_t watchSwap = g_watch_swaps.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -1907,6 +2044,9 @@ HLE(gx2, GX2SwapScanBuffers) {
     }
 }
 HLE(gx2, GX2GetSwapStatus) {
+#ifdef NEXO_GENERIC
+    gx2::events::Poll poll{c, false};
+#endif
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     update_flips();
     if (arg(c, 0)) st32(arg(c, 0), (uint32)(g_swap_count + g_count_offset));
@@ -1919,7 +2059,8 @@ HLE(gx2, GX2SetSwapInterval) { g_swap_interval = std::max<uint32>(arg(c, 0), 1);
 // Wait only for the oldest flip pending at entry. Other threads may enqueue
 // more, or retire this one through GX2GetSwapStatus while the caller sleeps.
 HLE(gx2, GX2WaitForFlip) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(gx2::display::timeout_ms);
+    gx2::events::Poll poll{c, false};
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(gx2::display::wait_budget_ms());
     uint64_t target;
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
@@ -1939,25 +2080,38 @@ HLE(gx2, GX2WaitForFlip) {
             }
         }
         if (now >= deadline) {
+            gx2::display::misc[0] = 1;
             LOG("[gx2] GPU timeout waiting for flip %llu", (unsigned long long)target);
             return;
         }
+        if (gx2::display::stop_waiting()) return;
         // Never hold the display lock or a guest core while waiting.
-        threads::park_sleep_until(std::min(deadline, wake));
+        threads::park_sleep_until(std::min({deadline, wake, now + std::chrono::milliseconds(25)}));
     }
 }
 HLE(gx2, GX2GetSwapInterval) { ret(c, g_swap_interval); }
-HLE(gx2, GX2GetGPUTimeout) { ret(c, gx2::display::timeout_ms); }
 HLE(gx2, GX2GetSystemDRCMode) { ret(c, 1); } // One active GamePad (854 x 480).
 HLE(gx2, GX2GetLastSubmittedTimeStamp) { ret64(c, gx2::display::submitted.load(std::memory_order_acquire)); }
-HLE(gx2, GX2GetRetiredTimeStamp) { ret64(c, gx2::display::retired()); }
+HLE(gx2, GX2GetRetiredTimeStamp) {
+    const auto retired = gx2::display::retired();
+    gx2::events::drain_stamps(c);
+    ret64(c, retired);
+}
 HLE(gx2, GX2WaitTimeStamp) {
     const uint64_t stamp = arg64(c, 3);
+    struct Poll {
+        Cpu* cpu;
+        ~Poll() noexcept(false) {
+            if (!std::uncaught_exceptions()) gx2::events::drain_stamps(cpu);
+        }
+    } poll{c};
     if (gx2::display::retired() >= stamp) { ret(c, 1); return; }
     BlockingScope b;
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(gx2::display::timeout_ms);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(gx2::display::wait_budget_ms());
     while (gx2::display::retired() < stamp) {
+        if (gx2::display::stop_waiting()) { ret(c, 0); return; }
         if (std::chrono::steady_clock::now() >= deadline) {
+            gx2::display::misc[0] = 1;
             LOG("[gx2] GPU timeout waiting for stamp %llu", (unsigned long long)stamp);
             ret(c, 0);
             return;
@@ -1981,6 +2135,9 @@ HLE(gx2, GX2SetDRCGamma) {
 }
 #endif
 HLE(gx2, GX2WaitForVsync) {
+#ifdef NEXO_GENERIC
+    gx2::events::Poll poll{c, true};
+#endif
     if(uncapped_benchmark()) {
         BlockingScope b;
         // The queue fence follows earlier swaps, whose presentation path waits
@@ -2057,25 +2214,49 @@ HLE(gx2, GX2WaitForVsync) {
 // the renderer presents whatever was copied to the TV target.
 // (buffer, size, mode, surfaceFormat, bufferingMode): an sRGB format means scan-out applies the encoding
 HLE(gx2, GX2SetTVBuffer) {
+#ifdef NEXO_GENERIC
+    gx2::scan::set(c, false);
+#endif
     // mode: GX2TVRenderMode (1/2 = 480p, 3 = 720p, 5 = 1080p)
     LOG("[gx2] TV buffer format %X, mode %u", arg(c, 3), arg(c, 2));
     render::set_tv_format(arg(c, 3), true);
 }
-HLE(gx2, GX2SetDRCBuffer) { render::set_tv_format(arg(c, 3), false); }
+HLE(gx2, GX2SetDRCBuffer) {
+#ifdef NEXO_GENERIC
+    gx2::scan::set(c, true);
+#endif
+    render::set_tv_format(arg(c, 3), false);
+}
 HLE(gx2, GX2SetTVScale) {}
 HLE(gx2, GX2SetDRCScale) {}
-HLE(gx2, GX2SetTVEnable) {}
-HLE(gx2, GX2SetDRCEnable) {}
+HLE(gx2, GX2SetTVEnable) {
+#ifdef NEXO_GENERIC
+    gx2::display::tv_enabled = arg(c,0) != 0;
+#endif
+}
+HLE(gx2, GX2SetDRCEnable) {
+#ifdef NEXO_GENERIC
+    gx2::display::drc_enabled = arg(c,0) != 0;
+#endif
+}
 HLE(gx2, GX2CalcTVSize) {
+#ifdef NEXO_GENERIC
+    gx2::scan::calculate(c, false);
+#else
     // (mode, format, bufferingMode, uint32* size, bool* scaleNeeded)
     uint32 mode = arg(c, 0), buffers = std::max<uint32>(arg(c, 2), 1);
     uint32 w = mode >= 5 ? 1920 : mode <= 2 ? 854 : 1280, h = mode >= 5 ? 1080 : mode <= 2 ? 480 : 720;
     st32(arg(c, 3), w * h * 4 * buffers);
     st32(arg(c, 4), 0);
+#endif
 }
 HLE(gx2, GX2CalcDRCSize) {
+#ifdef NEXO_GENERIC
+    gx2::scan::calculate(c, true);
+#else
     st32(arg(c, 3), 854 * 480 * 4 * std::max<uint32>(arg(c, 2), 1));
     st32(arg(c, 4), 0);
+#endif
 }
 
 // ---------------------------------------------------------------- misc queries
@@ -2083,6 +2264,9 @@ HLE(gx2, GX2GetLastFrame) {
     // Both TV (1) and DRC (4) are queried. Mario checks the result before
     // consuming the output, so never report an uninitialised texture as valid.
     const uint32 device = arg(c, 0), out = arg(c, 1);
+#ifdef NEXO_GENERIC
+    if ((out & 3) || !gx2::resources::guest_range(out, sizeof(GX2::GX2Texture))) { ret(c, 0); return; }
+#endif
     if ((device != 1 && device != 4) || !out || recording_display_list()) { ret(c, 0); return; }
     {
         BlockingScope b;

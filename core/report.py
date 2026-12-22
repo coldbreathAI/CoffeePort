@@ -537,6 +537,10 @@ def render(data: dict, project: Path | None = None) -> str:
                 escape(proof["backend"]),
                 _number(proof["compared_registers"]),
             )
+    if ready:
+        from .build_review import describe
+
+        translation += describe(data.get("port"), "es")
     if ready and (shader := shader_summary(data.get("port"))):
         gfd, pixel, vertex = shader
         figures = _metrics(

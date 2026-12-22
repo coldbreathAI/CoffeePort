@@ -25,11 +25,18 @@
 // GamePad d^2, the game's own crossfade (its middle is ~0.52 of full level, as on the hardware).
 // WWHD_AUDIO_OUTPUT=auto (default) | tv | gamepad overrides it (debug).
 #pragma once
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 namespace audio {
+
+// The guest GamePad slider only scales the DRC. No change to system volume.
+inline std::atomic<uint8_t> vpad_level{255};
+inline uint16_t drc_volume(uint16_t master) {
+    return uint16_t((uint32_t(master)*vpad_level.load(std::memory_order_relaxed)+127)/255);
+}
 
 // Test all channels and buses, including pending ramps, before advancing any mix.
 template<class Mix, std::size_t Channels, std::size_t Buses>

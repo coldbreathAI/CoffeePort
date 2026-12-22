@@ -4,6 +4,63 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+#include "guest_addr.h"
+#include "nexo_pad.h"
+#include "hle/coreinit_generic_range.inc"
+#include "hle/save_root.h"
+#include <cstring>
+
+namespace {
+std::atomic<int16_t> platform_angle{0};
+void set_platform_tilt(float stick) {
+    const auto angle = std::lround(std::clamp(stick,-1.f,1.f) * 16384.f);
+    platform_angle.store(int16_t(angle), std::memory_order_relaxed);
+}
+// NSMBU-Recomp d35573d (MPL-2.0), hle/pad_players.h and
+// recomp/builds/nsmbu_nslu_eu.json. The current translation uses the actual
+// European RPX offsets, so the USA MainGame pointer maps to this build once.
+static void apply_owner(bool gamepad) {
+    const uint32_t main = ld32(0x101F59C4u);
+    if ((main & 3u) || main < mem::kMem2Start || main >= mem::kMem2End - 0x14u) return;
+    // Doors and world-map transitions may drop the host GamePad ownership bit.
+    const auto flag = ld8(main + 0x14);
+    if (flag <= 1 && flag != unsigned(gamepad)) st8(main + 0x14, uint8_t(gamepad));
+}
+static void apply_motion(uint32_t st,float x,float y) {
+    set_platform_tilt(x);
+    const nexo_pad::Tilt m(x,y);
+    stf32(st + 0x1C, m.ax);
+    stf32(st + 0x20, m.ay);
+    stf32(st + 0x24, m.az);
+    stf32(st + 0x28, 1.0f);
+    const float xy = std::hypot(m.ax, m.ay);
+    if (xy > .1f) { stf32(st + 0x30, m.ax / xy); stf32(st + 0x34, m.ay / xy); }
+    stf32(st + 0x44, m.pitch);
+    stf32(st + 0x48, m.roll);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) stf32(st + 0x6C + i * 12 + j * 4, m.basis[i][j]);
+}
+struct InstallProfile {
+    InstallProfile() {
+        if (std::strcmp(g_guest_build_rpx_sha256,
+            "1faa7ce3e07de9376a0495f95f32331c910282397e3eb7551bf714a6aba2a285")) return;
+        hle_fs::bundled_aoc = "/content/RDashRes";
+        hle_fs::separate_persistent_id = true;
+        nexo_pad::ownership = apply_owner;
+        nexo_pad::sample_motion = apply_motion;
+    }
+} install_profile;
+}
+// 0250ECAC in the reference maps to 0250EF20 in this EU combo RPX. The first
+// load at 0250EF24 consumes the signed platform angle at offset 0x130.
+extern "C" void f_0250EF20_orig(Cpu* c);
+extern "C" void f_0250EF20(Cpu* c) {
+    static const bool combo = !std::strcmp(g_guest_build_rpx_sha256,
+        "1faa7ce3e07de9376a0495f95f32331c910282397e3eb7551bf714a6aba2a285");
+    if (combo && cafe_sync::mapped(c->r[3],0x132) && !input::pro_controller())
+        st16(c->r[3] + 0x130, uint16_t(platform_angle.load(std::memory_order_relaxed)));
+    f_0250EF20_orig(c);
+}
 
 extern "C" void f_02B3BE30_orig(Cpu* c);
 
@@ -84,7 +141,7 @@ extern "C" void f_024D76FC(Cpu* c) {
     f_024D76FC_orig(c);
 }
 
-extern "C" void f_029EB5C8(Cpu*) { LOG("[coffeeport] visor de avisos del sistema no disponible"); }
+extern "C" void f_029EB5C8(Cpu*) { LOG("[coffeeport] system notices unavailable"); }
 extern "C" void f_024E27C4_orig(Cpu*);
 extern "C" void f_024E27C4(Cpu* c){
     for(int r=4;r<=10;r++) if(c->r[r]<0x10000) c->r[r]=0;

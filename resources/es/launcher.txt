@@ -1,12 +1,12 @@
-CoffeePort Launcher 1.3.1   /   Switch 2
-Perfiles avanzados con CoffeePort 0.4.24 para Windows
+CoffeePort Launcher 1.4.1   /   Switch 2
+Perfiles avanzados con CoffeePort 0.4.32 para Windows
 
 INSTALACIÓN
 Copia la carpeta switch del ZIP a la raíz de la microSD.
 CoffeePort se instala en switch/CoffeePort/CoffeePort.nro. El launcher
 incluye una carpeta games vacía y la vuelve a crear si falta.
 
-Para añadir juegos usa el ZIP completo que genera CoffeePort 0.4.24 para PC.
+Para añadir juegos usa el ZIP completo que genera CoffeePort 0.4.32 para PC.
 Combina su carpeta switch con la de la microSD. Si copias el port a mano,
 mantén su carpeta completa y el nombre que le dio el programa.
 
@@ -29,25 +29,39 @@ El launcher no cambia el nombre de ninguna carpeta.
 ACTUALIZAR UN PORT ANTERIOR
 Los ejecutables de versiones anteriores utilizaban otra ruta. Para
 conservar las partidas, guarda una copia de la carpeta completa del port.
-Genera su actualización en CoffeePort 0.4.24 para PC. Mueve la carpeta
+Genera su actualización en CoffeePort 0.4.32 para PC. Mueve la carpeta
 anterior entera a switch/CoffeePort/games/. Cámbiale el nombre para que
 coincida con el de la carpeta del ZIP nuevo. Después aplica la actualización.
 Conserva game, save, logs y las cachés. Arranca el nuevo ejecutable y guarda
 el ejecutable antiguo con la copia de respaldo, fuera de la biblioteca.
 El launcher nunca mueve tus juegos ni borra tus partidas.
 
-Abre CoffeePort desde homebrew. Con el botón menos cambias el idioma.
-Arriba y abajo eligen juego. A inicia el juego y X abre el editor del perfil.
-Con L y R eliges qué perfil editar antes de pulsar X. Cada juego lee el perfil
-de portátil o base según el modo físico de la consola al iniciar. Si cambias de
-modo durante la partida, el otro perfil se aplicará en el siguiente arranque.
+Usa la cruceta o la palanca izquierda para seleccionar un canal. L y R
+cambian de página. Cada página contiene hasta doce canales. Pulsa L3
+(palanca izquierda) para alternar el tema claro y oscuro. El botón menos
+cambia el idioma. El launcher guarda las dos preferencias en menu.ini
+junto a CoffeePort.nro. R3 actualiza la biblioteca. B o el botón más salen.
 
-ZL y ZR cambian de pestaña. Dentro del editor, la cruceta arriba y abajo
-selecciona la opción, e izquierda y derecha cambian su valor. A guarda todo
-el perfil y B cancela. Para restaurar los valores iniciales, pulsa X, Y y A.
-Con el botón más sales del launcher. El arranque directo depende de que
-homebrew permita NextLoad. Si no está disponible, abre el juego desde
-homebrew. El motor seguirá leyendo los ajustes guardados.
+A inicia el juego y X abre sus opciones o los detalles de instalación.
+Dentro del editor, L y R eligen entre el perfil portátil y el de base.
+Con ZL y ZR cambias de pestaña y consultas el informe de la última sesión.
+Arriba y abajo eligen una opción e izquierda y derecha cambian su valor.
+A guarda el perfil, B cancela e Y restaura los valores iniciales.
+Cada juego usa el perfil que corresponde al modo físico al arrancar.
+Si NextLoad no está disponible, abre el juego desde homebrew.
+
+VOLVER A LA BIBLIOTECA
+Guarda la partida y espera a que desaparezca el indicador de guardado.
+Mantén pulsados L, R, Más y Menos a la vez en un mismo mando durante tres
+segundos. Suelta antes para cancelar. El launcher se abre con el mismo
+juego seleccionado. Si la microSD sigue ocupada, suelta los botones e
+inténtalo de nuevo cuando termine el guardado. El atajo cierra el juego
+sin guardar el progreso pendiente.
+
+El atajo se indica en los ports compatibles iniciados aquí con NextLoad.
+Mantén el launcher en switch/CoffeePort/CoffeePort.nro y actualiza los
+ports anteriores con CoffeePort 0.4.32 para Windows. Si inicias el juego
+desde el menú de homebrew se conservan los controles originales.
 
 INICIO
 - Precarga máxima. Desde Inicio > Carga, pulsa X, derecha desde Equilibrada

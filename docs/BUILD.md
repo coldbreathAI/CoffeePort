@@ -81,6 +81,14 @@ To assemble a portable toolchain, first stage both runtime kits and the notices 
 
 Use `--output` to build a separate candidate. The verification command above checks the default `local/portable/` kit.
 
+The development build uses desktop 0.4.35 and runtime 0.4.34. The profile
+extends the shared runtime and must reference its exact manifest.
+
+| Runtime | Manifest SHA-256 |
+| --- | --- |
+| Shared | `b4edc275b4a30544eda5f548203c6776aafe3215e8c8ec8c1aa6709bde5d38c4` |
+| EU profile | `118e57d3ad59dc2ee87e5fe6fff6fa0c84514a88c92781e1e6aa8f6ea20546ab` |
+
 ## Verify and package
 
 Windows setup uses the .NET Framework x64 C# compiler, targets .NET Framework 4.8 and packages the desktop with PyInstaller. With the release inputs in place:

@@ -84,6 +84,64 @@ class ShaderNative(unittest.TestCase):
                 (folder / "coffee.wdk").stat().st_size, info["native_bytes"]
             )
 
+    @unittest.skipUnless(os.name == "nt", "Portable Windows worker")
+    def test_retry_failed_batch(self):
+        original = sn.subprocess.Popen
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(sn.subprocess, "Popen") as run,
+        ):
+            failed = run.return_value.__enter__.return_value
+            failed.poll.return_value = failed.returncode = 1
+
+            def worker(*args, **kwargs):
+                return (
+                    run.return_value
+                    if run.call_count == 1
+                    else original(*args, **kwargs)
+                )
+
+            run.side_effect = worker
+            stats = {}
+            blob, n = sn.compile_seed(
+                SEED, Path(d), lambda: None, lambda msg: None, stats=stats
+            )
+            self.assertEqual((run.call_count, n, stats), (3, 2, {"recovered": 2}))
+            self.assertEqual(len(list(sn.checked(blob, next(sn.batches(SEED))[1]))), 2)
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+    def test_three_failed_primary_batches_still_retry(self):
+        from unittest.mock import MagicMock
+
+        seed = b"WGS1" + b"".join(
+            source(False, f"void main() {{ /* {i} */ }}") for i in range(384)
+        )
+        sizes = []
+
+        def run(*args, cwd, **kwargs):
+            proc = MagicMock()
+            proc.__enter__.return_value = proc
+            n = len(next(sn.batches((cwd / "input.wgs").read_bytes()))[1])
+            sizes.append(n)
+            proc.returncode = proc.poll.return_value = int(n > 64)
+            if n <= 64:
+                (cwd / "output.wdk").write_bytes(sn.HEADER)
+            return proc
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(sn.subprocess, "Popen", side_effect=run),
+            patch.object(
+                sn, "checked", side_effect=lambda data, keys: (b"data" for _ in keys)
+            ),
+        ):
+            stats = {}
+            _, n = sn.compile_seed(
+                seed, Path(d), lambda: None, lambda msg: None, stats=stats
+            )
+            self.assertEqual((n, stats["recovered"]), (384, 384))
+            self.assertEqual(sizes, [128] * 3 + [64] * 6)
+
     def test_fallback_and_bounds(self):
         for bad in (
             b"WGS1\1",
@@ -141,7 +199,10 @@ class ShaderNative(unittest.TestCase):
         ):
             info = dict(old, native=n, native_bytes=size)
             self.assertIsNone(report.native_count({"shader_sources": info}))
-        for lang, text in (("en", "12 compiled on PC"), ("es", ES["twelve_compiled_on_pc"])):
+        for lang, text in (
+            ("en", "12 compiled on PC"),
+            ("es", ES["twelve_compiled_on_pc"]),
+        ):
             out = presentation.short_progress("Shaders · PC 20/20 · DKSH 12", lang)
             self.assertIn(text, out)
             self.assertIn("20/20", out)

@@ -70,6 +70,7 @@ void image_free_now(const ImageAlloc& a);    // memory no frame the GPU has not 
 // chunk can be made: every texture the frames in flight do not use
 bool image_heap_pressure(uint32_t bytes, uint64_t minIdle = 0);
 bool code_load(DkShader& shader, const void* dksh, uint32_t size, const char* name);
+bool code_load_rectangle(DkShader& shader, const void* dksh, uint32_t size);
 // shader code was copied to code memory since the last shader cache invalidate (code_load sets it; draw.cpp
 // invalidates the shader caches before its next draw: deko3d only does it at dkQueueFlush)
 extern bool g_shaderCodeLoaded;

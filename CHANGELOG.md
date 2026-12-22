@@ -2,6 +2,15 @@
 
 [Project](README.md) · [Compatibility reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md)
 
+## Unreleased · Desktop 0.4.35 and Launcher 1.4.1
+
+- Desktop can move projects out of the library, restore them or start a fresh build. The launcher adds a channel grid, light and dark themes and a [return shortcut](docs/START.md#returning-to-the-library).
+- The compiler checks imports for both profiles against one shared runtime. Build reports separate missing functions from limited services.
+- Runtime 0.4.34 fixes texture and depth views, refreshes feedback copies after writes and supports instanced vertex exports. Two [hardware checks](docs/COMPATIBILITY.md#tested-games) remain open.
+- Exiting workers release recursive locks. Known import pointers can resume a live context on the same thread. Guest settings preserve the requested field width.
+- The mixer drops stale audio when effect callbacks change. Moved compression records retain their allocations and dictionary headers follow SDK 9.20.
+- Local sessions track the current player's activity and keyboard state. The runtime keeps online features disconnected. See [service limits](docs/COMPATIBILITY.md#in-game-compression-and-service-limits).
+
 ## [Desktop 0.4.24 and Launcher 1.3.1](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.24) · 21 December 2026
 
 - Windows setup now accepts a custom installation folder. Each copy can be repaired or removed independently. The application files are unchanged.

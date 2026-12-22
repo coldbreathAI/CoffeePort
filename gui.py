@@ -11,11 +11,14 @@ from PySide6.QtCore import QEvent, QSize, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QListWidget,
     QMainWindow,
     QMenu,
     QMessageBox,
@@ -29,7 +32,16 @@ from PySide6.QtWidgets import (
 import coffee_home
 import coffee_theme as theme
 from coffee_views import Action, Appearance, BuildPanel, Header, ProjectList
-from core import delivery, knowledge, memory, pipeline, portable, report, review
+from core import (
+    delivery,
+    knowledge,
+    memory,
+    pipeline,
+    portable,
+    project_bin,
+    report,
+    review,
+)
 from core.build import read, store
 from core.catalog import INPUT_PATTERNS, grouped_selection
 from core.edition import CONFIG, VERSION
@@ -209,7 +221,12 @@ class Worker(QThread):
     def run(self):
         try:
             with port_identity(self.author, self.version, self.lang):
-                self.run_batch()
+                if self.destination and self.output.is_dir():
+                    # Keep project removal locked until export has finished too.
+                    with project_bin.building(self.output):
+                        self.run_batch()
+                else:
+                    self.run_batch()
         except InterruptedError:
             self.stop.set()
         except Exception as exc:  # noqa: BLE001 - catch preflight and batch errors
@@ -609,8 +626,179 @@ class Studio(QMainWindow):
                 lambda: self.rebuild(p, d),
             )
         m.addSeparator()
+        m.addAction(
+            t("Delete project…", spanish("desktop", "delete_project")),
+            lambda: self.delete_project(p, d),
+        )
+        m.addSeparator()
         self.extra_actions(m)
         self.show_menu(m, widget, position)
+
+    def delete_project(self, p, d):
+        if self.worker:
+            return
+        t = self.t
+        confirm = QMessageBox(self)
+        confirm.setWindowTitle(t("Delete project", spanish("desktop", "delete_title")))
+        confirm.setIcon(QMessageBox.Warning)
+        confirm.setTextFormat(Qt.PlainText)
+        title = " ".join(d["title"].split())
+        if len(title) > 85:
+            title = title[:84] + "…"
+        confirm.setText(
+            t(f"Delete “{title}”?", spanish("desktop", "delete_prompt", title))
+        )
+        confirm.setInformativeText(
+            p.name
+            + "\n\n"
+            + t(
+                "Only this revision moves to Library → Deleted projects. You can restore it there. "
+                "The game, exported ZIPs and saves stay in place. This does not free disk space.",
+                spanish("desktop", "delete_explanation"),
+            )
+        )
+        if d["kind"] == "base":
+            confirm.setCheckBox(
+                QCheckBox(
+                    t(
+                        "Start a fresh build after removal",
+                        spanish("desktop", "start_fresh"),
+                    ),
+                    confirm,
+                )
+            )
+        delete = confirm.addButton(
+            t("Delete project", spanish("desktop", "delete_title")),
+            QMessageBox.DestructiveRole,
+        )
+        cancel = confirm.addButton(
+            t("Cancel", spanish("desktop", "cancel")), QMessageBox.RejectRole
+        )
+        confirm.setDefaultButton(cancel)
+        confirm.setEscapeButton(cancel)
+        confirm.exec()
+        fresh = confirm.checkBox() is not None and confirm.checkBox().isChecked()
+        accepted = confirm.clickedButton() is delete
+        confirm.deleteLater()
+        if accepted and self.move_project(p, d, restore=False) and fresh:
+            # The normal rebuild flow uses a unique revision, even if a sibling
+            # project has the same title and executable.
+            self.rebuild(p, d)
+
+    def move_project(self, p, d, *, restore):
+        if self.worker:
+            return False
+        t = self.t
+        try:
+            move = project_bin.restore if restore else project_bin.remove
+            move(self.output, p, d)
+        except project_bin.Busy:
+            self.warn(
+                t(
+                    "This workspace has an unfinished task. Finish or cancel it before moving the project.",
+                    spanish("desktop", "project_busy"),
+                )
+            )
+            return False
+        except project_bin.Conflict:
+            self.warn(
+                t(
+                    "A project already uses this folder. Nothing was replaced. "
+                    "You can open the deleted project's files or move the active revision first.",
+                    spanish("desktop", "restore_conflict"),
+                )
+            )
+            return False
+        except project_bin.IndexFailure:
+            self.warn(
+                t(
+                    "The project moved, but CoffeePort could not refresh the workspace index. "
+                    "The library will still show the current projects.",
+                    spanish("desktop", "project_index_error"),
+                )
+            )
+        except (OSError, ValueError, RecursionError):
+            self.warn(
+                t(
+                    "CoffeePort could not safely move this project. Check for changed files, links "
+                    "or open folders, then reopen the library.",
+                    spanish("desktop", "project_move_error"),
+                )
+            )
+            return False
+        self.selected = None
+        self.active_record = None
+        self.results = [r for r in self.results if r.get("path") != p / "Informe.html"]
+        self.navigate("library")
+        return True
+
+    def deleted_projects(self):
+        if self.worker:
+            return
+        t = self.t
+        items = list(project_bin.deleted(self.output))
+        if not items:
+            self.navigate("library")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(
+            t("Deleted projects", spanish("desktop", "deleted_projects"))
+        )
+        dialog.resize(600, 350)
+        area = box(dialog, True, 18)
+        label(
+            area,
+            t(
+                "Restore a revision to the library or open its saved files.",
+                spanish("desktop", "restore_explanation"),
+            ),
+            "desc",
+            True,
+        )
+        listing = QListWidget(dialog)
+        listing.setAccessibleName(dialog.windowTitle())
+        for _, meta, when, name in items:
+            title = " ".join(meta["title"].split())
+            listing.addItem(f"{title}  ·  {when:%Y-%m-%d %H:%M:%S}\n{name}")
+        listing.setCurrentRow(0)
+        area.addWidget(listing, 1)
+        row = part(area)
+
+        def open_saved():
+            index = listing.currentRow()
+            if index < 0:
+                return
+            try:
+                self.visit(project_bin.checked_folder(self.output, *items[index][:2]))
+            except (OSError, ValueError, RecursionError):
+                self.warn(
+                    t(
+                        "This file is unavailable. Check your workspace.",
+                        spanish("desktop", "file_unavailable"),
+                    )
+                )
+
+        button(
+            row,
+            t("Open files", spanish("desktop", "open_files")),
+            open_saved,
+            "folder",
+            "link",
+        )
+        row.addStretch()
+        button(row, t("Cancel", spanish("desktop", "cancel")), dialog.reject)
+        button(
+            row,
+            t("Restore", spanish("desktop", "restore_project")),
+            dialog.accept,
+            "",
+            "primary",
+        )
+        accepted = dialog.exec() == QDialog.Accepted
+        index = listing.currentRow()
+        dialog.deleteLater()
+        if accepted and index >= 0:
+            self.move_project(*items[index][:2], restore=True)
 
     def show_project(self, p, d):
         if self.worker:
@@ -715,6 +903,14 @@ class Studio(QMainWindow):
         label(titles, title, "title")
         if self.page == "home":
             label(titles, "Wii U   →   Nintendo Switch 2", "trail")
+        if self.page == "library" and next(project_bin.deleted(self.output), None):
+            bar.addWidget(
+                Action(
+                    t("Deleted projects", spanish("desktop", "deleted_projects")),
+                    self.deleted_projects,
+                    kind="link",
+                )
+            )
         self.language = Action(
             "", self.language_menu, "globe", "round", t("Language", spanish("desktop", "language"))
         )
@@ -756,6 +952,11 @@ class Studio(QMainWindow):
                     a.setChecked(self.section == k)
                     row.addWidget(a)
                 row.addStretch()
+                row.addWidget(Action(
+                    t("Delete project…", spanish("desktop", "delete_project")),
+                    lambda: self.delete_project(p, d),
+                    kind="link",
+                ))
                 if self.section == "build":
                     self.game_card(self.area, p, d)
                 elif self.section == "history":
@@ -973,9 +1174,13 @@ class Studio(QMainWindow):
             return
         metric = zip_step(s)
         previous = zip_step(self.last_message) if metric else None
+        compiling = s.startswith("ARM64 · ")
+        same_minute = compiling and re.sub(r":\d\d\b", "", s) == re.sub(
+            r":\d\d\b", "", self.last_message
+        )
         self.last_message = s
         # Refresh the live counter smoothly. Only log milestones, not every tick.
-        if (
+        if not same_minute and (
             not metric
             or not previous
             or metric[0] != previous[0]
@@ -983,6 +1188,15 @@ class Studio(QMainWindow):
         ):
             self.console.appendPlainText(s)
         if self.worker.stop.is_set():
+            if compiling:
+                self.step.setText(
+                    self.t(
+                        "Stopping after the current file…",
+                        spanish("desktop", "stopping_after_file"),
+                    )
+                    + "\n"
+                    + s
+                )
             return
         self.step.setText(s)
         if metric:
@@ -1179,6 +1393,10 @@ class Studio(QMainWindow):
                     "folder",
                     "link",
                 )
+            from core.build_review import describe
+
+            if checks := describe(d["port"], self.lang, brief=True):
+                label(card, checks, "desc", True)
             label(card, package_note(self.lang), "item", True)
             label(
                 card,

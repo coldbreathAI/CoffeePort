@@ -8,16 +8,14 @@
 namespace gfx::render_mips {
 template<class Desc, class Surfaces>
 auto game_level(const Desc& d, uint32_t level, Surfaces& surfaces) -> typename Surfaces::mapped_type::element_type* {
-    uint32_t address = d.mipAddr;
-    if (!address || !level) return nullptr;
-    if (level > 1) {
-        uint32_t size = 0;
-        sint32 sub = 0;
-        LatteAddrLib::CalculateMipAndSliceAddr(d.addr, d.mipAddr, (Latte::E_GX2SURFFMT)d.format,
-            d.width, d.height, d.slices, (Latte::E_DIM)d.dim, (Latte::E_HWTILEMODE)d.tileMode,
-            d.swizzle, 0, level, 0, &address, &size, &sub);
-    }
-    if (Latte::TM_IsMacroTiled((Latte::E_HWTILEMODE)d.tileMode)) address &= ~0x700u;
+    if (!d.mipAddr || !level || level > 15) return nullptr;
+    // The address library removes the bank/pipe bits only when level 1
+    // is itself macro-tiled. For small mips those bits are real offsets.
+    uint32_t address = 0, size = 0;
+    sint32 sub = 0;
+    LatteAddrLib::CalculateMipAndSliceAddr(d.addr, d.mipAddr, (Latte::E_GX2SURFFMT)d.format,
+        d.width, d.height, d.slices, (Latte::E_DIM)d.dim, (Latte::E_HWTILEMODE)d.tileMode,
+        d.swizzle, 0, level, 0, &address, &size, &sub);
     typename Surfaces::mapped_type::element_type* best = nullptr;
     auto range = surfaces.equal_range(address);
     for (auto it = range.first; it != range.second; ++it) {

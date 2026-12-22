@@ -1,5 +1,6 @@
 #pragma once
 #ifdef NEXO_GENERIC
+#include "generic_display.h"
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -90,14 +91,14 @@ class Queue {
     }
 
     template <class Ready>
-    bool wait(std::unique_lock<std::mutex>& lock, uint32_t timeout_ms, Ready ready) {
+    bool wait(std::unique_lock<std::mutex>& lock, uint32_t timeout_ms, Ready ready, bool gpu = false) {
         using namespace std::chrono;
         const auto deadline = steady_clock::now() + milliseconds(timeout_ms);
         for (;;) {
             drain();
             if (ready()) return true;
             const auto now = steady_clock::now();
-            if (now >= deadline) return false;
+            if (now >= deadline || (gpu && display::stop_waiting())) return false;
             // A direct CPU memory write won't notify this condition variable.
             changed.wait_until(lock, std::min(deadline, now + milliseconds(1)));
         }
@@ -130,7 +131,7 @@ public:
     }
     bool gpu_wait(uint32_t addr, uint32_t timeout_ms) {
         std::unique_lock<std::mutex> lock(mutex);
-        return wait(lock, timeout_ms, [&] { return take(addr); });
+        return wait(lock, timeout_ms, [&] { return take(addr); }, true);
     }
     void gpu_signal(uint32_t addr) {
         std::lock_guard<std::mutex> lock(mutex);

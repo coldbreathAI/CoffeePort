@@ -14,10 +14,13 @@
 #include "../runtime.h"
 #ifdef NEXO_GENERIC
 #include <unordered_set>
+#include <algorithm>
+#include "coreinit_generic_range.inc"
 #include "recomp_table.h"
 #include "../automatic.h"
 #include <cstdio>
 extern "C" const unsigned long long nexo_title_id;
+extern "C" const unsigned nexo_code_end;
 HLE(coreinit,OSGetTitleID) { ret64(c,nexo_title_id); }
 #endif
 
@@ -60,14 +63,58 @@ struct GuestArgs {
     }
 };
 
+static std::string print_string(uint32_t address) {
+#ifdef NEXO_GENERIC
+    std::string text;
+    for (uint32_t n = 0; n < 65535 && cafe_sync::mapped(address + n, 1); ++n) {
+        char ch = char(ld8(address + n));
+        if (!ch) break;
+        text.push_back(ch);
+    }
+    return text;
+#else
+    return mem::read_cstr(address);
+#endif
+}
+
 std::string guest_format(const std::string& fmt, GuestArgs& a) {
     std::string out;
-    char buf[512];
-    for (size_t i = 0; i < fmt.size(); i++) {
+    auto append = [&](const std::string& format, auto value) {
+        char buf[512];
+        const int n = snprintf(buf, sizeof buf, format.c_str(), value);
+        if (n <= 0) return;
+        if (size_t(n) < sizeof buf) out.append(buf, size_t(n));
+        else {
+            std::string large(size_t(n), 0);
+            snprintf(large.data(), large.size() + 1, format.c_str(), value);
+            out += large;
+        }
+    };
+    for (size_t i = 0; i < fmt.size() && out.size() < 0x100000; i++) {
         if (fmt[i] != '%') { out += fmt[i]; continue; }
         size_t j = i + 1;
         std::string spec = "%";
-        while (j < fmt.size() && strchr("-+ #0123456789.*", fmt[j])) spec += fmt[j++];
+        // Consume guest width/precision arguments here. A host printf
+        // call below always receives exactly one conversion argument.
+        while (j < fmt.size() && strchr("-+ #0", fmt[j])) spec += fmt[j++];
+        for (int field = 0; field < 2; ++field) {
+            if (field && (j == fmt.size() || fmt[j] != '.')) break;
+            if (field) ++j;
+            int width = 0;
+            if (j < fmt.size() && fmt[j] == '*') {
+                ++j;
+                width = int32_t(a.next_u32());
+                if (field && width < 0) break;
+                if (width < 0) { spec += '-'; width = width < -65535 ? 65535 : -width; }
+            } else {
+                while (j < fmt.size() && fmt[j] >= '0' && fmt[j] <= '9') {
+                    if (width < 65535) width = width * 10 + fmt[j] - '0';
+                    ++j;
+                }
+            }
+            if (field) spec += '.';
+            if (width || field) spec += std::to_string(width > 65535 ? 65535 : width);
+        }
         int lcount = 0;
         while (j < fmt.size() && strchr("hlLqjzt", fmt[j])) { if (fmt[j] == 'l' || fmt[j] == 'q' || fmt[j] == 'L') lcount++; j++; }
         if (j >= fmt.size()) break;
@@ -76,21 +123,21 @@ std::string guest_format(const std::string& fmt, GuestArgs& a) {
         switch (conv) {
         case '%': out += '%'; break;
         case 'd': case 'i': case 'u': case 'x': case 'X': case 'o': case 'c':
-            if (lcount >= 2) snprintf(buf, sizeof buf, (spec + "ll" + conv).c_str(), (long long)a.next_u64());
-            else if (conv == 'd' || conv == 'i') snprintf(buf, sizeof buf, (spec + conv).c_str(), (int)a.next_u32());
-            else snprintf(buf, sizeof buf, (spec + conv).c_str(), a.next_u32());
-            out += buf;
+            if (conv == 'c') append(spec + conv, int(a.next_u32()));
+            else if (conv == 'd' || conv == 'i') {
+                if (lcount >= 2) append(spec + "ll" + conv, (long long)a.next_u64());
+                else append(spec + conv, int(a.next_u32()));
+            } else if (lcount >= 2) append(spec + "ll" + conv, (unsigned long long)a.next_u64());
+            else append(spec + conv, a.next_u32());
             break;
-        case 'p': snprintf(buf, sizeof buf, "0x%08X", a.next_u32()); out += buf; break;
+        case 'p': append("0x%08X", a.next_u32()); break;
         case 'f': case 'F': case 'e': case 'E': case 'g': case 'G':
-            snprintf(buf, sizeof buf, (spec + conv).c_str(), a.next_f64());
-            out += buf;
+            append(spec + conv, a.next_f64());
             break;
         case 's': {
             uint32_t p = a.next_u32();
-            std::string s = p ? mem::read_cstr(p) : "(null)";
-            snprintf(buf, sizeof buf, (spec + "s").c_str(), s.c_str());
-            out += buf;
+            std::string s = p ? print_string(p) : "(null)";
+            append(spec + "s", s.c_str());
             break;
         }
         default: out += spec + conv; break;
@@ -161,6 +208,9 @@ HLE(coreinit, OSConsoleWrite) {
 }
 
 
+#ifdef NEXO_GENERIC
+#include "coreinit_reports.inc"
+#endif
 HLE(coreinit, OSPanic) {
     GuestArgs a;
     a.c = c;
@@ -169,13 +219,23 @@ HLE(coreinit, OSPanic) {
     std::string msg = guest_format(mem::read_cstr(arg(c, 2)), a);
     LOG("[game] OSPanic lr=%08X sp=%08X", c->lr, c->r[1]);
     log_flush();
-    fatal("OSPanic at %s:%d: %s", mem::read_cstr(arg(c, 0)).c_str(), arg(c, 1), msg.c_str());
+    const auto file = mem::read_cstr(arg(c, 0));
+    const auto line = arg(c, 1);
+#ifdef NEXO_GENERIC
+    cafe_reports::panic(c);
+#endif
+    fatal("OSPanic at %s:%d: %s", file.c_str(), line, msg.c_str());
 }
 
 // ---------------------------------------------------------------- OSDynLoad
 static std::mutex g_dyn_mutex;
 static std::unordered_map<uint32_t, std::string> g_dyn_modules;
 static std::unordered_map<std::string, uint32_t> g_dyn_exports;
+#ifdef NEXO_GENERIC
+static std::unordered_map<uint32_t, uint32_t> g_dyn_refs;
+static uint32_t g_dyn_alloc_fn, g_dyn_free_fn;
+#include "coreinit_notifications.inc"
+#endif
 
 #ifdef NEXO_GENERIC
 // Called only under g_dyn_mutex. A lookup is not evidence of a call. Keep
@@ -205,7 +265,8 @@ static void record_lookup(const std::string& key, const std::string& lib, bool d
 HLE(coreinit, OSDynLoad_Acquire) {
 #ifdef NEXO_GENERIC
     if(!arg(c,0)){ret(c,0xBAD1000Fu);return;}
-    if(!arg(c,1)){ret(c,0xBAD10011u);return;}
+    if(!cafe_sync::mapped(arg(c,1),4)){ret(c,0xBAD10011u);return;}
+    std::vector<cafe_notifications::Listener> listeners;
 #endif
     std::string name = mem::read_cstr(arg(c, 0));
 #ifdef NEXO_GENERIC
@@ -220,14 +281,46 @@ HLE(coreinit, OSDynLoad_Acquire) {
     {
         std::lock_guard<std::mutex> lk(g_dyn_mutex);
         g_dyn_modules[h] = name;
+#ifdef NEXO_GENERIC
+        if (++g_dyn_refs[h] == 1) listeners = cafe_notifications::subscribers;
+#endif
     }
     TRACE("[dynload] Acquire(%s) -> %08X", name.c_str(), h);
     st32(arg(c, 1), h);
+#ifdef NEXO_GENERIC
+    cafe_notifications::deliver(c, listeners, h, name, true);
+#endif
     ret(c, 0);
 }
 
+#ifdef NEXO_GENERIC
+HLE(coreinit, OSDynLoad_Release) {
+    const auto h = arg(c, 0);
+    std::vector<cafe_notifications::Listener> listeners;
+    std::string name;
+    {
+        std::lock_guard<std::mutex> hold(g_dyn_mutex);
+        auto it = g_dyn_refs.find(h);
+        if (it != g_dyn_refs.end() && !--it->second) {
+            listeners = cafe_notifications::subscribers;
+            name = g_dyn_modules.at(h);
+            g_dyn_modules.erase(h);
+            g_dyn_refs.erase(it);
+        }
+    }
+    cafe_notifications::deliver(c, listeners, h, name, false);
+}
+HLE(coreinit, OSDynLoad_SetAllocator) {
+    if (!arg(c, 0) || !arg(c, 1)) { ret(c, 0xbad10017); return; }
+    std::lock_guard<std::mutex> hold(g_dyn_mutex);
+    g_dyn_alloc_fn = arg(c, 0);
+    g_dyn_free_fn = arg(c, 1);
+    ret(c, 0);
+}
+#else
 HLE(coreinit, OSDynLoad_Release) {}
 HLE(coreinit, OSDynLoad_SetAllocator) { ret(c, 0); }
+#endif
 
 HLE(coreinit, OSDynLoad_FindExport) {
     uint32_t h = arg(c, 0), is_data = arg(c, 1), out = arg(c, 3);
@@ -286,6 +379,29 @@ HLE(coreinit, OSDynLoad_FindExport) {
 }
 
 // ---------------------------------------------------------------- system info
+#ifdef NEXO_GENERIC
+#include "coreinit_transfer.inc"
+#include "coreinit_mp.inc"
+#include "osscreen.inc"
+#include "coreinit_loader.inc"
+#include "coreinit_drivers.inc"
+HLE(coreinit, OSReportInfo) { hle_impl_coreinit_OSReport(c); }
+HLE(coreinit, OSReportVerbose) { hle_impl_coreinit_OSReport(c); }
+HLE(coreinit, OSReportWarn) { hle_impl_coreinit_OSReport(c); }
+HLE(coreinit, __OSConsoleWrite) {
+    if (cafe_sync::mapped(arg(c, 0), arg(c, 1))) hle_impl_coreinit_OSConsoleWrite(c);
+}
+HLE(coreinit, OSFatal) {
+    const auto p = arg(c, 0);
+    char msg[512]{};
+    for (unsigned i = 0; i + 1 < sizeof(msg) && cafe_sync::mapped(p + i, 1); ++i) {
+        msg[i] = char(ld8(p + i));
+        if (!msg[i]) break;
+        if (uint8_t(msg[i]) < 32) msg[i] = ' ';
+    }
+    fatal("Guest OSFatal: %s", msg);
+}
+#endif
 HLE(coreinit, OSGetSystemInfo) {
     static const uint32_t info = [] {
         const uint32_t info = mem::runtime_alloc(0x20);
@@ -303,7 +419,7 @@ HLE(coreinit, OSIsDebuggerPresent) { ret(c, 0); }
 HLE(coreinit, OSIsDebuggerInitialized) { ret(c, 0); }
 #ifdef NEXO_GENERIC
 // Cafe's process-wide permission is independent of the host's HOME handling.
-static std::atomic<bool> home_menu_enabled{true};
+#include "guest_menu.h"
 HLE(coreinit, OSEnableHomeButtonMenu) {
     home_menu_enabled.store(arg(c, 0) != 0, std::memory_order_relaxed);
     ret(c, 1);
@@ -313,9 +429,11 @@ HLE(coreinit, OSIsHomeButtonMenuEnabled) { ret(c, home_menu_enabled.load(std::me
 HLE(coreinit, OSEnableHomeButtonMenu) { ret(c, 1); }
 #endif
 HLE(coreinit, OSSavesDone_ReadyToRelease) {}
+#ifndef NEXO_GENERIC
 HLE(coreinit, IMDisableDim) { ret(c, 0); }
 HLE(coreinit, IMEnableDim) { ret(c, 0); }
 HLE(coreinit, IMIsDimEnabled) { if (arg(c, 0)) st32(arg(c, 0), 0); ret(c, 0); }
+#endif
 HLE(coreinit, ENVGetEnvironmentVariable) { if (arg(c, 1) && arg(c, 2)) st8(arg(c, 1), 0); ret(c, 1); }
 #ifdef NEXO_GENERIC
 static uint32_t guest_errno() {
@@ -341,7 +459,12 @@ static int report_guest_exit(Cpu* c, const char* api) {
     coffee_metrics::finish();
     return status;
 }
-HLE(coreinit, exit) { std::exit(report_guest_exit(c, "exit")); }
+HLE(coreinit, exit) {
+    const auto status=arg(c,0);
+    cafe_drivers::finish(c);
+    ret(c,status);
+    std::exit(report_guest_exit(c, "exit"));
+}
 HLE(coreinit, _Exit) { std::_Exit(report_guest_exit(c, "_Exit")); }
 #else
 HLE(coreinit, exit) { LOG("[game] exit(%d)", (int)arg(c, 0)); std::exit((int)arg(c, 0)); }
@@ -349,38 +472,7 @@ HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); std::_Exit((int)
 #endif
 
 // ---------------------------------------------------------------- UC (system settings)
-// UCSysConfig entries are 0x54 bytes: name[64], access u32, dataType u32, error s32, dataSize u32, dataPtr u32
-HLE(coreinit, UCOpen) { ret(c, 1); }
-HLE(coreinit, UCClose) { ret(c, 0); }
-HLE(coreinit, UCReadSysConfig) {
-    uint32_t count = arg(c, 1), items = arg(c, 2);
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t e = items + i * 0x54;
-        std::string name = mem::read_cstr(e);
-        uint32_t size = ld32(e + 0x4C), data = ld32(e + 0x50);
-        uint32_t value = 0;
-        if (name == "cafe.language") value = console_language(); 
-#ifdef NEXO_GENERIC
-        else if (name == "cafe.cntry_reg") value = local_settings().country;
-#else
-        else if (name == "cafe.cntry_reg") value = 105;  // Spain
-#endif
-        else if (name == "cafe.eula_agree") value = 1;
-        else if (name == "cafe.initial_launch") value = 2;
-        else if (name == "parent.enable") value = 0;
-        else if (name == "p_acct1.network_launcher") value = 0;
-        TRACE("[uc] read %s (size %u) -> %u", name.c_str(), size, value);
-        if (data && size) {
-            memset(mem::ptr(data), 0, size);
-            if (size == 1) st8(data, value);
-            else if (size == 2) st16(data, value);
-            else if (size >= 4) st32(data, value);
-        }
-        st32(e + 0x48, 0);
-    }
-    ret(c, 0);
-}
-
+#include "coreinit_userconfig.inc"
 
 // Game-facing device state only. The title probes legacy serial devices in
 // addition to the VPAD/WPAD interfaces. Complete the serial probe immediately,
@@ -395,12 +487,14 @@ uint32_t g_control = 0;
 
 HLE(coreinit, OSGetMainCoreId) { ret(c, 1); }
 HLE(coreinit, OSEnforceInorderIO) { std::atomic_thread_fence(std::memory_order_seq_cst); }
+#ifndef NEXO_GENERIC
 HLE(coreinit, OSDriver_Register) {
     // OS driver callbacks concern foreground transitions. The local port
     // remains in the foreground and owns no physical legacy controllers.
     TRACE("[os] register foreground driver priority %u", arg(c, 1));
     ret(c, 0);
 }
+#endif
 HLE(coreinit, OSReadRegister16) {
     std::lock_guard<std::mutex> lk(g_device_mutex);
     const auto offset = arg(c, 1) / 2;
@@ -433,10 +527,18 @@ HLE(coreinit, __OSWriteRegister32Ex) {
     }
 }
 HLE(coreinit, bspGetHardwareVersion) {
+#ifdef NEXO_GENERIC
+    const auto out = arg(c, 0);
+    if (!cafe_sync::mapped(out, 4)) { ret(c, 0x4000); return; }
+    st32(out, 0x26100028); // WUT BSP_HARDWARE_VERSION_LATTE_B1X_CAFE
+    ret(c, 0);
+#else
     if (!arg(c, 0)) { ret(c, 0); return; }
     st32(arg(c, 0), 0x11000000u); // Cafe device family
     ret(c, 1);
+#endif
 }
+#ifndef NEXO_GENERIC
 HLE(coreinit, IMGetTimeBeforeAPD) {
     if (arg(c, 0)) st32(arg(c, 0), 0x7FFFFFFFu);
     ret(c, 0);
@@ -445,6 +547,7 @@ HLE(coreinit, IMIsAPDEnabledBySysSettings) {
     if (arg(c, 0)) st32(arg(c, 0), 0); // power management is owned by the host
     ret(c, 0);
 }
+#endif
 HLE(coreinit, __PPCExit) {
 #ifdef NEXO_GENERIC
     std::exit(report_guest_exit(c, "__PPCExit"));

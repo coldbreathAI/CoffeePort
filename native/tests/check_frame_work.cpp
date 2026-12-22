@@ -51,6 +51,21 @@ StreamSlice stream_upload(const void* ptr, uint32_t size, uint32_t align) {
     return {a.gpu, size};
 }
 #include "indices.inc"
+static_assert(valid_index_range(0, 100, ~0u));
+static_assert(valid_index_range(0xfffffff0, 8, 0));
+static_assert(valid_index_range(0xfffffff0, 8, 4));
+static_assert(!valid_index_range(0xfffffff0, 9, 4));
+static_assert(valid_index_range(0xfffffff0, 4, 1));
+static_assert(valid_index_range(0xfffffff0, 4, 9));
+static_assert(!valid_index_range(0xfffffff0, 5, 1));
+static_assert(!valid_index_range(1, ~0u, 9));
+static_assert(!valid_index_range(1, 1, 2));
+static_assert(converted_index_count(~0u, 0x12) == (1ull << 32));
+static_assert(converted_index_count(~0u, 5) == (uint64_t(~0u) - 2) * 3);
+static_assert(converted_index_count(0, 0x12) == 0);
+static_assert(converted_index_count(3, 0x14) == 0);
+static_assert(converted_index_count(7, 0x14) == 12);
+static_assert(converted_index_count(7, 0x13) == 6);
 static void clear_buffer() {
     R = {};
     slow = attempts = uploaded = 0;
@@ -105,6 +120,21 @@ template<int T> static void check_type() {
         clear_buffer();
         auto got = convert_typed<T>(nullptr, ~0u, 4, false, 0);
         assert(!attempts && !uploaded && !got.slice.gpu && got.count == ~0u);
+    }
+    // Null input proves that the rejection happens before the first source
+    // read, even when the original list would have fit without conversion.
+    constexpr uint32_t width = T == 0 || T == 4 || T < 0 ? 2 : 4;
+    for (auto prim : {5u, 0x12u, 0x13u, 0x14u, 6u}) {
+        for (auto n : {kStreamSliceSize / width + (prim == 6), ~0u}) {
+            clear_buffer();
+            const auto got = convert_typed<T>(nullptr, n, prim, true, 0xffffu);
+            assert(got.count && !got.slice.gpu && !attempts && !uploaded && !slow);
+        }
+    }
+    if constexpr (T == 0 || T == 4) {
+        clear_buffer();
+        const auto widened = convert_typed<T>(nullptr, kStreamSliceSize / 4 + 1, 6, true, 123);
+        assert(widened.count && !widened.slice.gpu && !attempts && !uploaded);
     }
 }
 namespace gx2 {

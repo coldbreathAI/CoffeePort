@@ -321,7 +321,7 @@ def resumable(data):
         ):
             return False
         pair = ports.find_profile(data, module)
-        if not pair or pair[1].get("type") != "automatic":
+        if not pair or not ports.uses_runtime(pair[1]):
             return False
         spec = pair[1]
         aliases = spec.get("import_aliases", {})

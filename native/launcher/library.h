@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include "../src/coffee_game_dir.h"
+#include "../src/coffee_return.h"
 #include <cerrno>
 #include <cctype>
 #include <cstdint>
@@ -36,13 +37,21 @@ inline bool isDirectory(const string& path){
 }
 struct Game {
     string folder,file,title,id,version,engine,expected;
-    bool legacy=false;
+    bool legacy=false, supportsReturn=false;
+#ifdef COFFEE_LOCAL_UPDATES
+    string replacement;
+    const string& executable()const {return replacement.empty()?file:replacement;}
+#else
+    const string& executable()const {return file;}
+#endif
     // Recognition and launchability are separate. A moved executable still
     // opens its compiled path, irrespective of the selected NRO or argv[0].
     bool ready()const {return !legacy&&!expected.empty()&&sameName(id,expected);}
     uint64_t imageAt=0,imageSize=0;
     int level=0;
     std::vector<uint32_t> icon;
+    // Keep full resolution only for the visible page.
+    std::vector<uint32_t> artwork;
     bool tried=false;
     bool installed()const {
         struct stat st{};
@@ -67,6 +76,11 @@ struct Game {
         auto raw=stbi_load_from_memory(data.data(),int(imageSize),&w,&h,&n,3);
         if(!raw)return;
         if(w==256&&h==256){
+            artwork.resize(256*256);
+            for(unsigned i=0;i<256*256;++i) {
+                auto p=raw+i*3;
+                artwork[i]=0xff000000u|p[0]|(unsigned(p[1])<<8)|(unsigned(p[2])<<16);
+            }
             icon.resize(64*64);
             for(unsigned y=0;y<64;y++)for(unsigned x=0;x<64;x++){
                 uint32_t r=0,g=0,b=0;
@@ -143,6 +157,10 @@ inline bool metadata(Game& g,FILE* f){
                 if(version.empty()||version.find_first_not_of("0123456789.")!=string::npos)continue;
                 unsigned major=0,minor=0,patch=0;char extra=0;
                 if(std::sscanf(version.c_str(),"%3u.%3u.%3u%c",&major,&minor,&patch,&extra)!=3)continue;
+                // Wait for a complete format string at a block boundary.
+                // A custom NACP version cannot confer the shortcut on old ports.
+                if (offset+count<limit && data.find('\0',last)==string::npos) continue;
+                g.supportsReturn=!legacy && data.compare(last,sizeof(coffee_return::marker)-1,coffee_return::marker)==0;
                 g.engine=version;
                 oldTag=legacy;
                 if(!legacy){

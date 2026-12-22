@@ -1,7 +1,9 @@
 #include "gx2/generic_surfaces.h"
 #include "gx2/generic_display.h"
 #include "gfx/deko/cpu_surface_copy.h"
+#ifndef _WIN32
 #include <sys/mman.h>
+#endif
 #include <cassert>
 #include <cstdio>
 using namespace gx2::resources;
@@ -12,6 +14,8 @@ using F = Latte::E_GX2SURFFMT;
 using T = Latte::E_GX2TILEMODE;
 }
 void log_msg(const char*, ...) {}
+uint32_t guest_call(Cpu*, uint32_t, std::initializer_list<uint32_t>) { assert(false); return 0; }
+void gx2::wait_for_buffer_users() { assert(false); }
 uint32_t mem_default_alloc(uint32_t size,int32_t align) {
  uint32_t start = ((bump+align-1)/align)*align;
  assert(start+size<=base+bytes); bump=start+size; return start;
@@ -76,7 +80,11 @@ static void test(F format,T tile,uint32_t width,uint32_t height,uint32_t layers,
  assert(!s->imagePtr && !s->mipPtr);
 }
 int main() {
+#ifdef _WIN32
+ void* mapped=VirtualAlloc(mem::ptr(base),bytes,MEM_RESERVE | MEM_COMMIT,PAGE_READWRITE);
+#else
  void* mapped=mmap(mem::ptr(base),bytes,PROT_READ|PROT_WRITE,MAP_ANONYMOUS|MAP_PRIVATE|MAP_FIXED_NOREPLACE,-1,0);
+#endif
  assert(mapped==mem::ptr(base));
  for(auto tile:{T::TM_LINEAR_ALIGNED,T::TM_1D_TILED_THIN1,T::TM_2D_TILED_THIN1}) {
     for(auto fmt:{F::R8_G8_B8_A8_UNORM,F::R32_G32_B32_A32_FLOAT,F::BC1_UNORM,F::BC3_UNORM}) {
@@ -90,6 +98,10 @@ int main() {
  assert(set_gamma(true,0.5f) && output_exponent(true,1.f)==2.f && output_exponent(false,1.f)==0.5f);
  assert(!set_gamma(true,-0.5f) && !set_gamma(true,0.f) && !set_gamma(true,NAN));
  assert(!descriptor(0) && !descriptor(0xffffffff) && !descriptor(base+1));
+#ifdef _WIN32
+ VirtualFree(mapped,0,MEM_RELEASE);
+#else
  munmap(mapped,bytes);
+#endif
  printf("%u GX2 windows round-tripped against deko CPU copy, resource lifecycle and separate gamma states OK\n",tests);
 }

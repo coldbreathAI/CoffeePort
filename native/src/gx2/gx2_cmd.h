@@ -67,6 +67,10 @@ enum Op : uint32_t {
     OP_COPY_REGION,
     OP_SEMAPHORE,       // guest address and wait/signal action, replayable
     OP_DMA_DIRTY,       // host-only: publish completed DMA writes to renderer caches
+    OP_STREAM_CONTEXT,  // stream index, load/reset/save, guest context address
+    OP_CONDITIONAL,     // query type, guest address, no-wait hint, draw-if-visible
+    OP_USER_STAMP,      // destination, low/high words, pipe event, interrupt flag
+    OP_DRAW_STREAM,     // primitive mode, stream context, stride, capacity
 #endif
     OP_COUNT
 };

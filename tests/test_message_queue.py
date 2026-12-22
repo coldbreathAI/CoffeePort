@@ -35,8 +35,10 @@ def driver():
 
 
 SCHEDULER = r"""
+namespace threads { static int core; int current_core() { return core; } }
 namespace mem {
 uint32_t runtime_alloc(uint32_t size, uint32_t alignment) {
+    if (size == 0x1040 && alignment == 16) return kMem2Start + 0x9000 + threads::core * 0x1040;
     assert(size == 0x140 && alignment == 16);
     return kMem2Start + 0x8000;
 }

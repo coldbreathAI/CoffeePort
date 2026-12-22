@@ -10,6 +10,7 @@
 #include "runtime.h"
 #ifdef NEXO_GENERIC
 #include "generic_surfaces.h"
+#include "target_views.h"
 #endif
 
 using namespace Latte;
@@ -24,9 +25,15 @@ static float fa(Cpu* c, int i) { return (float)c->f[1 + i].ps0; }
 HLE(gx2, GX2CalcSurfaceSizeAndAlignment) { gx2calc::CalcSurfaceSizeAndAlignment(gp<GX2Surface>(arg(c, 0))); }
 
 #ifdef NEXO_GENERIC
+HLE(gx2, GX2SurfaceIsCompressed) {
+    const uint32_t fmt=arg(c,0)&63u;
+    ret(c,fmt>=0x31 && fmt<=0x35);
+}
+HLE(gx2, GX2GetSurfaceMipSliceSize) { ret(c,gx2::resources::mip_slice_size(arg(c,0),arg(c,1))); }
+HLE(gx2, GX2GetSurfaceSwizzleOffset) { ret(c,gx2::resources::swizzle_offset(arg(c,0),arg(c,1))); }
 HLE(gx2, GX2GetSurfaceMipPitch) { ret(c, gx2::resources::mip_pitch(arg(c, 0), arg(c, 1))); }
 HLE(gx2, GX2RCreateSurface) {
-    const bool created = gx2::resources::create(arg(c, 0), arg(c, 1), false);
+    const bool created = gx2::resources::create(arg(c, 0), arg(c, 1), false, 0, 0, c);
     if (!created) LOG("[gx2] cannot allocate surface %08X", arg(c, 0));
     ret(c, created);
 }
@@ -40,7 +47,7 @@ HLE(gx2, GX2RCreateSurfaceUserMemory) {
     }
     ret(c, created);
 }
-HLE(gx2, GX2RDestroySurfaceEx) { gx2::resources::destroy(arg(c, 0)); }
+HLE(gx2, GX2RDestroySurfaceEx) { gx2::resources::destroy(arg(c, 0), c, arg(c, 1)); }
 HLE(gx2, GX2RLockSurfaceEx) {
     const auto* s = gx2::resources::descriptor(arg(c, 0));
     ret(c, s ? gx2::resources::region(*s, int32_t(arg(c, 1))).addr : 0);
@@ -78,6 +85,9 @@ HLE(gx2, GX2InitDepthBufferRegs) { GX2::GX2InitDepthBufferRegs(gp<GX2::GX2DepthB
 
 namespace gx2 {
 uint32 color_buffer_address(const GX2::GX2ColorBuffer* cb) {
+#ifdef NEXO_GENERIC
+    return target_views::color_base(cb->surface, cb->viewMip);
+#else
     uint32 mip = cb->viewMip;
     uint32 base = cb->surface.imagePtr;
     if (mip == 1) base = cb->surface.mipPtr;
@@ -85,12 +95,17 @@ uint32 color_buffer_address(const GX2::GX2ColorBuffer* cb) {
     uint32 swizzle = cb->surface.swizzle;
     if (TM_IsMacroTiled(cb->surface.tileMode) && mip < ((swizzle >> 16) & 0xFF)) base ^= (swizzle & 0xFFFF);
     return base;
+#endif
 }
 uint32 color_buffer_slices(const GX2::GX2ColorBuffer* cb) {
+#ifdef NEXO_GENERIC
+    return target_views::layers(cb->surface, cb->viewMip);
+#else
     const auto dim = cb->surface.dim.value();
     if (dim == Latte::E_DIM::DIM_2D_ARRAY) return std::max<uint32>(cb->surface.depth, 1);
     if (dim == Latte::E_DIM::DIM_3D) return std::max<uint32>(uint32(cb->surface.depth) >> cb->viewMip, 1);
     return 1;
+#endif
 }
 }  // namespace gx2
 
@@ -106,9 +121,15 @@ HLE(gx2, GX2SetColorBuffer) {
     // (gx2::color_buffer_slices); the Picto Box renders its 8x8x8 colour table slice by slice, caller 027B9E14
     bool volume = cb->surface.dim.value() == Latte::E_DIM::DIM_3D;
     uint32 slices = gx2::color_buffer_slices(cb);
+#ifdef NEXO_GENERIC
+    set_reg(mmCB_COLOR0_TILE + target, gx2::target_views::extent(cb->surface.width, cb->viewMip) |
+                                       (std::min(slices, 0x7fffu) << 16) | (volume ? gx2::kColorTarget3D : 0));
+    set_reg(mmCB_COLOR0_FRAG + target, gx2::target_views::extent(cb->surface.height, cb->viewMip));
+#else
     set_reg(mmCB_COLOR0_TILE + target, std::max<uint32>(cb->surface.width >> cb->viewMip, 1) | (std::min<uint32>(slices, 0x7FFF) << 16) |
                                            (volume ? gx2::kColorTarget3D : 0));
     set_reg(mmCB_COLOR0_FRAG + target, std::max<uint32>(cb->surface.height >> cb->viewMip, 1));
+#endif
 }
 
 HLE(gx2, GX2SetDepthBuffer) {
@@ -124,12 +145,23 @@ HLE(gx2, GX2SetDepthBuffer) {
     }
     uint32 view = (db->viewFirstSlice & 0x7FF) | (((db->viewNumSlices + db->viewFirstSlice - 1) & 0x7FF) << 13);
     set_reg(mmDB_DEPTH_SIZE, db->reg_size);
+#ifdef NEXO_GENERIC
+    set_reg(mmDB_DEPTH_BASE, gx2::target_views::storage(db->surface, db->viewMip));
+#else
     set_reg(mmDB_DEPTH_BASE, db->surface.imagePtr);  // full address; our renderer's convention
+#endif
     set_reg(mmDB_DEPTH_INFO, info);
     set_reg(mmDB_DEPTH_VIEW, view);
+#ifdef NEXO_GENERIC
+    const uint32 w = gx2::target_views::extent(db->surface.width, db->viewMip);
+    const uint32 h = gx2::target_views::extent(db->surface.height, db->viewMip);
+    set_reg(mmDB_HTILE_DATA_BASE, w << 16 | (h & 0xFFFF));
+    set_reg(gx2::kDepthSlicesReg, gx2::target_views::layers(db->surface, db->viewMip));
+#else
     set_reg(mmDB_HTILE_DATA_BASE, (uint32)db->surface.width << 16 | (db->surface.height & 0xFFFF));  // our convention
     // our convention: unused register 0xA002 (between DB_DEPTH_VIEW and DB_DEPTH_BASE) = array slices
     set_reg(gx2::kDepthSlicesReg, db->surface.dim.value() == Latte::E_DIM::DIM_2D_ARRAY ? std::max<uint32>(db->surface.depth, 1) : 1);
+#endif
 }
 
 // ---------------------------------------------------------------- textures and samplers
@@ -197,6 +229,24 @@ HLE(gx2, GX2SetPixelSampler) { set_sampler(arg(c, 0), arg(c, 1) + SAMPLER_BASE_I
 HLE(gx2, GX2SetVertexSampler) { set_sampler(arg(c, 0), arg(c, 1) + SAMPLER_BASE_INDEX_VERTEX); }
 HLE(gx2, GX2SetGeometrySampler) { set_sampler(arg(c, 0), arg(c, 1) + SAMPLER_BASE_INDEX_GEOMETRY); }
 
+#ifdef NEXO_GENERIC
+// Cemu GX2_Texture.cpp: the compute stage uses the vertex-stage texture
+// and sampler register banks. Reuse normal queue/display-list submission.
+// No compute dispatch or shader execution is implied by these bindings.
+HLE(gx2, GX2SetComputeTexture) {
+    const uint32_t ptr = arg(c, 0), unit = arg(c, 1);
+    if (unit >= LATTE_NUM_MAX_TEX_UNITS || (ptr & 3) ||
+        !gx2::resources::valid(ptr, sizeof(GX2::GX2Texture))) return;
+    set_texture(ptr, REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS, unit);
+}
+HLE(gx2, GX2SetComputeSampler) {
+    const uint32_t ptr = arg(c, 0), unit = arg(c, 1);
+    if (unit >= LATTE_NUM_MAX_TEX_UNITS || (ptr & 3) ||
+        !gx2::resources::valid(ptr, sizeof(GX2::GX2Sampler))) return;
+    set_sampler(ptr, SAMPLER_BASE_INDEX_VERTEX + unit);
+}
+#endif
+
 static void set_border(uint32 base, Cpu* c) {
     uint32 v[4] = {gx2::fbits(fa(c, 0)), gx2::fbits(fa(c, 1)), gx2::fbits(fa(c, 2)), gx2::fbits(fa(c, 3))};
     set_regs(base + arg(c, 0) * 4, v, 4);
@@ -212,6 +262,12 @@ HLE(gx2, GX2SetVertexShader) {
     uint32 n = std::min<uint32>(ld32(vs + 0x0C), 10), nsem = std::min<uint32>(ld32(vs + 0x40), 32);
     gx2::bind_vertex_shader_regs(tmp, vs);
     bool gs_mode = ld32(vs + 0xD8) == 2;
+#ifdef NEXO_GENERIC
+    if (!gs_mode && gx2::resources::valid(vs, 0x124) && ld32(vs + 0x110)) {
+        for (uint32 i = 0; i < 4; ++i)
+            set_reg(mmVGT_STRMOUT_VTX_STRIDE_0 + i * 4, ld32(vs + 0x114 + i * 4) >> 2);
+    }
+#endif
     if (gs_mode) {
         set_regs(mmSQ_PGM_START_ES, tmp.at(mmSQ_PGM_START_ES), 2);
         set_reg(mmSQ_PGM_RESOURCES_ES, tmp[mmSQ_PGM_RESOURCES_ES]);

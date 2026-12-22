@@ -1,8 +1,8 @@
-CoffeePort Launcher 1.3.1   /   Switch 2
+CoffeePort Launcher 1.4.1   /   Switch 2
 
 Merge the switch directory into the microSD root. This package contains an
 empty switch/CoffeePort/games folder. CoffeePort creates it again if needed.
-Extract full ports made in CoffeePort for Windows 0.4.24 to the SD root.
+Extract full ports made in CoffeePort for Windows 0.4.32 to the SD root.
 Keep the original title folder and its matching NRO, game/code and game/content
 together. The launcher scans only this folder at startup. Press R3 to rescan.
 Unconverted Wii U files, ZIPs and standalone game executables are insufficient.
@@ -17,14 +17,31 @@ rename it to match the new folder in the update ZIP before applying it.
 Keep game data, saves, logs and caches. Keep your older executable with your
 backup. Never merge different editions with identical folder names.
 
-Minus switches the session language. Select a title with Up and Down.
-L/R selects the handheld or docked profile for editing. X edits the profile.
-ZL/ZR changes tabs. Use the D-pad to select and adjust options. A saves all
-changes, B cancels, Y restores defaults in the editor. A in the library asks
-the host to launch the title. If NextLoad is unavailable, launch the game
-from homebrew. At startup the game reads the actual operation mode.
+Use the D-pad or left stick to select a channel. L and R move between
+pages of twelve. Press L3 (left stick) for light or dark mode and Minus
+for English or Spanish. The launcher stores these choices in menu.ini
+next to CoffeePort.nro. R3 refreshes the library. Press B or Plus to exit.
 
-To use Max preload go to Startup > Load, press X, move right from Balanced
+A launches a game. X opens its options. Inside, L/R selects the handheld
+or docked profile. ZL/ZR switches tabs, including the last session report.
+Use Up/Down to select and Left/Right to adjust. A saves the profile and
+B cancels. Y resets the editable profile to defaults. The game uses the
+actual operation mode at launch. If NextLoad is unavailable, start from
+homebrew. For older ports, X shows installation details.
+
+Return to the library
+Save in the game and wait for the save indicator to disappear. On one
+controller, hold L, R, Plus and Minus together for three seconds. Release
+early to cancel. The launcher reopens with the same game selected. If the
+SD card stays busy, release the buttons and try again after saving finishes.
+This shortcut closes the game without saving any unsaved progress.
+
+The shortcut appears for compatible ports started here with NextLoad.
+Use the standard switch/CoffeePort/CoffeePort.nro location and update
+older ports with CoffeePort for Windows 0.4.32. Opening a game directly
+from the homebrew menu keeps its original controls.
+
+To use Max preload press X, go to Startup > Load, move right from Balanced
 and press A to save. The game prepares known shaders and caches as much
 content as its RAM budget allows, keeping a reserve for play. Remaining data
 streams from SD. Startup may take longer.

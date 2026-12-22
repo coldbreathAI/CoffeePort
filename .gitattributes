@@ -7,3 +7,6 @@ native/test/*.sh text eol=lf
 native/test/cc text eol=lf
 native/test/ccgx text eol=lf
 native/test/lnk text eol=lf
+
+# Preserve the upstream SDK formatting.
+native/src/hle/lzma_sdk/* -whitespace

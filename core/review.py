@@ -11,25 +11,11 @@ from core.locales import spanish
 
 from . import catalog, identity, knowledge, memory, pipeline, ports, report, sd_layout
 from .build import digest, read, store
-
-PROJECT = re.compile(
-    r"(?:[A-F0-9]{16}|Modulo)-v(?:x|\d+)-[a-f0-9]{12}(?:-port02(?:-r[a-f0-9]{12})?)?"
-)
+from .project_bin import active_manifests
 
 
 def projects(output):
-    folder = output / "Proyectos"
-    if not folder.is_dir() or catalog.linked(folder):
-        return
-    for p in sorted(
-        folder.glob("*/manifest.json"), key=lambda f: f.stat().st_mtime_ns, reverse=True
-    ):
-        if (
-            not PROJECT.fullmatch(p.parent.name)
-            or catalog.linked(p.parent)
-            or catalog.linked(p)
-        ):
-            continue
+    for _, p in sorted(active_manifests(output), reverse=True):
         try:
             d = read(p)
             if (
@@ -47,7 +33,7 @@ def projects(output):
                 and isinstance(d.get("kind"), str)
             ):
                 yield p.parent, d
-        except (ValueError, OSError):
+        except (ValueError, OSError, RecursionError):
             continue
 
 

@@ -46,6 +46,20 @@ void check(Run init,Run get,Run set,std::initializer_list<U> words,std::initiali
 #define PAIR(X) GX2Init##X##Reg,GX2Get##X##Reg
 #define TRIO(X) PAIR(X),GX2Set##X##Reg
 int main(){
+    {
+        Cpu c{};
+        c.r[3]=3;GX2SetAAMode(&c);assert(gx2::reg[0xa301]==3);
+        c.r[3]=4;GX2SetAAMode(&c);assert(gx2::reg[0xa301]==3);
+        c.r[3]=64;st32(88,0x44332211);st32(92,0x12345678);
+        GX2SetHiStencilInfo(&c);
+        assert(gx2::reg[0xa34a]==0x44332211&&gx2::reg[0xa34b]==0x12345678);
+        c.r[3]=4072;gx2::writes=0;GX2SetHiStencilInfo(&c);assert(!gx2::writes);
+        c.r[3]=0;c.r[4]=1;GX2SetSpecialState(&c);
+        assert(gx2::reg[0xa206]==0x300&&gx2::reg[0xa204]==0x90000);
+        c.r[4]=0;GX2SetSpecialState(&c);
+        assert(gx2::reg[0xa206]==0x43f&&gx2::reg[0xa204]==0x1000000);
+        c.r[3]=2;gx2::writes=0;GX2SetSpecialState(&c);assert(!gx2::writes);
+    }
     check(TRIO(AAMask),{1,2,3,4},{},30);
     assert(ld32(512)==0x04030201 && gx2::reg[0x28c48/4]==ld32(512));
     Cpu c{}; c.r[3]=5;GX2SetAAMask(&c);assert(gx2::reg[0x28c48/4]==5);

@@ -18,6 +18,12 @@ WW = Path(
 
 class VpadServices(unittest.TestCase):
     def test_gamepad(self):
+        self.run_driver("check_vpad_services.cpp")
+
+    def test_process_and_motor(self):
+        self.run_driver("check_pad_process.cpp")
+
+    def run_driver(self, source):
         host = next(
             (WW.parent / "Switch2-SDK/host").glob("llvm-mingw-*/bin/clang++.exe"), None
         )
@@ -34,7 +40,7 @@ class VpadServices(unittest.TestCase):
                     "-I",
                     ROOT / "native/include",
                     "-DNEXO_GENERIC=1",
-                    ROOT / "native/tests/check_vpad_services.cpp",
+                    ROOT / "native/tests" / source,
                     ROOT / "native/src/motion/fusion.cpp",
                     "-o",
                     exe,

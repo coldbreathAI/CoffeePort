@@ -129,3 +129,8 @@ HLE(zlib125, inflate) {
 HLE(zlib125, inflateEnd) { ret(c, end(arg(c, 0), Mode::inflate)); }
 
 #include "zlib_more.inc"
+#ifdef NEXO_GENERIC
+#include "lzma_records.inc"
+#include "lzma_buffer.inc"
+#include "lzma_stream.inc"
+#endif

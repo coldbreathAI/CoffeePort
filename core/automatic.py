@@ -5,111 +5,12 @@ import re
 from core.locales import spanish
 
 from . import sd_layout
-
-# Initialised by main.cpp and by zeroed data slots in the RPX loader.
-_DATA = {
-    "MEMAllocFromDefaultHeap",
-    "MEMAllocFromDefaultHeapEx",
-    "MEMFreeToDefaultHeap",
-    "__gh_FOPEN_MAX",
-    "environ",
-    "__atexit_cleanup",
-    "__cpp_exception_cleanup_ptr",
-    "__cpp_exception_init_ptr",
-    "__stdio_cleanup",
-    "_iob",
-}
-
-
-def required(module):
-    functions, unknown_data = set(), set()
-    for library, names in module.get("imports", {}).items():
-        lib = library.removesuffix(".rpl")
-        data = set(module.get("data_imports", {}).get(library, []))
-        for name in names:
-            if name in data:
-                if lib != "coreinit" or name not in _DATA:
-                    unknown_data.add(f"data_{lib}_{name}")
-            else:
-                functions.add(f"imp_{lib}_{name}")
-    return functions, unknown_data
-
-
-# Names are scoped to a system library. A same-named export in another
-# library (including a different audio ABI) is not a substitute.
-_SYSTEM = frozenset(
-    [
-        "coreinit",
-        "dmae",
-        "erreula",
-        "gx2",
-        "h264",
-        "mic",
-        "nlibcurl",
-        "nn_ac",
-        "nn_acp",
-        "nn_act",
-        "nn_aoc",
-        "nn_boss",
-        "nn_fp",
-        "nn_ndm",
-        "nn_olv",
-        "nn_save",
-        "nsysnet",
-        "padscore",
-        "proc_ui",
-        "snd_core",
-        "snd_user",
-        "swkbd",
-        "sysapp",
-        "vpad",
-        "vpadbase",
-        "zlib125",
-    ]
-)
-_MODULE = re.compile(r"([a-zA-Z0-9_]+)(?:\.([rR][pP][lL]))?\Z")
-_IDENTIFIER = re.compile(r"[a-zA-Z0-9_]+\Z")
+from .compatibility import _IDENTIFIER, _SYSTEM, plan, required
 
 
 def resolve_imports(spec, module):
-    """Plan a link against actual exports, before translating any game code.
-
-    Keep both spellings: the PPC translator emits the original case and
-    removes only a literal .rpl. Only a known library can be case-folded.
-    The symbol itself, including any C++ signature, must match exactly.
-    """
-    exports = set(spec["exports"])
-    resolved, aliases, blocked = set(), {}, set()
-    for library, names in module.get("imports", {}).items():
-        raw = library.removesuffix(".rpl")
-        parsed = _MODULE.fullmatch(library)
-        lib = parsed[1].lower() if parsed else ""
-        data = set(module.get("data_imports", {}).get(library, []))
-        for name in names:
-            if name in data:
-                if raw != "coreinit" or name not in _DATA:
-                    blocked.add(f"data_{raw}_{name}")
-                continue
-            original = f"imp_{raw}_{name}"
-            if not parsed or not _IDENTIFIER.fullmatch(name):
-                blocked.add(original)
-                continue
-            if original in exports:
-                resolved.add(original)
-                continue
-            canonical = f"imp_{lib}_{name}"
-            emitted = original.replace(".", "_")
-            if (
-                lib not in _SYSTEM
-                or canonical not in exports
-                or emitted in exports
-                or aliases.get(emitted, canonical) != canonical
-            ):
-                blocked.add(original)
-                continue
-            aliases[emitted] = canonical
-            resolved.add(canonical)
-    return resolved, dict(sorted(aliases.items())), sorted(blocked)
+    binding = plan(spec, module)
+    return binding.resolved, binding.aliases, binding.blocked
 
 
 def alias_flags(spec):
@@ -186,8 +87,9 @@ def bind(spec, data, module):
         return None
     if guest_libraries(spec, data, module):
         return None  # Additional guest modules require relocation and execution.
-    functions, aliases, unknown = resolve_imports(spec, module)
-    if unknown:
+    binding = plan(spec, module)
+    functions, aliases = binding.resolved, binding.aliases
+    if binding.blocked:
         return None
     if not any(n.startswith("imp_gx2_GX2") for n in functions):
         return None
@@ -229,6 +131,7 @@ def bind(spec, data, module):
         functions=data.get("translation", {}).get("functions"),
         imports=len(required(module)[0]),
         import_aliases=aliases,
+        adapted_services=binding.providers,
         required_files=["meta/iconTex.tga", "code/" + rpx],
     )
 

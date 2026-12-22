@@ -18,6 +18,7 @@ def driver():
     return (
         host[: host.index('#include "state.inc"')]
         + SCHEDULER
+        + thread[thread.index("struct HMutex {"):thread.index("#ifdef NEXO_GENERIC\nnamespace cafe_deallocation {")]
         + thread[
             thread.index("template <typename T>\nstruct ObjTable") : thread.index(
                 "// GHS C library locks"
@@ -29,7 +30,8 @@ def driver():
 
 
 SCHEDULER = r"""
-struct HostThread { uint32_t guest; };
+struct HMutex;
+struct HostThread { uint32_t guest; std::vector<std::pair<HMutex*,uint32_t>> owned_mutexes; };
 static thread_local HostThread* t_self;
 namespace threads { uint32_t current_thread(){return t_self->guest;} }
 enum { W_MUTEX, W_COND, W_SEMAPHORE };
@@ -97,6 +99,7 @@ int main() {
     invoke(owner,OSWaitCond,cond,lock_addr);
     signal.join();
     check(owner.guest,2);
+    assert(owner.owned_mutexes.size()==1 && other.owned_mutexes.empty());
 
     // Middleware decides whether to unlock by loading the guest count.
     for (int i=0;i<2;++i) {
@@ -107,6 +110,7 @@ int main() {
     check(other.guest,1);
     invoke(other,OSUnlockMutex);
     check(0,0);
+    assert(owner.owned_mutexes.empty() && other.owned_mutexes.empty());
 
     // GHS lock cookies use an internal table and have no guest OSMutex layout.
     constexpr uint32_t cookie = cond+0x100;

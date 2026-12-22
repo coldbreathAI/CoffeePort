@@ -156,15 +156,20 @@ HLE(gx2, GX2SetPolygonOffsetReg) {
     set_reg(REGADDR::PA_SU_POLY_OFFSET_CLAMP, ld32(r + 16));
 }
 
-HLE(gx2, GX2SetRasterizerClipControl) {
+static void rasterizer_clip(Cpu* c, bool half_z) {
     LATTE_PA_CL_CLIP_CNTL r;
     bool raster = arg(c, 0) & 1, zclip = arg(c, 1) & 1;
     r.set_ZCLIP_NEAR_DISABLE(!zclip).set_ZCLIP_FAR_DISABLE(!zclip);
     r.set_DX_RASTERIZATION_KILL(!raster);
-    r.set_DX_CLIP_SPACE_DEF(false);
+    r.set_DX_CLIP_SPACE_DEF(half_z);
     r.set_DX_LINEAR_ATTR_CLIP_ENA(true);
     set_reg(REGADDR::PA_CL_CLIP_CNTL, r.getRawValue());
 }
+HLE(gx2, GX2SetRasterizerClipControl) { rasterizer_clip(c, false); }
+#ifdef NEXO_GENERIC
+HLE(gx2, GX2SetRasterizerClipControlEx) { rasterizer_clip(c, arg(c, 2) != 0); }
+HLE(gx2, GX2SetRasterizerClipControlHalfZ) { rasterizer_clip(c, arg(c, 2) != 0); }
+#endif
 
 HLE(gx2, GX2SetViewport) {
     float x = fa(c, 0), y = fa(c, 1), w = fa(c, 2), h = fa(c, 3), n = fa(c, 4), f = fa(c, 5);

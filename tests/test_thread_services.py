@@ -47,6 +47,7 @@ class ThreadServices(unittest.TestCase):
         )
         (d / "state.inc").write_text(
             section(thread, "namespace osthread {", "namespace threads {")
+            + section(thread, "static void wait_for_resume(", "// OSSuspendThread sets")
             + section(
                 thread,
                 "static HostThread* host_thread(",
@@ -77,7 +78,7 @@ class ThreadServices(unittest.TestCase):
             + section(
                 thread,
                 "HLE(coreinit, OSSetThreadName)",
-                "HLE(coreinit, OSGetThreadPriority)",
+                "HLE(coreinit, OSBlockThreadsOnExit)",
             )
             + section(
                 worker,
@@ -97,6 +98,10 @@ class ThreadServices(unittest.TestCase):
             + "}\n"
             + section(fs, "static void fs_result(", "HLE(coreinit, FSInit)")
             + section(fs, "HLE(coreinit, FSInitCmdBlock)", "HLE(coreinit, FSGetCwd)"),
+            encoding="utf-8",
+        )
+        (d / "mutex.inc").write_text(
+            section(thread, "static ObjTable<HMutex> g_mutexes", "// GHS C library locks"),
             encoding="utf-8",
         )
         cls.exe = d / "services.exe"
@@ -122,6 +127,9 @@ class ThreadServices(unittest.TestCase):
 
     def test_worker_reuse(self):
         subprocess.run([self.exe, "worker"], check=True, timeout=20)
+
+    def test_worker_exit_unlocks_recursive_mutexes(self):
+        subprocess.run([self.exe, "unlock"], check=True, timeout=20)
 
     def test_atomic64(self):
         subprocess.run([self.exe, "atomic"], check=True, timeout=20)

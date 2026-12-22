@@ -30,6 +30,9 @@
 #include "runtime.h"
 #ifdef NEXO_GENERIC
 #include "rpx_preinit.h"
+#include "rpx_process.h"
+#include <filesystem>
+#include "rpx_tls.h"
 #endif
 #include "native_text_startup_seal.h"
 
@@ -154,6 +157,24 @@ void init() {
 static std::mutex g_alloc_log_m;
 static std::vector<AllocRec> g_alloc_log;
 
+#ifdef NEXO_GENERIC
+// Reserve an optional guest range at the exact address previously offered.
+// The same atomic cursor serves runtime_alloc. A concurrent stack allocation
+// can invalidate a proposal, but can never overlap a successful reservation.
+__attribute__((noinline)) bool try_runtime_alloc(uint32_t address, uint32_t bytes, uint32_t headroom) {
+    if (!address || !bytes || uint64_t(address) + bytes + headroom > kHostStart) return false;
+    auto top = g_runtime_top.load();
+    do {
+        if (top > address) return false;
+    } while (!g_runtime_top.compare_exchange_weak(top, address + bytes));
+    memset(ptr(address), 0, bytes);
+    const uint64_t tag = uintptr_t(__builtin_return_address(0)) - host::executable_base();
+    std::lock_guard<std::mutex> hold(g_alloc_log_m);
+    g_alloc_log.push_back({address, bytes, tag});
+    return true;
+}
+#endif
+
 static uint32_t bump(std::atomic<uint32_t>& top, uint32_t size, uint32_t align, uint32_t end) {
     uint32_t cur = top.load();
     uint32_t start;
@@ -210,6 +231,19 @@ static uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 1
 static uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 
 #ifdef NEXO_GENERIC
+#include "rpx_tls_loader.inc"
+static uint32_t application_sdk(const std::string& module) {
+    namespace fs = std::filesystem;
+    const auto path = fs::path(module).parent_path() / "app.xml";
+    std::error_code ec;
+    if (!fs::is_regular_file(fs::symlink_status(path, ec)) || ec) return 0;
+    const auto n = fs::file_size(path, ec);
+    if (ec || !n || n > 65536) return 0;
+    std::string xml(size_t(n), '\0');
+    std::ifstream input(path, std::ios::binary);
+    if (!input.read(xml.data(), std::streamsize(n))) return 0;
+    return cafe_process::app_sdk(xml);
+}
 extern "C" const unsigned nexo_code_end;
 // Some linkers put a tiny return trampoline in a separate executable
 // section before .text. Only accept the literal PowerPC nop / blr pair.
@@ -223,6 +257,9 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
 #ifdef NEXO_GENERIC
     if (d.size() < 52 || d.size() > (512u << 20)) return false;
     guest_returns.clear();
+    cafe_tls::image = {};
+    cafe_process::sdk_version = 0;
+    uint32_t file_sdk = 0;
     out.preinit_user = 0;
 #endif
     uint32_t shoff = be32(&d[0x20]);
@@ -230,6 +267,7 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
 #ifdef NEXO_GENERIC
     if (shentsize != 40 || shnum > 4096 || uint64_t(shoff) + uint64_t(shnum) * shentsize > d.size())
         return false;
+    cafe_tls::Loader tls(shnum);
 #endif
     out.entry = be32(&d[0x18]);
     out.data_end = 0;
@@ -254,6 +292,7 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
             const uint64_t end = uint64_t(addr) + expanded;
             const bool code = addr >= 0x02000000u && end <= nexo_code_end;
             const bool data = addr >= mem::kMem2Start && end < mem::kMem2End - 0x1000u;
+            if (data && !tls.record(i, addr, expanded, type, flags, be32(sh + 32))) return false;
             if (!code && !data)
                 fatal("RPX section %d outside guest memory at %08X (+%X)", i, addr, expanded);
         }
@@ -285,6 +324,13 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
         }
 #endif
         if (type == 0x80000004 && data.size() >= 0x30) {  // RPL file info
+#ifdef NEXO_GENERIC
+            if (data.size() >= 0x60 && be32(data.data()) == 0xCAFE0402) {
+                file_sdk = be32(data.data() + 0x50);
+                const auto shift = be16(data.data() + 0x5a);
+                tls.alignment = std::max(tls.alignment, shift <= 16 ? 1u << shift : UINT32_MAX);
+            }
+#endif
             out.sda_base = be32(&data[0x24]);
             out.sda2_base = be32(&data[0x28]);
             out.stack_size = be32(&data[0x2C]);
@@ -307,6 +353,11 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
             }
         }
     }
+#ifdef NEXO_GENERIC
+    if (!tls.finish(d, shoff)) return false;
+    const auto app_sdk = application_sdk(path);
+    cafe_process::sdk_version = app_sdk ? app_sdk : file_sdk;
+#endif
     crash_memory::install(std::move(diagnostic_sections), PPC_MEM_BASE);
     return true;
 }
@@ -487,14 +538,23 @@ extern "C" void ppc_cr_poisoned(Cpu* c, int bit, uint32_t addr) {
 // C frames compiled from guest setjmp sites may only be resumed inside
 // this thread and this guest_call. Never unwind through a native callback.
 static thread_local void* jump_context;
+static thread_local uint64_t next_jump_scope, jump_scope;
 extern "C" void** nexo_context_slot() { return &jump_context; }
+extern "C" uint64_t nexo_context_scope() { return jump_scope; }
 extern "C" [[noreturn]] void nexo_context_missing(Cpu* c) {
     fatal("No active guest jump context (lr=%08X sp=%08X)", c->lr, c->r[1]);
 }
 struct GuestContextScope {
     void* previous = jump_context;
-    GuestContextScope() { jump_context = nullptr; }
-    ~GuestContextScope() { jump_context = previous; }
+    uint64_t prior_scope = jump_scope;
+    GuestContextScope() {
+        jump_context = nullptr;
+        jump_scope = ++next_jump_scope;
+    }
+    ~GuestContextScope() {
+        jump_context = previous;
+        jump_scope = prior_scope;
+    }
 };
 #endif
 

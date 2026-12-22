@@ -23,6 +23,20 @@ _BRANCH = re.compile(
     r"(?: \(lr=(?:0x)?([0-9a-f]{8}) ctr=(?:0x)?([0-9a-f]{8})\))?",
     re.IGNORECASE,
 )
+_CRASH_HEADER = re.compile(
+    r"\[crash\] (?:abort\(\) called|CPU exception: [a-z ()]{1,64} "
+    r"\(desc 0x[0-9a-f]{1,8}, esr 0x([0-9a-f]{8})\)) "
+    r'in thread "[^"\r\n]{0,128}", frame ([0-9]{1,20})'
+)
+_CRASH_PC = re.compile(
+    r"\[crash\] pc (code\+0x[0-9a-f]{1,8}|0x[0-9a-f]{1,16}), "
+    r"lr (code\+0x[0-9a-f]{1,8}|0x[0-9a-f]{1,16}), "
+    r"sp 0x[0-9a-f]{1,16}, fault address 0x[0-9a-f]{1,16}"
+)
+_CRASH_GUEST = re.compile(
+    r"\[crash\] guest thread [0-9a-f]{8}: lr ([0-9a-f]{8}), "
+    r"r1 [0-9a-f]{8}, r3 [0-9a-f]{8}, r4 [0-9a-f]{8}"
+)
 _FPS = re.compile(r"\[dk\] (\d{1,4}(?:\.\d{1,3})?) fps\b")
 _AUDIO = re.compile(r"\baudio gaps (\d{1,10}) ms\b")
 _HITCH = re.compile(r"\[hitch\] frame (\d{1,20}) took (\d{1,10}) ms\b")
@@ -219,6 +233,37 @@ def _exit_detail(line):
     return {}
 
 
+def _crash_kind(esr):
+    """Match the exception classes reported by the runtime, without the syndrome."""
+    if esr is None:
+        return "abort"
+    ec = int(esr, 16) >> 26
+    if ec in (0x24, 0x25):
+        return "data"
+    if ec in (0x20, 0x21):
+        return "instruction"
+    if ec in (0x22, 0x26):
+        return "alignment"
+    return {0: "undefined", 0x3C: "breakpoint"}.get(ec, "other")
+
+
+def _crash_location(context, line, offset):
+    # Only the three fixed lines immediately after the header are relevant.
+    # Never export absolute host addresses, labels, stack or fault contents.
+    if offset == 1 and (pc := _CRASH_PC.fullmatch(line)):
+        for field, value in zip(("pc", "lr"), pc.groups()):
+            if value.startswith("code+") and int(value[5:], 16) % 4 == 0:
+                context[field] = value
+        return True
+    if offset == 2:
+        return bool(re.fullmatch(r"\[crash\] render thread: [^\r\n]{1,128}", line))
+    if offset == 3 and (guest := _CRASH_GUEST.fullmatch(line)):
+        address = int(guest[1], 16)
+        if 0x02000000 <= address < 0x10000000 and address % 4 == 0:
+            context["guest_lr"] = guest[1].upper()
+    return False
+
+
 def _parse(file, name, size, cancelled):
     # Each [dk] FPS report covers a new interval. The hitch counter, in contrast,
     # is cumulative and the renderer only prints details for the first 300 events.
@@ -228,6 +273,8 @@ def _parse(file, name, size, cancelled):
     version = None
     legacy_header = False
     branch = frame = peak_frame = peak = last_gap = None
+    crash_context = {}
+    crash_line = None
     gpu, prep, shader_hitches = {}, {}, {}
     file_check = {}
     play_reads = {}
@@ -261,6 +308,8 @@ def _parse(file, name, size, cancelled):
         digest.update(raw)
         # A concatenated log may have a second UTF-8 byte order mark.
         line = raw.decode("utf-8", "replace").removeprefix("\ufeff").rstrip("\r\n")
+        if crash_line is not None and not line.startswith("[crash] "):
+            crash_line = None
         workers.record(line, prep)
         if abort_trace is not None:
             evidence = abort_trace.record(line)
@@ -382,12 +431,21 @@ def _parse(file, name, size, cancelled):
                     abort_trace = worker_report.BranchAbort(branch["lr"])
         elif line.startswith("[crash] "):
             crash = True
-            if match := re.search(r", frame (\d{1,20})\b", line):
-                frame = int(match[1])
-                if line.startswith(
-                    '[crash] abort() called in thread "GX2 render", frame '
-                ):
+            if header := _CRASH_HEADER.fullmatch(line):
+                frame = int(header[2])
+                crash_context = {"kind": _crash_kind(header[1])}
+                crash_line = i
+                if line.startswith('[crash] abort() called in thread "GX2 render", '):
                     gpu["renderer_abort_frame"] = frame
+            elif match := re.search(r", frame (\d{1,20})\b", line):
+                # Older logs may lack quoted thread names or a syndrome.
+                frame = int(match[1])
+                crash_context = {}
+                crash_line = None
+            elif crash_line is not None and not _crash_location(
+                crash_context, line, i - crash_line
+            ):
+                crash_line = None
         elif driver := texture_report.DRIVER_ABORT.fullmatch(line):
             gpu["driver_abort"] = int(driver[1])
             fatal = True
@@ -514,6 +572,7 @@ def _parse(file, name, size, cancelled):
         "exit_detail": exit_detail,
         "skip_requested": skip_requested,
         "crash_frame": frame,
+        **({"crash_context": crash_context} if crash_context else {}),
         "gpu": gpu,
         "shader_prep": prep,
         "workers": workers.snapshot,
@@ -591,6 +650,40 @@ def graphics_fields(session, lang):
 
     fields = list(texture_report.fields(session, lang))
     fields.extend(worker_report.fields(session, lang))
+    if context := session.get("crash_context"):
+        if context["kind"] != "abort":
+            label = t(
+                "CPU exception", spanish("reports", "session_report.cpu_exception")
+            )
+            reason = {
+                "data": t(
+                    "Invalid memory access",
+                    spanish("reports", "session_report.cpu_data_abort"),
+                ),
+                "instruction": t(
+                    "Instruction fetch failed",
+                    spanish("reports", "session_report.cpu_instruction_abort"),
+                ),
+                "alignment": t(
+                    "Misaligned address",
+                    spanish("reports", "session_report.cpu_alignment"),
+                ),
+                "undefined": t(
+                    "Undefined instruction",
+                    spanish("reports", "session_report.cpu_undefined"),
+                ),
+                "breakpoint": t(
+                    "Breakpoint", spanish("reports", "session_report.cpu_breakpoint")
+                ),
+            }.get(context["kind"], "—")
+            fields.append((label, reason))
+        for key, label in (
+            ("pc", "ARM64 PC"),
+            ("lr", "ARM64 LR"),
+            ("guest_lr", "PowerPC LR"),
+        ):
+            if key in context:
+                fields.append((label, context[key]))
     detail = session.get("exit_detail") or {}
     reason = detail.get("reason")
     if reason == "guest":

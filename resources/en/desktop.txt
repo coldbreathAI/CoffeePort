@@ -1,8 +1,8 @@
-CoffeePort 0.4.24  ·  Windows x64
+CoffeePort 0.4.35  ·  Windows x64
 
 CREATE YOUR FIRST PORT
 
-Run CoffeePort-Setup-0.4.24.exe and choose Install. The compiler and archive
+Run CoffeePort-Setup-0.4.35.exe and choose Install. The compiler and archive
 readers are included. A fresh workspace starts empty. No games, projects
 or session logs are bundled. To change the language, open Settings and
 choose Language. The app starts in English.
@@ -177,5 +177,12 @@ game data and preferences.
 The inventory groups symbols by module, name and type. Confirmed blockers
 come first, even for one title. A resolved lookup does not prove a call.
 Use Read only in Diagnostics to import a console log and run Scan again.
-Automatic engine 0.4.23 records up to 256 distinct successful lookups
+Automatic engine 0.4.34 records up to 256 distinct successful lookups
 and 128 failed ones per run. Existing ports keep their original logging.
+
+Project recovery
+
+From Library, open the project menu and choose Delete project. You can
+prepare a fresh build from the same input. Confirming moves that revision
+to Deleted projects. Choose Restore there to undo the move. This keeps
+the original game, saves and exports in place and does not free disk space.

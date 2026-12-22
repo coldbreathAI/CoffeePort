@@ -76,6 +76,9 @@ STUBS = r"""
 #define HLE(lib,fn) void handler_##fn(Cpu* c)
 struct Cpu { uint32_t lr; int code; };
 int arg(Cpu* c,int) { return c->code; }
+void ret(Cpu* c,int value) { c->code=value; }
+// A guest driver callback can clobber r3. The trace must retain the exit code.
+namespace cafe_drivers { void finish(Cpu* c) { c->code=99; } }
 int mod=0, args=0;
 namespace threads { void run_main(int,int,int) {} }
 bool active=false;

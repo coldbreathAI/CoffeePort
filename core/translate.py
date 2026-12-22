@@ -125,7 +125,19 @@ def generate(path: Path, dest: Path, title_id: str, expected: str):
         engine.run(str(dest), 36000)
     from . import jump_context
 
-    adapted = jump_context.adapt(dest, jump_context.identify(engine.p))
+    os_context = any(
+        kind == "f" and jump_context.os_load(lib, name)
+        for lib, name, kind in engine.imports.values()
+    )
+    monitor = any(
+        kind == "f" and jump_context.os_monitor(lib, name)
+        for lib, name, kind in engine.imports.values()
+    )
+    indirect, wrappers = jump_context.context_routes(engine.p, engine.entries) if os_context else (frozenset(), {})
+    adapted = jump_context.adapt(
+        dest, jump_context.identify(engine.p), os_context=os_context, monitor=monitor,
+        indirect=indirect, wrappers=wrappers,
+    )
     for header in ("ppc.h", "guest_addr.h", "recomp_table.h"):
         shutil.copyfile(VENDOR / "include" / header, dest / header)
     info = {
@@ -139,6 +151,7 @@ def generate(path: Path, dest: Path, title_id: str, expected: str):
         **({"preinit_user": engine.p.preinit_user} if engine.p.preinit_user else {}),
         "imports_used": len(engine.used_imports),
         "arm64": False,
+        **({"os_continuations": jump_context.OS_CONTINUATIONS} if os_context or monitor else {}),
         **({"jump_units": adapted} if adapted else {}),
     }
     (dest / "translation.json").write_text(json.dumps(info, indent=2), encoding="utf-8")

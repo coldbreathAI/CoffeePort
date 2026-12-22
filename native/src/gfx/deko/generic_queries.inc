@@ -9,6 +9,7 @@ static_assert(capacity >= 2);
 struct Report {
     uint32_t destination;
     bool samples_end;
+    uint64_t software;
 };
 Report reports[capacity]{};
 uint64_t retired_reports = 0, recorded_reports = 0;
@@ -46,7 +47,7 @@ void retire_locked(uint64_t until, bool by_stamp) {
         uint64_t count;
         memcpy(&count, memblock.cpu + (first + pos) * 16, sizeof(count));
         auto* dst = mem::ptr(job.destination);
-        publish(dst, count);
+        publish(dst, count + job.software);
         if (job.samples_end) {
             uint64_t delta = 0;
             if (samples(dst - 8, delta)) {
@@ -140,7 +141,8 @@ void query_mark(uint32_t ptr, uint32_t kind, bool end, bool prepared = false) {
     if (!end && !prepared) clear_locked(ptr);
     const auto write = [](uint32_t address, DkCounter counter, bool samples_end = false) {
         const uint32_t pos = recorded_reports++ % capacity;
-        reports[pos] = {address, samples_end};
+        reports[pos] = {address, samples_end,
+            counter == DkCounter_TransformFeedbackPrimitivesWritten ? software_primitives_written : 0};
         const auto gpu = gfxdk::query_memory().gpu + 16 * DkGpuAddr(first + pos);
         dkCmdBufReportCounter(gfxdk::R.cmd, counter, gpu);
         ++gfxdk::counterWrites;

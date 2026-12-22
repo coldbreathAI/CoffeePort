@@ -88,6 +88,19 @@ static void layout() {
     state(0, 0);
 }
 static void system_queue() {
+    uint32_t queues[3]{};
+    for (int i = 0; i < 3; ++i) {
+        threads::core = i;
+        queues[i] = call(OSGetDefaultAppIOQueue, {}).r[3];
+        assert(queues[i] && ld32(queues[i] + 0x30) == 256);
+        assert(send(100+i, 0, in, queues[i]));
+    }
+    for (int i = 2; i >= 0; --i) {
+        threads::core = i;
+        assert(call(OSGetDefaultAppIOQueue, {}).r[3] == queues[i]);
+        assert(recv(out, 0, queues[i]));
+        check(out, 100+i);
+    }
     init(3);
     const uint32_t sys = call(OSGetSystemMessageQueue, {}).r[3];
     assert(sys && sys == call(OSGetSystemMessageQueue, {}).r[3]);

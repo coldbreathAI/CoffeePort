@@ -6,7 +6,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import threading
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path, PurePosixPath
 
 from core.locales import spanish
@@ -149,6 +151,62 @@ def _summary(invoke, lib, info, objects):
     }
 
 
+def _compile_units(names, objects, unit, emit, cancelled, *, interval=5):
+    """Report completed objects and the elapsed time of the oldest running unit."""
+    starts = {}
+    guard = threading.Lock()
+
+    def run(name, obj):
+        _check(cancelled)
+        with guard:
+            starts[name] = time.monotonic()
+        try:
+            unit(name, obj)
+        finally:
+            with guard:
+                del starts[name]
+
+    with ThreadPoolExecutor(max_workers=min(5, os.cpu_count() or 2)) as pool:
+        jobs = {
+            pool.submit(run, name, obj)
+            for name, obj in zip(names, objects, strict=True)
+        }
+        pending = jobs
+        completed = 0
+        stopping = False
+        try:
+            while pending:
+                done, pending = wait(
+                    pending, timeout=interval, return_when=FIRST_COMPLETED
+                )
+                stopping = stopping or cancelled()
+                if stopping:
+                    # The temporary directory must survive until cc1 and as exit.
+                    pending = {job for job in pending if not job.cancel()}
+                    if not pending:
+                        raise InterruptedError(
+                            spanish("diagnostics", "portable.build_cancelled")
+                        )
+                elif done:
+                    for job in done:
+                        job.result()
+                        completed += 1
+                        emit(f"ARM64 · {completed}/{len(jobs)}")
+                    continue
+                with guard:
+                    if not starts:
+                        continue
+                    name, started = min(starts.items(), key=lambda item: item[1])
+                    workers = len(starts)
+                seconds = int(time.monotonic() - started)
+                emit(
+                    f"ARM64 · {completed}/{len(jobs)} · {name} · {seconds}s · {workers} active"
+                )
+        finally:
+            for job in pending:
+                job.cancel()
+
+
 def _compile(src, work, emit, cancelled):
     # Use exactly the ABI flags used to compile profile overrides at link time.
     from . import codegen
@@ -170,7 +228,6 @@ def _compile(src, work, emit, cancelled):
     objects = [name[:-2] + ".o" for name in names]
 
     def unit(name, obj):
-        _check(cancelled)
         codegen.stage_unit(src / name, work / name, work)
         try:
             invoke("gcc", *codegen.CFLAGS, "-c", name, "-o", obj)
@@ -181,24 +238,14 @@ def _compile(src, work, emit, cancelled):
         if h[:6] != b"\x7fELF\x02\x01" or h[16:20] != b"\x01\x00\xb7\x00":
             raise RuntimeError(spanish("diagnostics", "portable.invalid_object"))
 
-    # Cancellation stops issuing new units. In-flight GCC workers finish before
-    # their private directory is cleaned, so cc1/as never write to stale paths.
-    with ThreadPoolExecutor(max_workers=min(5, os.cpu_count() or 2)) as pool:
-        jobs = [
-            pool.submit(unit, name, obj)
-            for name, obj in zip(names, objects, strict=True)
-        ]
-        try:
-            for index, job in enumerate(as_completed(jobs), 1):
-                job.result()
-                _check(cancelled)
-                emit(f"ARM64 · {index}/{len(jobs)}")
-        finally:
-            for job in jobs:
-                job.cancel()
+    _compile_units(names, objects, unit, emit, cancelled)
+    _check(cancelled)
+    emit("ARM64 · archive")
     lib = work / "libgamecode.a"
     (work / "members.rsp").write_text("\n".join(objects), encoding="ascii")
     invoke("ar", "rcsD", lib.name, "@members.rsp")
+    _check(cancelled)
+    emit("ARM64 · verify")
     summary = _summary(invoke, lib, info, objects)
     summary["codegen"] = codegen.STAMP
     _check(cancelled)

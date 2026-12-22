@@ -25,13 +25,6 @@ void push(const int16_t* p, int n) {
 
 
 CHECKS = r"""
-namespace mem {
-constexpr uint32_t kMem2Start = 0x10000, kMem2End = sizeof(bytes);
-constexpr uint32_t kRuntimeStart = 0x60000000, kRuntimeEnd = 0x70000000;
-constexpr uint32_t kFgBucket = 0xE0000000, kFgBucketSize = 0x2800000;
-constexpr uint32_t kMem1 = 0xF4000000, kMem1Size = 0x2000000;
-}
-#include "hle/coreinit_generic_range.inc"
 #include "hle/ax_remix.inc"
 static constexpr uint32_t buf = 0x80000, result = buf + 256;
 static uint32_t guest_call(Cpu*, uint32_t cb, std::initializer_list<uint32_t> args) {

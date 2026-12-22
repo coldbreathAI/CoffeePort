@@ -1,8 +1,8 @@
-CoffeePort 0.4.24  ·  Windows x64
+CoffeePort 0.4.35  ·  Windows x64
 
 CREAR TU PRIMER PORT
 
-Abre CoffeePort-Setup-0.4.24.exe, pulsa ES y elige Instalar. El programa
+Abre CoffeePort-Setup-0.4.35.exe, pulsa ES y elige Instalar. El programa
 incluye el compilador y los lectores de archivos. Un espacio de trabajo
 nuevo empieza vacío. No se incluyen juegos, proyectos ni registros.
 La aplicación se abre en inglés. En Settings, pulsa el botón de Language
@@ -196,6 +196,13 @@ El análisis agrupa los símbolos por módulo, nombre y tipo. Da prioridad a
 los bloqueos confirmados aunque solo afecten a un título. Una búsqueda
 dinámica resuelta no demuestra que se haya llamado a la función. Para
 actualizar la evidencia, abre un registro de la consola en Diagnóstico
-con Solo analizar y repite el análisis. El motor automático 0.4.23 recoge
+con Solo analizar y repite el análisis. El motor automático 0.4.34 recoge
 hasta 256 consultas resueltas y 128 fallidas diferentes por ejecución.
 Los ports antiguos conservan el registro de su motor original.
+
+Recuperar proyectos
+
+En Biblioteca, abre el menú del proyecto y selecciona Eliminar proyecto.
+Puedes preparar otra compilación desde cero. Al confirmar, esa revisión
+se mueve a Proyectos eliminados. Allí puedes elegir Restaurar. Se conservan
+el juego, las partidas y los paquetes exportados. No se libera espacio.

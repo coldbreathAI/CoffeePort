@@ -12,6 +12,18 @@
 uint32_t mem_default_alloc(uint32_t size, int32_t align);
 void mem_default_free(uint32_t p);
 
+// Both GX2R buffers and surfaces use the same pair. Copy it under the lock,
+// then call guest code only after unlocking. Keep release paired for life.
+namespace gx2::buffers {
+struct Allocator { uint32_t alloc = 0, release = 0; };
+inline std::mutex mutex;
+inline Allocator allocator, default_allocator;
+inline Allocator selected_allocator() {
+    std::lock_guard lock(mutex);
+    return allocator.alloc ? allocator : default_allocator;
+}
+}
+
 namespace gx2::resources {
 using namespace Latte;
 using Info = LatteAddrLib::AddrSurfaceInfo_OUT;
@@ -23,6 +35,11 @@ inline bool valid(uint32_t ptr, uint32_t size) {
                     (ptr >= mem::kMem1 && end <= mem::kMem1 + mem::kMem1Size) ||
                     (ptr >= mem::kFgBucket && end <= mem::kFgBucket + mem::kFgBucketSize) ||
                     (ptr >= 0x10000 && end <= 0x4000000));
+}
+// Internal surfaces can live in a host staging region. An API output or a
+// guest-authored callback table must never overlap those private bytes.
+inline bool guest_range(uint32_t ptr, uint32_t size) {
+    return valid(ptr, size) && (uint64_t(ptr) + size <= mem::kHostStart || ptr >= mem::kRuntimeEnd);
 }
 inline GX2Surface* descriptor(uint32_t addr) {
     return valid(addr, sizeof(GX2Surface)) && !(addr & 3) ? reinterpret_cast<GX2Surface*>(mem::ptr(addr)) : nullptr;
@@ -45,6 +62,25 @@ inline uint32_t mip_pitch(uint32_t ptr, uint32_t level) {
     Info info{};
     gx2calc::CalculateSurfaceInfo(s, level, &info);
     return info.pitch;
+}
+
+// One layer at this level, including tile padding and all samples. BC
+// pitch and height are measured in blocks, never individual pixels.
+inline uint32_t mip_slice_size(uint32_t ptr, uint32_t level) {
+    auto* s = descriptor(ptr);
+    if (!s || !supported(*s) || level >= s->numLevels) return 0;
+    Info info{};
+    gx2calc::CalculateSurfaceInfo(s, level, &info);
+    const uint64_t bytes = uint64_t(info.pitch) * info.height *
+        (GetFormatBits(s->format.value()) / 8u) * (1u << uint32_t(s->aa));
+    return bytes <= UINT32_MAX ? uint32_t(bytes) : 0;
+}
+inline uint32_t swizzle_offset(uint32_t ptr, uint32_t level) {
+    auto* s = descriptor(ptr);
+    if (!s || !supported(*s) || level >= s->numLevels) return 0;
+    const auto tile=uint32_t(s->tileMode.value()),swizzle=uint32_t(s->swizzle);
+    if (tile < 4 || tile > 15 || level >= ((swizzle>>16)&255u)) return 0;
+    return swizzle & 0xffff;
 }
 
 struct Range { uint32_t addr = 0, size = 0; };
@@ -76,10 +112,15 @@ inline void invalidate(Range data) {
 // Guest allocations are contiguous, with an aligned start for the mip chain.
 // Never free guest-supplied memory, even if a descriptor was copied or reused.
 inline std::mutex resource_mutex;
-inline std::unordered_map<uint32_t, uint32_t> owned;
-inline bool create(uint32_t ptr, uint32_t flags, bool user, uint32_t image = 0, uint32_t mips = 0) {
+struct SurfaceAllocation { uint32_t image, flags, release; };
+inline std::unordered_map<uint32_t, SurfaceAllocation> owned;
+inline bool create(uint32_t ptr, uint32_t flags, bool user, uint32_t image = 0,
+                   uint32_t mips = 0, Cpu* cpu = nullptr) {
     auto* out = descriptor(ptr);
     if (!out || !supported(*out)) return false;
+    constexpr uint32_t allocated = 1u << 29, locked = 1u << 30;
+    flags = (flags & ~(allocated | locked)) | (user ? 0u : allocated);
+    const auto cb = !user && cpu ? buffers::selected_allocator() : buffers::Allocator{};
     GX2Surface s = *out;
     if (!user) s.resFlag = flags;
     gx2calc::CalcSurfaceSizeAndAlignment(&s);
@@ -96,37 +137,61 @@ inline bool create(uint32_t ptr, uint32_t flags, bool user, uint32_t image = 0, 
         const uint64_t offset = (uint64_t(s.imageSize) + align - 1) & ~uint64_t(align - 1);
         const uint64_t total = offset + s.mipSize;
         if (total > mem::kMem2End - mem::kMem2Start) return false;
-        image = mem_default_alloc(uint32_t(total), int32_t(align));
-        if (!image) return false;
+        // Reserve the descriptor before a potentially reentrant guest call.
+        // An empty reservation owns no guest memory and cannot be destroyed.
+        {
+            std::lock_guard lk(resource_mutex);
+            if (!owned.emplace(ptr, SurfaceAllocation{}).second) return false;
+        }
+        struct Reservation {
+            uint32_t ptr;
+            ~Reservation() {
+                if (!ptr) return;
+                std::lock_guard lk(resource_mutex);
+                owned.erase(ptr);
+            }
+        } reservation{ptr};
+        image = cb.alloc ? guest_call(cpu, cb.alloc, {flags, uint32_t(total), align})
+                         : mem_default_alloc(uint32_t(total), int32_t(align));
+        if (!valid(image, uint32_t(total)) || (image & (align - 1)) ||
+            (image < ptr + sizeof(GX2Surface) && ptr < uint64_t(image) + total)) return false;
         mips = s.mipSize ? image + uint32_t(offset) : 0;
+        s.imagePtr = image;
+        s.mipPtr = mips;
+        std::lock_guard lk(resource_mutex);
+        owned.at(ptr) = {image, flags, cb.release};
+        reservation.ptr = 0;
+        *out = s;
+        return true;
     }
     s.imagePtr = image;
     s.mipPtr = s.mipSize ? mips : 0;
     {
         std::lock_guard<std::mutex> lk(resource_mutex);
-        if (owned.count(ptr)) {
-            if (!user) mem_default_free(image);
-            return false;
-        }
-        if (!user) owned.emplace(ptr, image);
+        if (owned.count(ptr)) return false;
         *out = s;
     }
     return true;
 }
-inline void destroy(uint32_t ptr) {
+inline void destroy(uint32_t ptr, Cpu* cpu = nullptr, uint32_t options = 0) {
     GX2Surface* s = descriptor(ptr);
     if (!s) return;
-    uint32_t allocation = 0;
+    SurfaceAllocation allocation{};
     {
         std::lock_guard<std::mutex> lk(resource_mutex);
         if (auto it = owned.find(ptr); it != owned.end()) {
             allocation = it->second;
+            if (!allocation.image || (allocation.release && !cpu)) return;
             owned.erase(it);
         }
         s->imagePtr = 0;
         s->mipPtr = 0;
     }
-    if (allocation) mem_default_free(allocation);
+    if (!allocation.image || (options & (1u << 23))) return;
+    if (cpu) gx2::wait_for_buffer_users();
+    if (allocation.release)
+        guest_call(cpu, allocation.release, {allocation.flags | (options & 0xf80000), allocation.image});
+    else mem_default_free(allocation.image);
 }
 
 struct Window {

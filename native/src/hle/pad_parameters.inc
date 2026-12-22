@@ -16,12 +16,47 @@ using coffee_vpad::Pair;
 using coffee_vpad::Motion;
 using coffee_vpad::gamepad;
 struct Remote {
-    Pair position, acceleration, distance;
-    bool request_ir = false;
+    Pair position, acceleration, distance, horizontal, correction{.03f,.4f};
+    coffee_vpad::CrossStick emulation[2];
+    coffee_vpad::Repeat repeat;
+    coffee_vpad::Basis reference, direction;
+    coffee_vpad::Vec3 angle{}, magnification{1,1,1};
+    float height=0, zero=0, dir_weight=0, dpd_weight=0, direction_gain=1;
+    uint32_t drift=1, mpls_callback=0, dpd_callback=0;
+    bool request_ir=false, aim=false, revise=false, power_save=false;
+    uint32_t mpls=0, extension_hold=0;
+    uint8_t dummy=0, led=1, ir_format=1;
+    bool calibrated=false, have_angle=false, pointing=false;
+    input::PadState origin{};
+    coffee_vpad::Vec3 bias{}, sum{}, prior_angle{};
+    uint64_t calibration_sample=0;
+    int calibration=-1;
+    float pointer_x=0, pointer_y=0, pointer_center=0;
+    uint32_t buffer=0, count=0, latest=0, sample_format=0;
+    coffee_vpad::Repeat::Clock::time_point activity=coffee_vpad::Repeat::Clock::now();
+    uint32_t last_buttons=0;
+    uint16_t pending_title[17]{};
+    bool tight_acc=false, tight_pos=false, tight_hori=false, tight_dist=false, tight_buttons=false;
+    bool dir_correct=false, acc_correct=false, dpd_correct=false, zero_play=false;
 };
 Remote remote[4];
+uint32_t mpls_workspace=0;
+struct BoardZero {
+    double offset[4]{};
+    bool set=false;
+} board_zero;
+std::atomic<uint32_t> sampling[4]{}, sync_callback{0}, clear_callback{0};
+std::atomic<uint8_t> dpd_detection{0}, dpd_sensitivity{3}, sensor_position{0}, speaker_volume{0};
+std::atomic<bool> kpad_callback{false}, sensor_power{false}, sensor_request{false};
+std::atomic<uint8_t> sleep_minutes{0};
+std::atomic<uint32_t> inactive_period{0};
+std::atomic<int> fs_low{15}, fs_high{72};
 
+std::atomic<bool> im_ready{false}, board_enabled{false};
+void clear_session();
 void init() {
+    if (accept_connection) disconnected=false;
+    im_ready=true;
     previous_hold = 0;
     initialized = true;
 }
@@ -35,10 +70,23 @@ void shutdown() {
     initialized = false;
     reset();
     for (unsigned i = 0; i < 4; ++i) {
-        callbacks[i] = connect_cb[i] = extension_cb[i] = format[i] = 0;
+        callbacks[i] = connect_cb[i] = extension_cb[i] = format[i] = sampling[i] = 0;
     }
     last_pro = last_extension = -1;
+    sync_callback = clear_callback = dpd_detection = speaker_volume = sensor_position = 0;
+    dpd_sensitivity=3;
+    kpad_callback=sensor_power=sensor_request=false;
+    sleep_minutes=0; inactive_period=0;
+    fs_low=15; fs_high=72;
+    urcc_enabled=true;
+    remote_enabled=false;
+    accept_connection=true;
+    disconnected=false;
+    im_ready=board_enabled=false;
     std::lock_guard lock(mutex);
+    clear_session();
+    mpls_workspace=0;
+    board_zero={};
     for (auto& r : remote) r = Remote{};
 }
 
@@ -85,10 +133,24 @@ template<class F> void update(Cpu* c, F operation) {
     operation(gamepad[index]);
 }
 void ir(Cpu* c, bool enable) {
-    std::lock_guard lock(mutex);
     const auto index = arg(c, 0);
-    if (index < 4) remote[index].request_ir = enable;
-    // Do not fabricate a valid IR coordinate for an emulated Pro Controller.
+    if (index>=4) return;
+    uint32_t cb;
+    {
+        std::lock_guard lock(mutex);
+        if (remote[index].request_ir == enable) return;
+        remote[index].request_ir = enable;
+        remote[index].ir_format = 1;
+        cb=remote[index].dpd_callback;
+    }
+    // A disconnected remote finishes the request without producing IR data.
+    static thread_local bool busy=false;
+    if (cb && !busy) {
+        busy=true;
+        guest_call(c,cb,{index,0});
+        guest_call(c,cb,{index,1});
+        busy=false;
+    }
 }
 } // namespace pad_config
 

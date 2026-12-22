@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 import zlib
+from itertools import pairwise
 from pathlib import Path
 
 from .build import CREATE, ROOT
@@ -24,7 +25,20 @@ MAX_PACKAGE = 32 << 20
 MAX_EXPANDED = 192 << 20
 MAX_CANDIDATE_BYTES = 64 << 20
 UE3_MAGIC = b"\x9e\x2a\x83\xc1"
-CONTAINER_TYPES = {".bin", ".dat", ".arc", ".sarc", ".pak", ".pack", ".cache"}
+CONTAINER_TYPES = {
+    ".bin",
+    ".dat",
+    ".arc",
+    ".sarc",
+    ".pak",
+    ".pack",
+    ".cache",
+    ".szs",
+    ".yaz0",
+}
+MAX_ARCHIVE_MEMBERS = 16384
+MAX_ARCHIVE_DEPTH = 6
+MAX_YAZ_SECONDS = 8.0
 GFD_PREFIX = struct.pack(">4sII", b"Gfx2", 32, 7)
 GFD_HEADER = struct.Struct(">4s7I")
 MASK64 = (1 << 64) - 1
@@ -298,7 +312,195 @@ def embedded_gfd(data, checkpoint, *, allow_single=False):
                 break
 
 
-def gfd_candidates(folder, checkpoint):
+def sharcfb_pixels(data, checkpoint):
+    """Read inline GX2 binaries as in native/src/platform/shader_scan_switch.cpp.
+
+    https://nintendo-formats.com/libs/agl/sharcfb.html
+    The Wii U's BAHS container holds little-endian structs and *relative*
+    program pointers. Keep the microcode bytes in their original order.
+    """
+    if len(data) < 32 or data[:4] != b"BAHS":
+        return []
+    version, size, endian, reserved, name = struct.unpack_from("<5I", data, 4)
+    section = 24 + name
+    if (
+        not 0 < version <= 8
+        or size != len(data)
+        or endian != 1
+        or reserved
+        or not name
+        or section + 8 > size
+        or data[section - 1]
+    ):
+        return []
+    length, count = struct.unpack_from("<II", data, section)
+    end = section + length
+    if count > 32768 or length < 8 + 16 * count or end > size:
+        return []
+    at = section + 8
+    records = []
+    for i in range(count):
+        if i % 128 == 0:
+            checkpoint()
+        if at + 16 > end:
+            return []
+        stride, stage, offset, span = struct.unpack_from("<4I", data, at)
+        base = at + 16
+        at += stride
+        if stride < 16 + span or at > end:
+            return []
+        # A vertex candidate also needs a fetch layout and matching pixel
+        # state. Never invent them from adjacent archive entries.
+        if stage != 1 or offset not in (0, 16) or span < 0xB0:
+            continue
+        words = struct.unpack_from("<44I", data, base)
+        n, ptr, mode = words[41:]
+        if (
+            words[4] > 32
+            or words[2] & 63 > 32
+            or mode > 1
+            or not 8 <= n <= 0x40000
+            or n % 8
+            or ptr < 0xB0
+            or ptr % 4
+            or ptr + n > span
+        ):
+            continue
+        records.append(
+            struct.pack("<43I", n, mode, *words[:41])
+            + data[base + ptr : base + ptr + n]
+        )
+    return records if at == end else []
+
+
+def unpack_yaz0(data, expected, checkpoint):
+    """Decode one bounded Yaz0 member, including overlapping copies."""
+    if (
+        len(data) < 16
+        or data[:4] != b"Yaz0"
+        or not 0 < expected <= MAX_PACKAGE
+        or struct.unpack_from(">I", data, 4)[0] != expected
+    ):
+        raise ValueError("Invalid Yaz0 header")
+    out = bytearray()
+    at, poll = 16, 0
+    try:
+        while len(out) < expected:
+            if len(out) >= poll:
+                checkpoint()
+                poll = len(out) + 65536
+            flags = data[at]
+            at += 1
+            if flags == 255 and len(out) + 8 <= expected and at + 8 <= len(data):
+                out.extend(data[at : at + 8])
+                at += 8
+                continue
+            for bit in range(7, -1, -1):
+                if len(out) == expected:
+                    break
+                if flags & (1 << bit):
+                    out.append(data[at])
+                    at += 1
+                    continue
+                high, low = data[at], data[at + 1]
+                at += 2
+                distance = ((high & 15) << 8) + low + 1
+                length = high >> 4
+                if length:
+                    length += 2
+                else:
+                    length = data[at] + 18
+                    at += 1
+                if distance > len(out) or len(out) + length > expected:
+                    raise ValueError("Invalid Yaz0 copy")
+                start = len(out) - distance
+                match = out[start : start + length]
+                if length > distance:
+                    match = (match * ((length + distance - 1) // distance))[:length]
+                out.extend(match)
+    except IndexError as exc:
+        raise ValueError("Truncated Yaz0 data") from exc
+    if len(data) - at > 255 or any(data[at:]):
+        raise ValueError("Unexpected Yaz0 tail")
+    return out
+
+
+def sarc_ranges(data, limit):
+    """Validate the entire table before visiting a member. Never extract paths."""
+    if len(data) < 40 or data[:4] != b"SARC":
+        return []
+    order = {b"\xfe\xff": ">", b"\xff\xfe": "<"}.get(bytes(data[6:8]))
+    if not order:
+        return []
+    header, _, size, base, version = struct.unpack_from(order + "HHIIH", data, 4)
+    if header != 20 or size != len(data) or version != 0x100 or base > size:
+        return []
+    magic, width, count = struct.unpack_from(order + "4sHH", data, header)
+    names = 32 + 16 * count
+    if (
+        magic != b"SFAT"
+        or width != 12
+        or count > limit
+        or names + 8 > base
+        or struct.unpack_from(order + "4sH", data, names) != (b"SFNT", 8)
+    ):
+        return []
+    members = []
+    for at in range(32, names, 16):
+        first, last = struct.unpack_from(order + "II", data, at + 8)
+        if first > last or base + last > size:
+            return []
+        members.append((base + first, base + last))
+    members.sort()
+    if any(left[1] > right[0] for left, right in pairwise(members)):
+        return []
+    return members
+
+
+class ArchiveReader:
+    """Share expansion, member and decode budgets across one entire port."""
+
+    def __init__(self, checkpoint):
+        self.checkpoint = checkpoint
+        self.expanded = MAX_EXPANDED
+        self.members = MAX_ARCHIVE_MEMBERS
+        self.yaz_seconds = MAX_YAZ_SECONDS
+
+    def walk(self, data, depth=0):
+        if depth > MAX_ARCHIVE_DEPTH or len(data) < 8:
+            return
+        self.checkpoint()
+        if data[:4] == b"Yaz0":
+            n = struct.unpack_from(">I", data, 4)[0]
+            if n > min(self.expanded, MAX_PACKAGE) or self.yaz_seconds <= 0:
+                return
+            self.expanded -= n
+            start = time.monotonic()
+
+            def poll():
+                self.checkpoint()
+                if time.monotonic() - start > self.yaz_seconds:
+                    raise ValueError("Yaz0 time budget exhausted")
+
+            try:
+                plain = unpack_yaz0(data, n, poll)
+            except ValueError:
+                return
+            finally:
+                self.yaz_seconds -= time.monotonic() - start
+            yield from self.walk(memoryview(plain), depth + 1)
+        elif data[:4] == b"SARC":
+            members = sarc_ranges(data, self.members)
+            self.members -= len(members)
+            for start, end in members:
+                yield from self.walk(data[start:end], depth + 1)
+        elif data[:4] == b"BAHS":
+            yield data, False, True
+        elif data[:4] == b"Gfx2" and len(data) <= MAX_FILE:
+            yield bytes(data), True, True
+
+
+def shader_candidates(folder, checkpoint):
     # Give standalone shaders priority. Then scan named shader banks ahead of
     # other binary archives, with a shared I/O budget across the whole game.
     banks, archives = [], []
@@ -309,7 +511,14 @@ def gfd_candidates(folder, checkpoint):
         for name in sorted(filenames):
             file = root / name
             if not name.lower().endswith((".gsh", ".gfd")):
-                if "shader" in name.lower():
+                if (
+                    "shader" in name.lower()
+                    or file.suffix.lower() == ".sharcfb"
+                    or (
+                        "shader" in root.name.lower()
+                        and file.suffix.lower() in CONTAINER_TYPES
+                    )
+                ):
                     if len(banks) < MAX_CONTAINER_FILES:
                         banks.append(file)
                 elif (
@@ -325,16 +534,16 @@ def gfd_candidates(folder, checkpoint):
                     raw = stream.read(MAX_FILE + 1)
             yield raw, True, False
     remaining = MAX_CONTAINER_BYTES
-    expanded = MAX_EXPANDED
+    reader = ArchiveReader(checkpoint)
     for file in (banks + archives)[:MAX_CONTAINER_FILES]:
         checkpoint()
-        if remaining < 128:
+        if remaining < 16:
             return
         try:
             if linked(file) or not file.is_file():
                 continue
             size = file.stat().st_size
-            if not 128 <= size <= min(MAX_FILE, remaining):
+            if not 16 <= size <= min(MAX_FILE, remaining):
                 continue
             remaining -= size
             with file.open("rb") as stream:
@@ -344,6 +553,9 @@ def gfd_candidates(folder, checkpoint):
             continue
         if len(data) != size:
             continue
+        if data.startswith((b"BAHS", b"SARC", b"Yaz0")):
+            yield from reader.walk(memoryview(data))
+            continue
         chunks = ue3_lzo_table(data)
         if not chunks and data.startswith(UE3_MAGIC) and data.find(UE3_MAGIC, 4) >= 0:
             # A damaged or unsupported compressed package can contain raw
@@ -351,9 +563,9 @@ def gfd_candidates(folder, checkpoint):
             continue
         if chunks:
             needed = sum(row[2] for row in chunks)
-            if needed > min(expanded, MAX_PACKAGE):
+            if needed > min(reader.expanded, MAX_PACKAGE):
                 continue
-            expanded -= needed
+            reader.expanded -= needed
             try:
                 data = unpack_ue3(data, chunks, checkpoint)
             except ValueError:
@@ -363,7 +575,7 @@ def gfd_candidates(folder, checkpoint):
             yield raw, paired, bool(chunks)
 
 
-def collect(folder, checkpoint):
+def collect(folder, checkpoint, inventory=None):
     found = skipped = total = 0
     programs, pairs = {}, {}
     pair_bytes = 0
@@ -374,9 +586,16 @@ def collect(folder, checkpoint):
     # preserving discovery order for ties instead of filling up on bank one.
     ranked = {}
     candidate_bytes = 0
-    for raw, paired, compressed in gfd_candidates(folder, checkpoint):
-        found += 1
-        records = pixel_records(raw)
+    for raw, paired, compressed in shader_candidates(folder, checkpoint):
+        if raw[:4] == b"BAHS":
+            records = sharcfb_pixels(raw, checkpoint)
+            if inventory is not None and records:
+                inventory["sharcfb"] = inventory.get("sharcfb", 0) + len(records)
+            if not records:
+                continue
+        else:
+            found += 1
+            records = pixel_records(raw)
         if (
             paired
             and len(records) == 1
@@ -516,11 +735,18 @@ def prepare(game, work, log, checkpoint):
     found = 0
     counts = [0, 0]
     scanned = False
+    skipped = 0
+    inventory = {}
     try:
-        programs, pairs, found, skipped = collect(game / "content", checkpoint)
+        programs, pairs, found, skipped = collect(
+            game / "content", checkpoint, inventory
+        )
         scanned = True
         for vertex, batch in enumerate((programs, pairs)):
-            if not batch or sum(counts) >= MAX_RECORDS or len(seed) >= MAX_DATA:
+            if not batch:
+                continue
+            if sum(counts) >= MAX_RECORDS or len(seed) >= MAX_DATA:
+                skipped += len(batch)
                 continue
             try:
                 part, counts[vertex] = translate(
@@ -535,16 +761,19 @@ def prepare(game, work, log, checkpoint):
             except InterruptedError:
                 raise
             except (OSError, ValueError) as exc:
+                skipped += len(batch)
                 # The two stages are independent, keep every usable stage.
                 log(
                     f"Shaders · {'VS' if vertex else 'PS'} · GPU runtime ({type(exc).__name__})"
                 )
-        if found:
+        if inventory:
+            log(f"Shaders · SHARCFB {inventory['sharcfb']}")
+        if found or inventory:
             log(
                 f"Shaders · GFD {found} · PS {counts[0]} · VS {counts[1]} · SD +{len(seed)} B"
             )
         if skipped:
-            log(f"Shaders · {skipped} GFD / GPU runtime")
+            log(f"Shaders · {skipped} / GPU runtime")
     except InterruptedError:
         raise
     except (OSError, ValueError) as exc:
@@ -559,6 +788,8 @@ def prepare(game, work, log, checkpoint):
         encoding="ascii",
     )
     return {
+        **inventory,
+        **({"skipped": skipped} if skipped else {}),
         "scanned": scanned,
         "gfd": found,
         "pixel": counts[0],

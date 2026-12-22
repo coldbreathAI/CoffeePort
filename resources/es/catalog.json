@@ -561,6 +561,410 @@
     "localized_messages": {
       "title": "Traducciones al español de la aplicación de escritorio",
       "detail": "CoffeePort lee los mensajes en español de archivos de idioma independientes. Así se pueden actualizar la interfaz y el historial de cambios sin editar el código de la aplicación."
+    },
+    "block_heap": {
+      "title": "Montones de bloques",
+      "detail": "Reserva, alinea y libera bloques con los registros de memoria de la propia aplicación."
+    },
+    "legacy_audio_mix": {
+      "title": "Mezcla de audio clásica",
+      "detail": "Aplica volumen, panorámica, fundidos y envíos auxiliares al audio estéreo y mono del televisor y el GamePad."
+    },
+    "guest_streams": {
+      "title": "Búferes de salida de GX2",
+      "detail": "Configura los búferes y guarda o recupera las posiciones de escritura en el orden de los comandos. Deko aún no escribe los vértices de salida."
+    },
+    "offline_user_data": {
+      "title": "Consultas de cuentas y partidas sin conexión",
+      "detail": "Indica cuándo falta contenido de Miiverse o una operación de Mii no está disponible. Las partidas de otras aplicaciones siguen aisladas."
+    },
+    "service_coverage": {
+      "title": "Informes de compatibilidad de servicios",
+      "detail": "Identifica las limitaciones gráficas, de audio y de servicios sin conexión aunque el motor pueda enlazar esas funciones."
+    },
+    "service_plan": {
+      "title": "Resolución común de servicios",
+      "detail": "Comprueba cada función con el motor instalado e indica en el informe qué llamadas usan adaptadores de compatibilidad."
+    },
+    "audio_bridges": {
+      "title": "Servicios de audio compartidos",
+      "detail": "Las funciones equivalentes de sndcore2 y snduser2 usan el mismo motor AX y MIX tanto en la carga estática como en la dinámica."
+    },
+    "remote_accessories": {
+      "title": "Detección de accesorios",
+      "detail": "Indica que las extensiones del mando de Wii y el control HDMI no están disponibles sin enviar solicitudes al dispositivo."
+    },
+    "device_profiles": {
+      "title": "Disponibilidad de dispositivos",
+      "detail": "Responde a las consultas de la cámara, el lector NFC y las interfaces USB en modo desconectado."
+    },
+    "offline_adapters": {
+      "title": "Servicios del sistema sin conexión",
+      "detail": "Devuelve los errores correspondientes a operaciones de red sin conexión y llamadas del sistema no disponibles. Las partidas de otras aplicaciones permanecen aisladas."
+    },
+    "archive_programs": {
+      "title": "Shaders de píxeles en archivos",
+      "detail": "Prepara en Windows los programas de píxeles SHARCFB compatibles, incluidos los de contenedores SARC y Yaz0. La consola compila las variantes restantes cuando las necesita."
+    },
+    "vertex_outputs": {
+      "title": "Compilación de shaders de vértices",
+      "detail": "Separa las salidas de rasterización de los bloques de captura al compilar shaders para la consola desde Windows."
+    },
+    "draw_stages": {
+      "title": "Selección y distribución de shaders",
+      "detail": "Da prioridad a las dos etapas del dibujo actual. Resuelve conflictos entre salidas sin cambiar la entrada del shader de píxeles. Repite la traducción si la distribución guardada no es válida."
+    },
+    "shader_ranges": {
+      "title": "Comprobación de la caché de dibujo",
+      "detail": "Lee los programas gráficos cuando ambas etapas estén listas y sus datos estén dentro de los límites de la memoria emulada."
+    },
+    "index_ranges": {
+      "title": "Límites de geometría",
+      "detail": "Comprueba los rangos de índices y el tamaño de la geometría expandida antes de reservar memoria o leer datos."
+    },
+    "shader_writer": {
+      "title": "Compresión de caché en segundo plano",
+      "detail": "Comprime los shaders fuera del hilo de renderizado con una cola de tamaño limitado. La duración del fotograma incluye la presentación."
+    },
+    "fault_record": {
+      "title": "Registro inicial de fallos",
+      "detail": "Guarda la excepción y las posiciones del código antes de recorrer la pila. Conserva los registros entre reinicios rápidos."
+    },
+    "cpu_context": {
+      "title": "Detalles de la excepción",
+      "detail": "Muestra la excepción de CPU y las posiciones relativas del código en el informe de sesión cuando estén disponibles. Omite nombres de hilos y direcciones de memoria del resumen."
+    },
+    "shared_link": {
+      "title": "Comprobación del motor común",
+      "detail": "Verifica el perfil junto con su motor. Aplica la misma preparación de shaders y comprobación de enlace en ambos casos."
+    },
+    "profile_retry": {
+      "title": "Reanudar un proyecto",
+      "detail": "Comprueba el ejecutable exacto con los servicios del motor común antes de ofrecer la reanudación."
+    },
+    "shared_imports": {
+      "title": "Servicios comunes de Wii U",
+      "detail": "Usa los mismos servicios en ambos perfiles. Conserva las correcciones de cada ejecutable por separado."
+    },
+    "guest_coroutines": {
+      "title": "Cambio de corrutinas",
+      "detail": "Conserva los registros y las llamadas activas cuando una corrutina se suspende y continúa en el mismo hilo."
+    },
+    "unit_allocator": {
+      "title": "Bloques de memoria",
+      "detail": "Admite montículos de bloques fijos y rechaza enlaces incorrectos en la lista de bloques libres."
+    },
+    "guest_save_queue": {
+      "title": "Operaciones asíncronas de guardado",
+      "detail": "Procesa directorios, escrituras por posición y consultas de espacio por usuario. Mantiene aisladas las partidas de otros títulos."
+    },
+    "audio_devices": {
+      "title": "Audio y compresión",
+      "detail": "Comparte controles de mezcla y funciones de retorno entre bibliotecas. Las curvas de compresión son aproximadas."
+    },
+    "voice_ownership": {
+      "title": "Cambios en las voces de audio",
+      "detail": "Protege cambios simultáneos de las voces y ajusta la posición de bucle durante la reproducción."
+    },
+    "stick_thresholds": {
+      "title": "Umbrales de las palancas",
+      "detail": "Ajusta por separado los umbrales de cada palanca y conserva el control de inclinación del perfil."
+    },
+    "local_accounts": {
+      "title": "Cuenta sin conexión",
+      "detail": "Informa de que el perfil está desconectado sin leer datos de la cuenta del equipo ni enviar actividad."
+    },
+    "service_scope": {
+      "title": "Disponibilidad de servicios",
+      "detail": "Indica si el proyecto necesita memoria fija, archivos aislados o servicios en primer plano."
+    },
+    "title_limits": {
+      "title": "Catálogo local",
+      "detail": "Limita las consultas del sistema al título en ejecución y mantiene vacío el historial."
+    },
+    "display_settings": {
+      "title": "Ajustes de pantalla",
+      "detail": "Aplica los ajustes de TV y GamePad durante la sesión y comprueba los modos de pantalla."
+    },
+    "task_batches": {
+      "title": "Colas de trabajo",
+      "detail": "Permite ejecutar tareas en grupos y consultar su avance y finalización."
+    },
+    "stream_units": {
+      "title": "Límites de vídeo",
+      "detail": "Detecta el comienzo del vídeo H.264, las imágenes de referencia y los segmentos sin salir del búfer."
+    },
+    "guest_input": {
+      "title": "Estado de los periféricos",
+      "detail": "Aísla los ajustes de cada mando virtual e indica si falta un accesorio USB."
+    },
+    "ax_frames": {
+      "title": "Tiempos de audio",
+      "detail": "Gestiona retardos de voz entre fotogramas y mezclas a 32 y 48 kHz."
+    },
+    "idle_preferences": {
+      "title": "Temporizadores de inactividad",
+      "detail": "Separa los temporizadores del programa de los ajustes de energía del equipo."
+    },
+    "temporary_volume": {
+      "title": "Archivos temporales",
+      "detail": "Usa un volumen temporal independiente con su propia cuota y sus propios identificadores."
+    },
+    "build_evidence": {
+      "title": "Revisión del port",
+      "detail": "Revisa en el informe las texturas y las sesiones de consola que corresponden al mismo ejecutable."
+    },
+    "embedded_resources": {
+      "title": "Verificación del ejecutable",
+      "detail": "Comprueba los sombreadores y el índice de archivos integrados antes de empaquetar."
+    },
+    "smaller_batches": {
+      "title": "Compilación de sombreadores",
+      "detail": "Reintenta los lotes fallidos en grupos pequeños y conserva los programas que se compilan."
+    },
+    "guest_screen": {
+      "title": "Búferes de pantalla",
+      "detail": "Dibuja texto y píxeles en búferes independientes para el televisor y el GamePad."
+    },
+    "guest_pages": {
+      "title": "Memoria virtual",
+      "detail": "Reserva páginas dentro de un espacio limitado con una asignación activa por página física."
+    },
+    "thread_teardown": {
+      "title": "Liberación de hilos",
+      "detail": "Ejecuta la función de liberación registrada cuando se devuelven los recursos del hilo."
+    },
+    "guest_settings": {
+      "title": "Ajustes de sesión",
+      "detail": "Valida las solicitudes de configuración y ejecuta los avisos de finalización dentro del proceso."
+    },
+    "guest_profiles": {
+      "title": "Perfiles de red locales",
+      "detail": "Mantiene los perfiles de red en memoria durante la sesión. Las interfaces físicas siguen desconectadas."
+    },
+    "guest_ipc": {
+      "title": "Búferes compartidos",
+      "detail": "Controla las reservas de memoria y los límites de los mensajes. Los dispositivos externos siguen sin estar disponibles."
+    },
+    "remote_audio": {
+      "title": "Audio de los mandos",
+      "detail": "Mantiene muestras mono independientes para cada mando virtual."
+    },
+    "local_volumes": {
+      "title": "Volúmenes locales",
+      "detail": "Aplica permisos de sesión y comprueba las cuotas en directorios temporales privados."
+    },
+    "service_intake": {
+      "title": "Servicios al compilar",
+      "detail": "Reconoce funciones de almacenamiento, comunicación local y lector de etiquetas. El informe indica las limitaciones de red y dispositivos."
+    },
+    "virtual_station": {
+      "title": "Ajustes de mandos",
+      "detail": "Guarda cada configuración en su propio espacio virtual e indica si el lector está vacío."
+    },
+    "guest_handles": {
+      "title": "Vida útil de los identificadores",
+      "detail": "Controla las referencias del juego y rechaza los identificadores caducados."
+    },
+    "guest_social": {
+      "title": "Datos de comunidad sin conexión",
+      "detail": "Lee datos de comunidad de la memoria del juego y completa solicitudes locales sin iniciar sesión."
+    },
+    "radio_waits": {
+      "title": "Colas de mensajes locales",
+      "detail": "Libera los hilos en espera al recibir un mensaje, cancelar o cerrar la sesión. No hay conexión con otras consolas."
+    },
+    "local_storage_info": {
+      "title": "Almacenamiento virtual",
+      "detail": "Enumera los volúmenes virtuales y valida las solicitudes de montaje dentro del entorno del juego."
+    },
+    "ax_effect_callbacks": {
+      "title": "Funciones de audio",
+      "detail": "Comparte las funciones de asignación de memoria entre las dos bibliotecas de audio. Los búferes de retardo permanecen en el motor."
+    },
+    "guest_task_values": {
+      "title": "Datos de tareas en segundo plano",
+      "detail": "Lee y copia nombres, identificadores y preferencias en la memoria del juego. No se pueden lanzar trabajos en red."
+    },
+    "audio_multivoice": {
+      "title": "Voces multicanal",
+      "detail": "Reserva y mezcla grupos de voces con desplazamientos por canal, estado de reproducción y salidas independientes."
+    },
+    "community_fields": {
+      "title": "Registros sin conexión",
+      "detail": "Lee campos de publicaciones y temas y prepara parámetros de comunidad en memoria. No se pueden publicar mensajes en línea."
+    },
+    "ipv4_local": {
+      "title": "Direcciones IPv4 locales",
+      "detail": "Convierte direcciones numéricas y resuelve localhost sin usar la red del dispositivo. Cada lista se libera con la función de su asignador original."
+    },
+    "catalog_resolution": {
+      "title": "Comprobación de bibliotecas",
+      "detail": "Reconoce registros locales de inicio y funciones LZMA en ambos perfiles. Las funciones de compresión pendientes siguen bloqueando la compilación."
+    },
+    "compression_properties": {
+      "title": "Búferes de LZMA",
+      "detail": "Descomprime búferes LZMA1 y maneja opciones e historial en memoria. Faltan la codificación y la descompresión por bloques."
+    },
+    "launch_info_records": {
+      "title": "Registros de inicio",
+      "detail": "Gestiona los registros de inicio y prepara los parámetros de las tareas en segundo plano durante la sesión."
+    },
+    "device_mix_levels": {
+      "title": "Mezcla de audio",
+      "detail": "Lee el último bloque de sonido y aplica la mezcla de bajas frecuencias con seis canales de salida."
+    },
+    "ppc_debug_services": {
+      "title": "Formato de instrucciones",
+      "detail": "Interpreta las instrucciones PowerPC reconocidas y controla el ciclo de los controladores virtuales. Indica las instrucciones desconocidas."
+    },
+    "revision_recovery": {
+      "title": "Recuperación de proyectos",
+      "detail": "Mueve una revisión a Proyectos eliminados, prepara una compilación desde cero o recupérala después. Se conservan los paquetes exportados."
+    },
+    "slow_compiler": {
+      "title": "Actividad del compilador",
+      "detail": "Consulta qué archivo sigue compilándose y cuánto tiempo lleva durante una compilación larga."
+    },
+    "rectangle_lists": {
+      "title": "Rectángulos de GX2",
+      "detail": "Genera dos triángulos a partir de tres esquinas para los efectos de pantalla y la interfaz."
+    },
+    "launcher_return": {
+      "title": "Volver a la biblioteca",
+      "detail": "Mantén L, R, + y − durante tres segundos al jugar con un port actualizado desde el launcher 1.4.1."
+    },
+    "transition_workers": {
+      "title": "Cambios de escena",
+      "detail": "Descarta las llamadas de hilos antiguos y libera recursos de los hilos inactivos al cambiar de escena."
+    },
+    "optional_network": {
+      "title": "Servicios sin conexión",
+      "detail": "Responde a más solicitudes de red con errores locales. El juego en línea sigue sin estar disponible."
+    },
+    "profiling_markers": {
+      "title": "Marcadores gráficos",
+      "detail": "Registra los marcadores de software en local. Los contadores de hardware no están disponibles."
+    },
+    "indexed_stream_decode": {
+      "title": "Descompresión por bloques",
+      "detail": "Lee datos LZMA y LZMA2 en varios bloques o en un diccionario del programa. La compresión sigue pendiente."
+    },
+    "local_service_counts": {
+      "title": "Tareas en segundo plano",
+      "detail": "Controla las pausas de cada tarea local e informa del estado de los canales de teclado desconectados."
+    },
+    "register_images": {
+      "title": "Contexto del programa",
+      "detail": "Guarda registros y el estado de corrutinas en memoria. Sigue pendiente restaurar contextos arbitrarios."
+    },
+    "gx2_native_predicates": {
+      "title": "Dibujo condicional",
+      "detail": "Evalúa las consultas de oclusión compatibles al dibujar y actualiza los programas gráficos de las listas nativas."
+    },
+    "expanded_audio": {
+      "title": "Retardo y reverberación",
+      "detail": "El mezclador procesa los parámetros compatibles de retardo y reverberación. Algunos ajustes avanzados carecen de equivalente."
+    },
+    "service_scope_reports": {
+      "title": "Límites de los servicios en los informes",
+      "detail": "Indica qué funciones usan descompresión por software, tareas virtuales o un estado parcial de gráficos y registros."
+    },
+    "context_translation_cache": {
+      "title": "Revisiones de traducción",
+      "detail": "Conserva el proyecto anterior si un port necesita instrucciones nuevas de contexto o de contadores."
+    },
+    "encoder_streams": {
+      "title": "Compresión LZMA y LZMA2",
+      "detail": "Comprime bloques y flujos de datos con avisos de progreso y cancelación."
+    },
+    "decoder_records": {
+      "title": "Estado del decodificador",
+      "detail": "Refleja las tablas de probabilidad en memoria y comprueba las copias activas antes de reanudar."
+    },
+    "socket_memory": {
+      "title": "Búferes de red sin conexión",
+      "detail": "Registra la memoria y despierta los hilos al iniciar, cancelar o cerrar la sesión. La red sigue desactivada."
+    },
+    "foreground_keys": {
+      "title": "Entrada de teclado",
+      "detail": "Lee el canal 0 con el juego en primer plano y descarta los eventos pendientes al perder el foco."
+    },
+    "background_holds": {
+      "title": "Tareas en segundo plano",
+      "detail": "Mantiene las pausas independientes hasta que cada solicitante retira la suya."
+    },
+    "guest_continuations": {
+      "title": "Contextos guardados",
+      "detail": "Reanuda llamadas directas activas en el mismo hilo y expone contadores virtuales."
+    },
+    "direct_vertex_output": {
+      "title": "Salida de vértices",
+      "detail": "Escribe atributos directos de 32 bits en los búferes de listas compatibles de puntos, líneas y triángulos."
+    },
+    "aux_audio_buses": {
+      "title": "Audio auxiliar",
+      "detail": "Procesa las llamadas de tres buses auxiliares y mantiene sus canales separados."
+    },
+    "voice_boundaries": {
+      "title": "Límites de audio",
+      "detail": "Comprueba las posiciones antes de leer muestras cuando una voz cambia de búfer."
+    },
+    "runtime_import_checks": {
+      "title": "Comprobación de importaciones",
+      "detail": "Distingue los servicios locales de la sesión de las operaciones directas del procesador y del decodificador en los dos perfiles."
+    },
+    "render_target_views": {
+      "title": "Destinos de renderizado",
+      "detail": "Asocia las vistas de texturas a los niveles de color y profundidad correctos y actualiza las copias tras una escritura."
+    },
+    "instance_exports": {
+      "title": "Datos por instancia",
+      "detail": "Respeta los divisores de cada atributo y admite formatos de 8 bits y de coma flotante de 32 bits."
+    },
+    "worker_mutex_release": {
+      "title": "Cierre de hilos",
+      "detail": "Libera los bloqueos del hilo que termina, incluidos los recursivos."
+    },
+    "guest_settings_widths": {
+      "title": "Tipos de configuración",
+      "detail": "Lee opciones de uno y cuatro bytes sin sobrescribir los valores contiguos."
+    },
+    "decoder_moves": {
+      "title": "Ciclo de vida del decodificador",
+      "detail": "Reconoce registros movidos al inicializar y libera cada reserva una sola vez."
+    },
+    "dictionary_sizes": {
+      "title": "Cabeceras de compresión",
+      "detail": "Redondea el tamaño del diccionario según el SDK 9.20 al escribir las propiedades."
+    },
+    "voice_recycling": {
+      "title": "Grupos de voces",
+      "detail": "Libera las voces reservadas si una llamada del juego interrumpe la asignación del grupo."
+    },
+    "effect_routes": {
+      "title": "Rutas de audio",
+      "detail": "Descarta las muestras anteriores al sustituir un efecto del televisor o del GamePad."
+    },
+    "keyboard_generation": {
+      "title": "Reconexión del teclado",
+      "detail": "Separa las lecturas pendientes de la entrada de la nueva sesión de teclado."
+    },
+    "guest_activity": {
+      "title": "Actividad de la sesión",
+      "detail": "Muestra los datos de la sesión del jugador local sin crear un historial permanente."
+    },
+    "guest_instruction_counters": {
+      "title": "Contadores del juego",
+      "detail": "Cuenta operaciones seleccionadas en los bloques ejecutados de código traducido."
+    },
+    "saved_call_bridges": {
+      "title": "Restauración de contextos",
+      "detail": "Reanuda una llamada activa mediante un puntero de importación conocido o un salto final directo en el mismo hilo."
+    },
+    "offline_network_profile": {
+      "title": "Configuración de red local",
+      "detail": "Conserva el nombre del nodo del juego y comprueba las dos variantes de la configuración de red local."
     }
   }
 }

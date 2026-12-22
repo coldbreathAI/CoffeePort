@@ -114,13 +114,13 @@ inline constexpr char keep_folders_together[] = "Conserva game y save juntos. Pu
 inline constexpr char ready_to_play[] = "Listo para jugar";
 inline constexpr char automatic_loading[] = "Esta versión gestiona la carga automáticamente.";
 inline constexpr char loading_options_hint[] = "¿Quieres cambiar la carga o ver los FPS?";
-inline constexpr char create_desktop_update[] = "Crea una actualización del juego en CoffeePort 0.4.24 para PC.";
+inline constexpr char create_desktop_update[] = "Crea una actualización del juego en CoffeePort 0.4.31 para PC.";
 inline constexpr char replace_matching_nro[] = "Sustituye el NRO de esta edición. Conserva los datos y partidas.";
 
 // Profiles and controls
 inline constexpr char docked[] = "En base";
 inline constexpr char handheld[] = "Portátil";
-inline constexpr char upgrade_for_preload[] = "Actualiza el port con CoffeePort 0.4.24 para usar Precarga máxima.";
+inline constexpr char upgrade_for_preload[] = "Actualiza el port con CoffeePort 0.4.31 para usar Precarga máxima.";
 inline constexpr char preload_reserve_hint[] = "Reserva memoria para jugar. El inicio puede tardar más.";
 inline constexpr char open_load_editor[] = "X   Elige la carga, incluida la precarga máxima";
 inline constexpr char save_load_mode[] = "< >   Elige la carga y pulsa A para guardar";
@@ -157,5 +157,21 @@ inline constexpr char play_controls[] = "A   Jugar          R3   Actualizar     
 inline constexpr char library_controls[] = "A   Jugar      X   Editar      ZL / ZR   Pestañas      Y   Reconstruir caché      R3   Actualizar      B   Salir";
 inline constexpr char edit_controls[] = "< >   Ajustar         ZL / ZR   Pestañas         A   Guardar         Y   Restaurar         B   Cancelar";
 inline constexpr char switch_to_spanish[] = "-   Español";
+
+inline constexpr char save_before_switch[] = "Guarda o cancela antes de cambiar de perfil.";
+inline constexpr char theme[] = "Tema";
+inline constexpr char exit_menu[] = "Salir";
+inline constexpr char reload_menu[] = "Actualizar";
+inline constexpr char open_menu[] = "Opciones";
+inline constexpr char cache_menu[] = "Caché";
+inline constexpr char play_menu[] = "Jugar";
+inline constexpr char save_prefs_failed[] = "No se pudo guardar la preferencia del menú en la microSD.";
+inline constexpr char report_back[] = "ZL / ZR   Pestañas         B   Volver";
+inline constexpr char verify_engines[] = "Verificando actualizaciones del motor";
+inline constexpr char reading_library[] = "Leyendo la biblioteca";
+inline constexpr char update_unavailable[] = "Actualización no disponible. Revisa la versión instalada antes de iniciar.";
+inline constexpr char return_hint[] = "En el juego, mantén L + R + Más + Menos 3 s para volver";
+inline constexpr char back[] = "B   Volver";
+inline constexpr const char* days[] = {"Dom","Lun","Mar","Mié","Jue","Vie","Sáb"};
 
 } // namespace launcher_es

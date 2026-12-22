@@ -5,9 +5,9 @@
 #include "hle/os_time.h"
 
 static constexpr auto base = mem::kMem2Start, top = mem::kMem2End;
-static constexpr uint32_t worker = 0x02001000, cleanup = worker+4, other = cleanup+4;
+static constexpr uint32_t worker = 0x02001000, cleanup = worker+4, other = cleanup+4, deallocate = other+4;
 namespace dispatch {
-static bool lookup(uint32_t pc) { return pc == worker || pc == cleanup || pc == other; }
+static bool lookup(uint32_t pc) { return pc == worker || pc == cleanup || pc == other || pc == deallocate; }
 }
 static bool launch_ok = true, held = false;
 static void park_gate(HostThread*) {}
@@ -16,8 +16,33 @@ static void core_release(HostThread*) { assert(held); held = false; }
 static bool start_host_thread(HostThread*) { return launch_ok; }
 static uint32_t guest_call(Cpu*, uint32_t, std::initializer_list<uint32_t>);
 #include "thread.inc"
-static unsigned mode, calls;
+static unsigned mode, calls, flip_callbacks, pipe_callbacks;
+static std::vector<uint32_t> pipe_sequence;
+static std::mutex g_flip_mutex;
 static uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
+    if (fn == deallocate) {
+        assert(!held && c->r[1] == base + 0x2000);
+        assert(args.size() == 2 && args.begin()[0] == base && args.begin()[1] == top-4096);
+        assert(ld8(base + osthread::kState) == osthread::NONE);
+        auto* target = host_thread(base);
+        assert(target && target->m.try_lock());
+        target->m.unlock();
+        return ++calls;
+    }
+    if (fn == other) {
+        if (args.size() == 2 && args.begin()[0] < 2) {
+            assert(args.begin()[1] == 100 + args.begin()[0]);
+            pipe_sequence.push_back(args.begin()[0]);
+            assert(g_flip_mutex.try_lock());
+            g_flip_mutex.unlock();
+            pipe_callbacks += 1 << args.begin()[0];
+            return 0;
+        }
+        assert(args.size() == 2 && args.begin()[0] == 3 && args.begin()[1] == 42);
+        assert(g_flip_mutex.try_lock());
+        g_flip_mutex.unlock();
+        return ++flip_callbacks;
+    }
     auto* ht = c->thread;
     assert(held && ht == t_self && !ht->exited.load() && args.size() == 2);
     if (fn == worker) {
@@ -43,8 +68,56 @@ static uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> 
     return 17;
 }
 
+static void test_deallocate() {
+    for (unsigned kind = 0; kind < 4; ++kind) {
+        t_self = nullptr;
+        auto* ht = create_thread(base, worker, 3, 5, top, 4096, 16, kind == 1 || kind == 3 ? 10 : 2);
+        assert(!call(OSSetThreadDeallocator, {base, other}).r[3]);
+        assert(call(OSSetThreadDeallocator, {base, deallocate}).r[3] == other);
+        assert(ld32(base + 0x5d0) == deallocate);
+        if (kind == 3) call(OSCancelThread, {base});
+        else {
+            ht->started = true;
+            ht->suspend = 0;
+            execute(ht);
+            t_self = nullptr;
+        }
+        assert(ht->exited && !held);
+        if (kind == 0 || kind == 2) {
+            assert(cafe_deallocation::jobs.empty());
+            if (kind == 0) assert(call(OSJoinThread, {base, 0}).r[3]);
+            else call(OSDetachThread, {base});
+        }
+        assert(cafe_deallocation::jobs.size() == 1);
+        auto task = cafe_deallocation::jobs.front();
+        cafe_deallocation::jobs.pop_front();
+        assert(!call(OSRunThread, {base, worker, 0, 0}).r[3]);
+        assert(!create_thread(base, worker, 0, 0, top, 4096, 16, 2));
+        Cpu service{};
+        service.r[1] = base + 0x2000;
+        cafe_deallocation::deliver(&service, task);
+        cafe_deallocation::deliver(&service, task);
+        assert(calls == kind + 1 && !ht->deallocating);
+        assert(!ht->initialized && !call(OSRunThread, {base, worker, 0, 0}).r[3]);
+        g_threads.clear();
+        delete ht;
+    }
+}
+
 static void test_threads() {
     auto* ht = create_thread(base, worker, 3, 5, top, 4096, 16, 2);
+    ht->is_main = true;
+    assert(call(OSGetDefaultThread, {1}).r[3] == base);
+    assert(!call(OSGetDefaultThread, {3}).r[3]);
+    ht->is_main = false;
+    for (auto core : {0u, 2u}) {
+        const auto p = call(OSGetDefaultThread, {core}).r[3];
+        auto* idle = host_thread(p);
+        assert(idle && idle->exited.load() && idle->core == core && idle->stack_bounds_valid);
+        assert(call(OSGetDefaultThread, {core}).r[3] == p);
+        g_threads.erase(p);
+        delete idle;
+    }
     ht->started = true;
     ht->suspend = 0;
     for (mode = 0; mode < 4; ++mode) {
@@ -87,8 +160,11 @@ static std::unordered_map<uint32_t, OpenFile> g_files;
 struct HostFsCall {};
 static void fs_result(Cpu* c, int32_t status) { ret(c, status); }
 
-namespace gx2::display { constexpr uint32_t timeout_ms = 25; }
-static std::mutex g_flip_mutex;
+#include "gx2/generic_display.h"
+namespace gx2 {
+static uint64_t flips;
+static uint64_t flips_presented() { return flips; }
+}
 struct Pending { uint64_t swap; };
 static std::deque<Pending> g_pending_flips;
 static unsigned sleeps;
@@ -99,6 +175,7 @@ static auto tick_time(uint64_t) { return std::chrono::steady_clock::now() - 1ms;
 static void update_flips() {
     if (ready && !g_pending_flips.empty()) {
         g_pending_flips.pop_front();
+        ++gx2::flips;
         ready = false;
     }
 }
@@ -117,7 +194,14 @@ static void park_sleep_until(std::chrono::steady_clock::time_point deadline) {
 }
 #include "apis.inc"
 static void test_flip() {
+    gx2::events::callbacks[0] = {other, 100};
+    gx2::events::callbacks[1] = {other, 101};
+    gx2::display::timeout_ms = 25;
+    for (auto type : {1, 0, 0, 1, 0}) assert(gx2::display::pending_pipe_events.push(type));
+    gx2::events::callbacks[3] = {other, 42};
     call(GX2WaitForFlip, {});
+    assert(pipe_sequence == std::vector<uint32_t>({1, 0, 0, 1, 0}));
+    assert(pipe_callbacks == 7 && !gx2::display::pending_pipe_events.size());
     assert(!sleeps);
     g_pending_flips = {{1},{2}};
     ready = true;
@@ -133,6 +217,13 @@ static void test_flip() {
     g_pending_flips = {{4}};
     call(GX2WaitForFlip, {});
     assert(sleeps > 2 && g_pending_flips.front().swap == 4);
+    assert(flip_callbacks == 2 && pipe_callbacks == 7);
+    assert(gx2::display::misc[0] == 1);
+    gx2::display::timeout_ms = UINT32_MAX;
+    gx2::display::stopping = true;
+    const auto previous = sleeps;
+    call(GX2WaitForFlip, {});
+    assert(sleeps == previous);
 }
 
 static void test_files() {
@@ -187,6 +278,7 @@ int main(int argc, char** argv) {
     assert(argc==2);
     if (!strcmp(argv[1],"files")) test_files();
     else if (!strcmp(argv[1],"threads")) test_threads();
+    else if (!strcmp(argv[1],"deallocate")) test_deallocate();
     else if (!strcmp(argv[1],"flip")) test_flip();
     else if (!strcmp(argv[1],"system")) test_system();
     else return 1;

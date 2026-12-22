@@ -6,10 +6,7 @@
 namespace gx2::buffers {
 constexpr uint32_t kAllocated = 1u << 29, kLocked = 1u << 30, kReadOnly = 1u << 22;
 constexpr uint32_t kNoFree = 1u << 23, kNoGpuInvalidate = 1u << 21;
-struct Allocator { uint32_t alloc = 0, release = 0; };
 struct Allocation { uint32_t bytes, free_fn; std::string name; };
-static std::mutex mutex;
-static Allocator allocator;
 static std::unordered_map<uint32_t, Allocation> allocations;
 static std::atomic_uint debug_flags{0};
 
@@ -38,11 +35,10 @@ inline void free_memory(Cpu* c, uint32_t fn, uint32_t flags, uint32_t addr) {
 inline bool create(Cpu* c, uint32_t p) {
     const uint32_t size = bytes(p);
     if (!size) return false;
-    Allocator cb;
+    const Allocator cb = selected_allocator();
     {
         std::lock_guard<std::mutex> guard(mutex);
         if (allocations.count(ld32(p + 12))) return false;
-        cb = allocator;
     }
     const uint32_t flags = (ld32(p) & ~(kLocked | kReadOnly)) | kAllocated;
     const uint32_t aligned = (size + 63) & ~63u;
@@ -81,14 +77,16 @@ inline void destroy(Cpu* c, uint32_t p, uint32_t options) {
     wait_for_buffer_users();
     free_memory(c, release, flags, addr);
 }
-inline void invalidate(uint32_t p, uint32_t options) {
-    uint32_t n = bytes(p), ptr = address(p, n);
-    if (!ptr || ((ld32(p) | options) & kNoGpuInvalidate)) return;
+inline void invalidate_range(uint32_t f, uint32_t ptr, uint32_t n) {
+    if (!resources::valid(ptr, n) || (f & kNoGpuInvalidate)) return;
     // Invalidate only the resource classes this descriptor can represent.
-    const uint32_t f = ld32(p);
     const uint32_t mask = ((f & 1) ? 2u : 0u) | ((f & 0x30) ? 1u : 0u) |
                           ((f & 0x40) ? 4u : 0u) | ((f & 0x80) ? 8u : 0u);
     emit(OP_INVALIDATE, {mask ? mask : 1u, ptr, n});
+}
+inline void invalidate(uint32_t p, uint32_t options) {
+    uint32_t n = bytes(p), ptr = address(p, n);
+    if (ptr) invalidate_range(ld32(p) | options, ptr, n);
 }
 inline void set_name(uint32_t p, uint32_t name) {
     if (!descriptor(p)) return;
@@ -104,7 +102,9 @@ inline void set_name(uint32_t p, uint32_t name) {
 }
 } // namespace gx2::buffers
 
-HLE(gx2, GX2RSetAllocator) {
+// Cemu GX2_Memory.cpp: the general allocator is the fallback until a
+// GX2R-specific pair is installed. Live buffers keep their original release.
+static void set_gx2_allocator(Cpu* c, gx2::buffers::Allocator& target) {
     using namespace gx2::buffers;
     const uint32_t alloc = arg(c, 0), release = arg(c, 1);
     if (bool(alloc) != bool(release) ||
@@ -113,9 +113,12 @@ HLE(gx2, GX2RSetAllocator) {
         return;
     }
     std::lock_guard<std::mutex> guard(mutex);
-    allocator = {alloc, release};
+    target = {alloc, release};
 }
+HLE(gx2, GX2RSetAllocator) { set_gx2_allocator(c, gx2::buffers::allocator); }
+HLE(gx2, GX2SetDefaultAllocator) { set_gx2_allocator(c, gx2::buffers::default_allocator); }
 HLE(gx2, GX2RCreateBuffer) { ret(c, gx2::buffers::create(c, arg(c, 0))); }
+#include "generic_resource_api.inc"
 HLE(gx2, GX2RDestroyBufferEx) { gx2::buffers::destroy(c, arg(c, 0), arg(c, 1)); }
 HLE(gx2, GX2RBufferExists) {
     using namespace gx2::buffers;

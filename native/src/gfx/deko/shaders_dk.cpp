@@ -18,7 +18,11 @@
 #include "coffee_seed.h"
 #include "coffee_compiler.h"
 #include "shader_limits.h"
+#include "stream_outputs.h"
+#include "shader_safety.h"
+#include "shader_program.h"
 #include "shader_manifest.h"
+#include "shader_cache_writer.h"
 #include "../../platform/thread_heap_switch.h"
 
 #include <switch.h>
@@ -335,72 +339,25 @@ uint64_t variant_core(const uint32_t* regs, bool vertex, const LatteFetchShader*
 
 const char* stage_name(bool vertex) { return vertex ? "vertex shader" : "pixel shader"; }
 
-// ---- the writer thread: shadercache_gl.bin and shadercache_dksh_local.bin get their new records from it,
-// about once a second (gfx/gl cache_writer: each SD card write and flush took ~4 ms on the render thread)
-struct CacheFile {
-    const char* path = nullptr;
-    FILE* f = nullptr;
-    std::vector<uint8_t> pending;  // under writerMutex
-    uint64_t written = 0;
-};
+// The writer owns compression and SD IO. Saturation affects persistence only.
+using CacheFile = shader_cache::File;
 CacheFile glFile{kGlCachePath}, localFile{kLocalPath}, transFile{kTransPath};
-std::mutex writerMutex;
-std::condition_variable writerCv;
+shader_cache::Writer cacheWriter;
 bool writerStarted = false;
-bool flushSoon = false;
-
-// writes what is pending (with writerMutex held by the caller's lock lk, released while writing)
-void write_pending(CacheFile& file, std::unique_lock<std::mutex>& lk) {
-    if (file.pending.empty() || !file.f) return;
-    std::vector<uint8_t> batch;
-    batch.swap(file.pending);
-    lk.unlock();
-    const size_t n = fwrite(batch.data(), 1, batch.size(), file.f);
-    const bool flushed = fflush(file.f) == 0;
-    lk.lock();
-    file.written += n;
-    if (n != batch.size() || !flushed) LOG("[dk] shader cache: writing %s failed (%zu of %zu bytes)", file.path, n, batch.size());
-}
 
 void cache_writer() {
     host::set_thread_name("dk shader cache writer");
-    std::unique_lock<std::mutex> lk(writerMutex);
-    for (;;) {
-        writerCv.wait(lk, [] { return !glFile.pending.empty() || !localFile.pending.empty() || !transFile.pending.empty(); });
-        // Bound the loss if a title stops abruptly during a burst of new shaders.
-        // Coalescing and all SD writes stay on this writer thread.
-        writerCv.wait_for(lk, std::chrono::milliseconds(200), [] { return flushSoon; });
-        flushSoon = false;
-        write_pending(glFile, lk);
-        write_pending(localFile, lk);
-        write_pending(transFile, lk);
-    }
+    cacheWriter.run();
 }
 
-void cache_write(CacheFile& file, const void* data, size_t size) {
-    if (!file.f) return;
-    const auto* bytes = static_cast<const uint8_t*>(data);
-    bool first;
-    {
-        std::lock_guard<std::mutex> lk(writerMutex);
-        first = glFile.pending.empty() && localFile.pending.empty() && transFile.pending.empty();
-        file.pending.insert(file.pending.end(), bytes, bytes + size);
-    }
-    if (first) writerCv.notify_one();
+bool cache_write(CacheFile& file, const void* data, size_t size) {
+    return writerStarted && file.f && cacheWriter.enqueue(file, data, size);
 }
 
 // record 1 of shadercache_gl.bin (gfx/gl cache_shader)
 void cache_gl_source(uint64_t hash, bool vertex, const std::string& glsl) {
-    if (!glFile.f || !glSources.insert(hash).second) return;
-    uLongf packed = compressBound(glsl.size());
-    std::vector<uint8_t> record(18 + packed);
-    if (compress2(record.data() + 18, &packed, (const Bytef*)glsl.data(), glsl.size(), 6) != Z_OK) return;
-    uint32_t sizes[2] = {uint32_t(packed), uint32_t(glsl.size())};
-    record[0] = 1;
-    record[1] = vertex;
-    memcpy(record.data() + 2, &hash, 8);
-    memcpy(record.data() + 10, sizes, 8);
-    cache_write(glFile, record.data(), 18 + packed);
+    if (!writerStarted || !glFile.f || !hash || !glSources.insert(hash).second) return;
+    if (!cacheWriter.enqueue(glFile, glsl.data(), glsl.size(), hash, vertex)) glSources.erase(hash);
 }
 
 // record 3 of shadercache_gl.bin, byte for byte as gfx/gl cache_translation writes it (with the OpenGL
@@ -415,7 +372,7 @@ struct ByteWriter {
 static_assert(std::is_trivially_copyable_v<LatteDecompilerShaderResourceMapping>);
 void cache_gl_translation(const Shader* sh, uint64_t base, uint32_t units, const LatteDecompilerShaderResourceMapping& glMapping,
                           uint32_t registerCount) {
-    if (!glFile.f || !sh->dec || !glTranslations.insert(sh->key).second) return;
+    if (!glFile.f || !sh->dec || !glSources.count(sh->glslHash) || !glTranslations.insert(sh->key).second) return;
     const LatteDecompilerShader* d = sh->dec;
     ByteWriter w;
     w.put<uint8_t>(sh->vertex);
@@ -451,7 +408,7 @@ void cache_gl_translation(const Shader* sh, uint64_t base, uint32_t units, const
     const uint32_t size = uint32_t(w.b.size());
     memcpy(record.data() + 1, &size, 4);
     record.insert(record.end(), w.b.begin(), w.b.end());
-    cache_write(glFile, record.data(), record.size());
+    if (!cache_write(glFile, record.data(), record.size())) glTranslations.erase(sh->key);
 }
 
 // ---- translation records (round 45, WWHD_DK_TRANSLATION_CACHE=0 turns them off): a new shader variant costs
@@ -691,7 +648,8 @@ void compile_job(Job& job, JobResult& r) try {
         }
     }
 #ifdef __SWITCH2__
-    const std::string glsl = glsl_to_deko(job.glsl, job.vertex, &r.bindings, DekoGlsl::Vulkan);
+    std::string glsl = glsl_to_deko(job.glsl, job.vertex, &r.bindings, DekoGlsl::Vulkan);
+    if (job.vertex) separate_stream_outputs(glsl);
 #else
     const std::string glsl = glsl_to_deko(job.glsl, job.vertex, &r.bindings);
 #endif
@@ -976,13 +934,17 @@ void queue_draw_source(ShaderCode& code, std::string&& glsl) {
 }
 
 // the worker's finished jobs into code memory, at most budget of them (render thread)
-size_t load_results(size_t budget) {
+size_t load_results(size_t budget, const uint64_t* wanted = nullptr, const ShaderCode* partner = nullptr) {
     std::vector<JobResult> done;
     {
         std::lock_guard<std::mutex> lk(workerMutex);
-        const size_t n = std::min(budget, results.size());
-        done.assign(std::make_move_iterator(results.begin()), std::make_move_iterator(results.begin() + n));
-        results.erase(results.begin(), results.begin() + n);
+        if (wanted) {
+            shader_safety::take_stages(results, done, *wanted, partner ? &partner->hash : nullptr);
+        } else {
+            const size_t n = std::min(budget, results.size());
+            done.assign(std::make_move_iterator(results.begin()), std::make_move_iterator(results.begin() + n));
+            results.erase(results.begin(), results.begin() + n);
+        }
     }
     for (JobResult& r : done) {
         compilerCalls += r.ranCompiler;
@@ -1138,7 +1100,7 @@ void wait_for(ShaderCode* code, uint64_t hash, const ShaderCode* partner = nullp
                 return false;
             });
         }
-        load_results(~size_t{0});
+        load_results(2, &hash, partner);
     }
 }
 
@@ -1299,7 +1261,7 @@ Shader* shader_from_record(uint64_t key, bool vertex, std::pair<uint32_t, uint32
     const uint64_t glslHash = r.get<uint64_t>();
     if (!r.ok || recVertex != vertex || recKey != key) return nullptr;
     const auto cit = codes.find(glslHash);
-    if (cit == codes.end() || cit->second.state != ShaderCode::Ready) {
+    if (cit == codes.end() || cit->second.state != ShaderCode::Ready || cit->second.vertex != vertex) {
         g_storedMisses++;
         return nullptr;
     }
@@ -1316,21 +1278,30 @@ Shader* shader_from_record(uint64_t key, bool vertex, std::pair<uint32_t, uint32
     shader->uniforms = r.get<LatteDecompilerOutputUniformOffsets>();
     for (uint32_t& b : shader->uboBytes) b = r.get<uint32_t>();
     const uint32_t nRegs = r.get<uint32_t>();
+    const auto& layout = shader->uniforms;
+    if (!r.ok || nRegs > 4096 || dec->textureUnitListCount > LATTE_NUM_MAX_TEX_UNITS ||
+        !shader_safety::valid_block(layout.offset_endOfBlock, layout.count_uniformRegister) ||
+        layout.offset_remapped > 65536) return nullptr;
     for (uint32_t i = 0; i < nRegs && r.ok && i < 4096; i++) {
         LatteFastAccessRemappedUniformEntry_register_t e;
         e.indexOffset = r.get<uint32_t>();
         e.mappedIndexOffset = r.get<uint32_t>();
+        if (!shader_safety::valid_register(e.indexOffset, e.mappedIndexOffset)) return nullptr;
         dec->list_remappedUniformEntries_register.push_back(e);
     }
     const uint32_t nGroups = r.get<uint32_t>();
+    if (nGroups > LATTE_NUM_MAX_UNIFORM_BUFFERS) return nullptr;
     for (uint32_t g = 0; g < nGroups && r.ok && g < 64; g++) {
         const uint16_t bufferId = r.get<uint16_t>(), bank = r.get<uint16_t>();
+        if (!shader_safety::valid_bank(bufferId, bank, LATTE_NUM_MAX_UNIFORM_BUFFERS)) return nullptr;
         dec->list_remappedUniformEntries_bufferGroups.emplace_back(bufferId, bank);
         const uint32_t n = r.get<uint32_t>();
-        for (uint32_t i = 0; i < n && r.ok && i < 4096; i++) {
+        if (n > 4096) return nullptr;
+        for (uint32_t i = 0; i < n && r.ok; i++) {
             LatteFastAccessRemappedUniformEntry_buffer_t e;
             e.indexOffset = r.get<uint16_t>();
             e.mappedIndexOffset = r.get<uint16_t>();
+            if ((e.indexOffset | e.mappedIndexOffset) & 15u) return nullptr;
             dec->list_remappedUniformEntries_bufferGroups.back().entries.push_back(e);
         }
     }
@@ -1369,7 +1340,7 @@ static Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fe
                          uint64_t coreHash) {
     uint32_t start = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
     uint32_t address = regs[start] << 8, size = regs[start + 1] << 3;
-    if (!address || !size || size > 0x100000 || uint64_t(address) + size > 0x100000000ull) return nullptr;
+    if (!valid_shader_program(address, size)) return nullptr;
     uint64_t base = program_hash(address, size, frame) ^ (vertex ? 0x1111 : 0x2222);
     // the key holds the texture state of only the units the program samples (known after its first
     // translation), as gfx/gl. Declared inputs no fetch attribute fills turn the decompiler's strict multiplication
@@ -1436,7 +1407,15 @@ static Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fe
         auto node = shaders.extract(key);
         node.key() = unitsKey;
         auto inserted = shaders.insert(std::move(node));
-        if (!inserted.inserted) return inserted.position->second.get();  // not reached: units were unknown
+        if (!inserted.inserted) {
+            // A narrower texture mask may find an existing variant. The
+            // rejected node will be destroyed when we leave this scope.
+            shader->dec = FinishDecompiledShader(output);
+            Shader* existing = inserted.position->second.get();
+            (vertex ? g_lastVs : g_lastPs) = existing;
+            if (existing->pending()) refresh(existing);
+            return existing;
+        }
         key = shader->key = unitsKey;
     }
     shader->dec = FinishDecompiledShader(output);
@@ -1444,6 +1423,11 @@ static Shader* translate(const uint32_t* regs, bool vertex, LatteFetchShader* fe
     fill_texture_lists(shader);  // (the hot copies, dk_shaders.h)
     shader->mapping = output.resourceMappingVK;
     shader->uniforms = output.uniformOffsetsVK;
+    if (!shader_safety::valid_block(shader->uniforms.offset_endOfBlock, shader->uniforms.count_uniformRegister)) {
+        shader->status = ShaderStatus::Failed;
+        shader->error = "uniform layout exceeds the renderer limits";
+        return shader;
+    }
     std::string glsl = shader->dec->strBuf_shaderSource->c_str();
     delete shader->dec->strBuf_shaderSource;  // tens of KB per variant, never read again
     shader->dec->strBuf_shaderSource = nullptr;
@@ -1806,8 +1790,8 @@ void shaders_init(void (*progress)(size_t done, size_t total)) {
         kGlCachePath, glSources.size(), glTranslations.size(), background);
     std::vector<uint8_t>().swap(data);
     if (!writerStarted && (glFile.f || localFile.f || transFile.f)) {
-        writerStarted = true;
-        host::start_thread(cache_writer, 128 << 10);
+        writerStarted = host::start_thread(cache_writer, 128 << 10);
+        if (!writerStarted) LOG("[dk] shader cache writer unavailable, persistent writes disabled");
     }
     start_worker();
     log_heap("after the deko3d shader caches");
@@ -1907,11 +1891,7 @@ void shaders_prepare(bool (*poll)(const ShaderPrep&)) {
             }
         }
     }
-    {
-        std::lock_guard<std::mutex> lk(writerMutex);
-        flushSoon = true;
-    }
-    writerCv.notify_one();
+    if (writerStarted) cacheWriter.request_flush();
     const double elapsedMs = double(now_ns() - start) / 1e6;
     LOG("[prep] %s ready=%zu failed=%zu remaining=%zu elapsed_ms=%.0f", cancelled ? "continued" : "done",
         ui.done-ui.failed, ui.failed, ui.total-ui.done, elapsedMs);
@@ -1965,7 +1945,8 @@ void shaders_frame_start() {
             code.state = ShaderCode::Queued;
             code.origin = ShaderCode::Session;
             code.fromList = true;
-            if (glFile.f && glSources.insert(l.hash).second) cache_write(glFile, l.record.data(), l.record.size());
+            if (glFile.f && glSources.insert(l.hash).second && !cache_write(glFile, l.record.data(), l.record.size()))
+                glSources.erase(l.hash);
             Job job;
             job.hash = l.hash;
             job.vertex = l.vertex;
@@ -1975,7 +1956,9 @@ void shaders_frame_start() {
         }
     }
     update_priorities();
-    load_results(size_t(g_loadBudget));
+    // Blocking draws promote their own stages immediately. Spread speculative
+    // uploads over frames instead of draining the complete queue in a burst.
+    load_results(g_waitForWorker && !g_bgFast ? 4 : size_t(g_loadBudget));
     log_total();
     evict_idle_variants();
 }
@@ -1986,10 +1969,12 @@ void save_shader_cache() {
         workerStop = true;  // (a compile in progress finishes; its result is not written)
     }
     workerCv.notify_all();
-    std::unique_lock<std::mutex> lk(writerMutex);
-    write_pending(glFile, lk);
-    write_pending(localFile, lk);
-    write_pending(transFile, lk);
+    if (!writerStarted) return;
+    cacheWriter.finish();
+    for (const CacheFile* file : {&glFile, &localFile, &transFile})
+        if (file->failed) LOG("[dk] shader cache: writing %s failed", file->path);
+    LOG("[dk] shader cache writer: peak %zu bytes, %zu drops, %zu compression failures",
+        cacheWriter.peakBytes, cacheWriter.dropped, cacheWriter.packFailures);
     LOG("[dk] shader caches saved: %llu bytes to %s, %llu to %s this session", (unsigned long long)glFile.written,
         kGlCachePath, (unsigned long long)localFile.written, kLocalPath);
 }
@@ -2020,7 +2005,8 @@ StreamSlice pack_uniforms(bool vertex, const Shader& sh, const uint32_t* regs, f
             const uint32_t address = regs[blockBase + group.kcacheBankIdOffset / 4];
             if (!address) continue;
             for (const auto& entry : group.entries)
-                copy(offsets.offset_remapped + entry.mappedIndexOffset, ppc_ptr(address + entry.indexOffset), 16);
+                if (shader_safety::readable_vector(address, entry.indexOffset))
+                    copy(offsets.offset_remapped + entry.mappedIndexOffset, ppc_ptr(address + entry.indexOffset), 16);
         }
         // AO mode 2 (the occlusion vertex shader): the constant at remapped offset 0, .w x1.5 (as gfx/gl, whose
         // patch also leaves a constant that is not there at zero)
@@ -2036,7 +2022,7 @@ StreamSlice pack_uniforms(bool vertex, const Shader& sh, const uint32_t* regs, f
     put(offsets.offset_alphaTestRef, bitsf(regs[Latte::REGADDR::SX_ALPHA_REF]));
     const float point = float(regs[Latte::REGADDR::PA_SU_POINT_SIZE] & 0xFFFF) / 8.0f;
     put(offsets.offset_pointSize, (point == 0 ? 0.125f : point) * scaleX);
-    if (offsets.offset_windowSpaceToClipSpaceTransform >= 0) {
+    if (offsets.offset_windowSpaceToClipSpaceTransform >= 0 && offsets.offset_windowSpaceToClipSpaceTransform < 65536) {
         const float width = 2.0f * bitsf(regs[Latte::REGADDR::PA_CL_VPORT_XSCALE]);
         const float height = -2.0f * bitsf(regs[Latte::REGADDR::PA_CL_VPORT_YSCALE]);
         put(offsets.offset_windowSpaceToClipSpaceTransform, width != 0 ? 2.0f / width : 0);
@@ -2152,7 +2138,8 @@ StreamSlice pack_uniforms_cached(int mode, bool vertex, Shader& sh, const uint32
         if (op.block == ~0u) src = reinterpret_cast<const uint8_t*>(regs + op.src);
         else {
             const uint32_t address = regs[op.block];
-            src = address ? static_cast<const uint8_t*>(ppc_ptr(address + op.src)) : zeros;
+            src = shader_safety::readable_vector(address, op.src)
+                      ? static_cast<const uint8_t*>(ppc_ptr(address + op.src)) : zeros;
         }
         if (aoNoise && int32_t(op.dst) == c.aoDst) {  // AO mode 2: .w x1.5 (pack_uniforms)
             uint8_t v[16];
@@ -2350,16 +2337,8 @@ bool translate_listed(uint32_t* regs, bool vertex, const uint8_t* program, uint3
 }
 
 void queue_listed(uint64_t glslHash, bool vertex, std::string&& glsl) {
-    // the shadercache_gl.bin record, as cache_gl_source makes it, here on the listing thread
-    uLongf packed = compressBound(glsl.size());
-    std::vector<uint8_t> record(18 + packed);
-    if (compress2(record.data() + 18, &packed, (const Bytef*)glsl.data(), glsl.size(), 6) != Z_OK) return;
-    const uint32_t sizes[2] = {uint32_t(packed), uint32_t(glsl.size())};
-    record[0] = 1;
-    record[1] = vertex;
-    memcpy(record.data() + 2, &glslHash, 8);
-    memcpy(record.data() + 10, sizes, 8);
-    record.resize(18 + packed);
+    std::vector<uint8_t> record;
+    if (!shader_cache::pack_source(record, glslHash, vertex, (const uint8_t*)glsl.data(), glsl.size())) return;
     std::lock_guard<std::mutex> lk(g_listedMutex);
     g_listed.push_back({glslHash, vertex, std::move(glsl), std::move(record)});
 }

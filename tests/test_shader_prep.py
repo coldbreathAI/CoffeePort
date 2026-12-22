@@ -276,10 +276,17 @@ class Shaders(unittest.TestCase):
                 receipt = prep.prepare(work, work, logs.append, noop)
             self.assertEqual(
                 receipt,
-                {"scanned": True, "gfd": 1, "pixel": 1, "vertex": 0, "bytes": 7},
+                {
+                    "scanned": True,
+                    "gfd": 1,
+                    "pixel": 1,
+                    "vertex": 0,
+                    "bytes": 7,
+                    "skipped": 1,
+                },
             )
             self.assertEqual((work / "coffee.wgs").read_bytes(), b"WGS1abc")
-            self.assertIn("PS 1", logs[-1])
+            self.assertIn("PS 1", logs[-2])
 
     def test_output_limits(self):
         text = b"#version 460\nvoid main(){}"

@@ -12,12 +12,14 @@ SRC = ROOT / "native/src"
 
 
 def driver():
-    source = (SRC / "hle/ax.cpp").read_text(encoding="utf-8")
+    source = (SRC / "hle/ax.cpp").read_text(encoding="utf-8").replace(
+        '#include "ax_multivoice_state.inc"', '#include "hle/ax_multivoice_state.inc"'
+    )
     return (
         PREFIX
         + source[source.index("namespace {") : source.index("// ---- save states")]
         + source[
-            source.index("HLE(snd_core, AXInit)") : source.index(
+            source.index("static void start_renderer(") : source.index(
                 "HLE(snd_core, AXGetDeviceMode)"
             )
         ]
@@ -43,7 +45,8 @@ PREFIX = r"""
 #define NEXO_GENERIC 1
 #define LOG(...)
 using namespace std::chrono_literals;
-struct Cpu { uint32_t r[32]{}; };
+struct Cpu { uint32_t r[32]{}, lr{}, ctr{}, pc{}; struct {double ps0;} f[32]{}; };
+struct GuestExit { uint32_t value; };
 static uint32_t arg(Cpu* c, unsigned i) { return c->r[3+i]; }
 static void ret(Cpu* c, uint32_t v) { c->r[3] = v; }
 static uint32_t call(void (*api)(Cpu*), std::initializer_list<uint32_t> args = {}) {
@@ -53,6 +56,7 @@ static uint32_t call(void (*api)(Cpu*), std::initializer_list<uint32_t> args = {
     return cpu.r[3];
 }
 static uint32_t guest_call(Cpu*, uint32_t, std::initializer_list<uint32_t> = {});
+#include "service_callback.h"
 static void ax_stat(unsigned) {}
 static void sound_trace_env() {}
 template<class P> static void until(P ready) {
@@ -65,7 +69,12 @@ template<class P> static void until(P ready) {
 namespace mem {
 static uint8_t bytes[1<<20]{};
 static uint32_t next = 256;
-static uint8_t* ptr(uint32_t p) { assert(p && p < sizeof(bytes)); return bytes+p; }
+static uint8_t* ptr(uint32_t p) {
+    static uint8_t high[1024]{};
+    if (p >= 0xf4000000u && p - 0xf4000000u < sizeof(high)) return high + (p - 0xf4000000u);
+    assert(p && p < sizeof(bytes));
+    return bytes+p;
+}
 static uint32_t runtime_alloc(uint32_t size, uint32_t align) {
     const uint32_t base = (next + align-1) & ~(align-1);
     next = base + size;
@@ -74,6 +83,13 @@ static uint32_t runtime_alloc(uint32_t size, uint32_t align) {
 }
 static uint32_t host_alloc(uint32_t size, uint32_t align) { return runtime_alloc(size, align); }
 }
+namespace mem {
+constexpr uint32_t kMem2Start = 0x10000, kMem2End = sizeof(bytes);
+constexpr uint32_t kRuntimeStart = 0x60000000, kRuntimeEnd = 0x70000000;
+constexpr uint32_t kFgBucket = 0xE0000000, kFgBucketSize = 0x2800000;
+constexpr uint32_t kMem1 = 0xF4000000, kMem1Size = 0x2000000;
+}
+#include "hle/coreinit_generic_range.inc"
 static void st16(uint32_t p, uint16_t x) { *mem::ptr(p)=x>>8; *mem::ptr(p+1)=x; }
 static void st32(uint32_t p, uint32_t x) { st16(p,x>>16); st16(p+2,x); }
 static uint16_t ld16(uint32_t p) { return (uint16_t(*mem::ptr(p))<<8) | *mem::ptr(p+1); }
@@ -128,7 +144,7 @@ void release_core() {}
 
 TESTS = r"""
 static std::atomic<unsigned> resets{}, fresh{};
-static uint32_t guest_call(Cpu*, uint32_t callback, std::initializer_list<uint32_t>) {
+static uint32_t guest_call(Cpu* c, uint32_t callback, std::initializer_list<uint32_t>) {
     if (callback == 10) {
         ++resets;
         call(AXQuit);
@@ -137,6 +153,15 @@ static uint32_t guest_call(Cpu*, uint32_t callback, std::initializer_list<uint32
         call(AXRegisterAppFrameCallback, {20});
     } else if (callback == 20) {
         ++fresh;
+    } else if (callback == 25) {
+        call(AXDeregisterAppFrameCallback, {25});
+        call(AXDeregisterAppFrameCallback, {20});
+        call(AXRegisterAppFrameCallback, {20});
+        call(AXRegisterAppFrameCallback, {20});
+    } else if (callback == 30) {
+        c->r[1] = 0xdead;
+        c->lr = 0;
+        throw GuestExit{1};
     } else if (callback == 40) {
         call(AXQuit);
         call(AXInit);
@@ -201,6 +226,24 @@ static void callbacks() {
         assert(fresh == stage+1 && audio::pushed == stage+1);
     }
 }
+static void transition() {
+    Cpu cpu{};
+    cpu.r[1] = 0x20000;
+    cpu.lr = 0x1234;
+    call(AXInit);
+    call(AXRegisterAppFrameCallback, {25});
+    call(AXRegisterAppFrameCallback, {20});
+    mix_frame(&cpu);
+    assert(!fresh && audio::pushed == 1); // No callbacks from the next scene yet.
+    mix_frame(&cpu);
+    assert(fresh == 2 && audio::pushed == 2);
+    call(AXRegisterAuxCallback, {0, 0, 1, 30, 0});
+    mix_frame(&cpu);
+    assert(fresh == 2 && audio::pushed == 2 && cpu.r[1] == 0x20000 && cpu.lr == 0x1234);
+    call(AXRegisterAuxCallback, {0, 0, 1, 0, 0});
+    mix_frame(&cpu);
+    assert(fresh == 4 && audio::pushed == 3);
+}
 static void voice_drop() {
     call(AXInit);
     call(AXSetMaxVoices, {1});
@@ -221,6 +264,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     if (!strcmp(argv[1], "restart")) restart();
     else if (!strcmp(argv[1], "callback")) callbacks();
+    else if (!strcmp(argv[1], "transition")) transition();
     else if (!strcmp(argv[1], "drop")) voice_drop();
     else if (!strcmp(argv[1], "retry")) retry();
     else std::abort();
@@ -277,6 +321,9 @@ class AxLifecycle(unittest.TestCase):
 
     def test_voice_drop_cannot_replace_new_session_voice(self):
         self.check("drop")
+
+    def test_scene_transition_and_early_callback_exit(self):
+        self.check("transition")
 
     def test_failed_launch_can_retry(self):
         self.check("retry")

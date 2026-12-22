@@ -68,6 +68,7 @@ static Cpu call(void (*api)(Cpu*), std::initializer_list<uint32_t> args) {
 
 #include "state.inc"
 #include "rpx_preinit.h"
+namespace cafe_tls { static void release(Cpu* c) { assert(c->thread == t_self); } }
 // This fixture only runs worker threads. Startup must stay on the main thread.
 namespace mem { static uint32_t runtime_alloc(uint32_t, uint32_t) { std::abort(); } }
 template<class P>
@@ -77,6 +78,12 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
     return cv.wait_until(lk, deadline ? *deadline : std::chrono::steady_clock::now()+5s, pred);
 }
 static bool fail_start;
+namespace threads { static uint32_t current_thread() { return t_self ? t_self->guest : 0; } }
+#include "mutex.inc"
+static constexpr uint32_t standard=mem::kMem2Start+0x2000, fast=standard+0x40, reused=fast+0x40;
+static constexpr uint32_t opaque=0xc0ffee00;
+static unsigned lock_job;
+static std::atomic<bool> locked;
 static std::atomic<bool> release_guest;
 static std::vector<std::thread> jobs;
 namespace dispatch {
@@ -89,7 +96,17 @@ static uint32_t guest_call(Cpu* c, uint32_t entry, std::initializer_list<uint32_
     assert(dispatch::lookup(entry));
     assert(c->r[1] == mem::kMem2End-0x20 && c->r[31] == 0 && c->thread == t_self);
     c->r[31] = 123;  // next run must have fresh registers
+    if (lock_job) {
+        mutex_lock(c,standard,true);
+        assert(mutex_trylock(c,standard,true));
+        mutex_lock(c,fast,true);
+        mutex_lock(c,reused,true);
+        mutex_lock(c,opaque);
+        assert(t_self->owned_mutexes.size()==4);
+        locked=true;
+    }
     while (!release_guest.load()) std::this_thread::yield();
+    if (lock_job==2) throw GuestExit{17};
     return args.begin()[0] + args.begin()[1];
 }
 static void* execute(HostThread* ht) {
@@ -136,6 +153,47 @@ static void worker() {
     auto query = [](auto fn, std::initializer_list<uint32_t> args) { return call(fn, args).r[3]; };
     assert(!query(OSCreateThread, {0,0,0,0,mem::kMem2End,4096,16,2}));
     assert(query(OSCreateThread, {base,0,0,0,mem::kMem2End,4096,16,0}));
+    assert(ld32(base+0x5bc)==2 && !query(OSGetUserStackPointer,{base}));
+    Cpu typed{};
+    typed.r[1]=base+0x1100;
+    auto start=[&](auto fn,uint32_t t,uint32_t type) {
+        uint32_t args[]={t,entry,3,7,mem::kMem2End,4096,16,2};
+        std::copy(args,args+8,typed.r+3);
+        st32(typed.r[1]+8,type);
+        fn(&typed);
+        return typed.r[3];
+    };
+    const auto io=base+0x4000, driver=base+0x5000;
+    assert(!start(OSCreateThreadType,io,0) && !start(OSCreateThreadType,io,3));
+    assert(start(OSCreateThreadType,io,1) && ld32(io+0x5bc)==1 && host_thread(io)->prio==-16);
+    assert(!start(OSCreateThreadType,io,2) && ld32(io+0x5bc)==1);
+    t_self = host_thread(io);
+    call(OSSetThreadSpecific,{15,42});
+    call(OSSetThreadSpecific,{16,73});
+    call(OSSetThreadSpecific,{0x4000000f,75});
+    assert(query(OSGetThreadSpecific,{15})==42 && !query(OSGetThreadSpecific,{16}));
+    assert(ld32(io+0x5bc)==1);
+    t_self = nullptr;
+    assert(start(__OSCreateThreadType,driver,0) && !ld32(driver+0x5bc) && host_thread(driver)->prio==-48);
+    assert(query(OSGetUserStackPointer,{io})==mem::kMem2End-0x20);
+    st32(io+0x5c8,base+0x1200);
+    assert(query(OSGetUserStackPointer,{io})==base+0x1200);
+    st32(io+0x5c8,0);
+    auto* peer=host_thread(io);
+    peer->started=true;
+    peer->suspendRequested=true;
+    peer->cpu.r[1]=mem::kMem2End-0x200;
+    assert(!query(OSGetUserStackPointer,{io}));
+    std::thread parked([peer]{wait_for_resume(peer);});
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+    while(!query(OSGetUserStackPointer,{io})) {
+        assert(std::chrono::steady_clock::now()<deadline);
+        std::this_thread::yield();
+    }
+    assert(query(OSGetUserStackPointer,{io})==mem::kMem2End-0x200);
+    assert(query(OSResumeThread,{io})==1);
+    parked.join();
+    assert(!query(OSGetUserStackPointer,{io}));
     assert(query(OSIsThreadTerminated, {base}) && !query(OSResumeThread, {base}));
     assert(!query(OSJoinThread, {base,out}));
     assert(query(OSGetThreadAffinity, {base}) == 2);
@@ -151,6 +209,8 @@ static void worker() {
     for (uint32_t i=0; i<24; ++i) {
         release_guest = false;
         assert(query(OSRunThread,{base,entry,i,7}));
+        assert(!query(OSCreateThread, {base, entry, 0, 0, mem::kMem2End, 4096, 8, 2}));
+        assert(host_thread(base)==original && ld32(base + osthread::kName)==base+0x2100);
         assert(!query(OSRunThread,{base,entry,9,10}));
         assert(!query(OSIsThreadTerminated, {base}));
         release_guest = true;
@@ -170,7 +230,56 @@ static void worker() {
     fail_start = true;
     assert(!query(OSRunThread,{other,entry,3,7}));
     assert(query(OSJoinThread,{other,out}) && ld32(out)==42);
+    auto* retired = host_thread(other);
+    const auto id = retired->run_id;
+    assert(query(OSCreateThread, {other, 0, 0, 0, mem::kMem2End,4096,16,2}));
+    assert(host_thread(other)!=retired && retired->run_id!=id && !retired->initialized);
     for (auto& job : jobs) if (job.joinable()) job.join();
+}
+
+static void exit_unlock() {
+    constexpr uint32_t entry=0x02001000, out=base+0x1000;
+    assert(call(OSCreateThread,{base,0,0,0,mem::kMem2End,4096,16,2}).r[3]);
+    HostThread next{};
+    next.guest=base+0x5000;
+    next.cpu.thread=&next;
+    t_self=&next;
+    for (lock_job=1;lock_job<=2;++lock_job) {
+        locked=false;
+        release_guest=false;
+        for (auto addr:{standard,fast,reused}) call(OSInitMutex,{addr});
+        st32(fast,0x664d7458);
+        assert(call(OSRunThread,{base,entry,3,7}).r[3]);
+        while (!locked.load()) std::this_thread::yield();
+        assert(ld32(standard+0x1c)==base && ld32(standard+0x20)==2);
+        call(OSInitMutex,{reused});
+        mutex_lock(&next.cpu,reused,true);
+        std::thread waiter([]{
+            HostThread other{};
+            other.guest=base+0x4000;
+            other.cpu.thread=&other;
+            t_self=&other;
+            mutex_lock(&other.cpu,standard,true);
+            assert(ld32(standard+0x1c)==other.guest && ld32(standard+0x20)==1);
+            mutex_unlock(standard,&other.cpu);
+            assert(other.owned_mutexes.empty());
+        });
+        auto* mx=g_mutexes.get(standard);
+        for (;;) {
+            std::lock_guard hold(mx->m);
+            if (mx->waiters) break;
+        }
+        release_guest=true;
+        assert(call(OSJoinThread,{base,out}).r[3] && ld32(out)==(lock_job==2?17u:10u));
+        waiter.join();
+        jobs.back().join();
+        assert(!ld32(standard+0x20) && !ld32(fast+0x20) && !ld32(fast+0x1c));
+        assert(ld32(reused+0x1c)==next.guest && ld32(reused+0x20)==1);
+        assert(mutex_trylock(&next.cpu,opaque));
+        mutex_unlock(opaque);
+        mutex_unlock(reused,&next.cpu);
+        assert(next.owned_mutexes.empty() && host_thread(base)->owned_mutexes.empty());
+    }
 }
 
 static void atomic64() {
@@ -225,6 +334,17 @@ static void broadcast() {
 
 static void fs() {
     constexpr uint32_t client = base+8, block = base+0x2104, second = base+0x3000;
+    const auto async=base+0x4100, info=fs_errors::body(client)+0x145c;
+    st32(async,0); st32(async+4,0xabcd); st32(async+8,base+0x5000);
+    call(FSSetStateChangeNotification,{client,async});
+    assert(ld32(info-4)==1 && ld32(info+4)==0xabcd && ld32(info+8)==base+0x5000);
+    assert(ld32(info+0x18)==11 && ld32(info+0x1c)==client && ld32(info+0x20)==1);
+    assert(call(FSGetStateChangeInfo,{info+0xc}).r[3]==info);
+    assert(!call(FSGetStateChangeInfo,{0xfffffffe}).r[3]);
+    st32(async,mem::kMem2End-16);
+    assert(!call(FSGetStateChangeInfo,{async}).r[3]);
+    call(FSSetStateChangeNotification,{client,0});
+    assert(!ld32(info-4));
     auto viewer = [](uint32_t owner, uint32_t cmd) {
         return int32_t(call(FSGetErrorCodeForViewer,{owner,cmd}).r[3]);
     };
@@ -246,6 +366,7 @@ static void fs() {
 int main(int argc, char** argv) {
     if (argc != 2) return 1;
     if (!std::strcmp(argv[1],"worker")) worker();
+    else if (!std::strcmp(argv[1],"unlock")) exit_unlock();
     else if (!std::strcmp(argv[1],"atomic")) atomic64();
     else if (!std::strcmp(argv[1],"broadcast")) broadcast();
     else if (!std::strcmp(argv[1],"fs")) fs();

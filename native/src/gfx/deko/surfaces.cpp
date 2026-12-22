@@ -44,7 +44,10 @@
 #include "../../coffee_image.h"
 #ifdef NEXO_GENERIC
 #include "gx2/generic_gpu.h"
+#include "gx2/target_views.h"
+#include "gfx/texture_views.h"
 #include "hle/coreinit_generic_range.inc"
+namespace cafe_screen { bool scan_source(uint32_t target, uint32_t address); }
 #endif
 
 Latte::E_GX2SURFFMT LatteTexture_ReconstructGX2Format(const Latte::LATTE_SQ_TEX_RESOURCE_WORD1_N&,
@@ -690,15 +693,27 @@ uint32_t sampled_view_id(Surface* s, const uint32_t* texWords) {
         break;
     case Latte::E_DIM::DIM_CUBEMAP:
         if (own == DkImageType_Cubemap || own == DkImageType_CubemapArray) type = own;
+#ifdef NEXO_GENERIC
+        // The Latte translator declares samplerCubeArray even for one cube.
+        // Rendered cubes are backed by six square target layers per cube.
+        if (own == DkImageType_Cubemap ||
+            (own == DkImageType_2DArray && s->width == s->height && s->slices % 6 == 0))
+            type = DkImageType_CubemapArray;
+#endif
         break;
     default: break;
     }
     const uint32_t sel[4] = {uint32_t(w4.get_DST_SEL_X()), uint32_t(w4.get_DST_SEL_Y()), uint32_t(w4.get_DST_SEL_Z()),
                              uint32_t(w4.get_DST_SEL_W())};
     const bool identity = s->fmt.depth || (sel[0] == 0 && sel[1] == 1 && sel[2] == 2 && sel[3] == 3);
+    uint64_t key = uint64_t(type) << 12 | uint64_t(srgbView) << 63;
+#ifdef NEXO_GENERIC
+    const auto range = gfx::texture_views::select(texWords, s->mips, s->img.layers);
+    if (identity && type == own && !srgbView && range.whole(s->mips, s->img.layers)) return s->img.imageId;
+    key |= range.key();
+#else
     if (identity && type == own && !srgbView) return s->img.imageId;
-    // key: view type, swizzle, sRGB twin; (first mip and mip count: the image's own, as gfx/gl's views)
-    uint64_t key = uint64_t(type) << 12 | uint64_t(srgbView) << 32;
+#endif
     for (unsigned i = 0; i < 4; ++i) key |= uint64_t(s->fmt.depth ? i : sel[i] & 7) << (i * 3);
     if (auto it = s->img.views.find(key); it != s->img.views.end()) return it->second;
     static const DkImageSwizzle map[8] = {DkImageSwizzle_Red,  DkImageSwizzle_Green, DkImageSwizzle_Blue,
@@ -707,6 +722,9 @@ uint32_t sampled_view_id(Surface* s, const uint32_t* texWords) {
     DkImageView v;
     dkImageViewDefaults(&v, &s->img.image);
     v.type = type;
+#ifdef NEXO_GENERIC
+    range.apply(v, s->mips, s->img.layers);
+#endif
     if (srgbView) v.format = srgb_twin_format(s->fmt.image);
     if (!s->fmt.depth)
         for (int i = 0; i < 4; i++) v.swizzle[i] = map[sel[i] & 7];
@@ -1375,6 +1393,9 @@ Surface* color_target_lookup(const uint32_t* regs, int i, uint32_t* slice, uint3
     d.pitch = pitch;
     d.format = format;
     d.tileMode = (info >> 8) & 0xF;
+#ifdef NEXO_GENERIC
+    gx2::target_views::decode_color(d, base);
+#endif
     d.slices = slices;
     d.dim = slices > 1 ? kDim2DArray : kDim2D;
     return colorCache[i].fill(key, find_or_create_surface(d, true), slice);
@@ -1413,6 +1434,9 @@ Surface* depth_target(const uint32_t* regs, uint32_t* slice) {
     d.height = wh ? (wh & 0xFFFF) : height;
     d.pitch = pitch;
     d.format = fmts[info & 7];
+#ifdef NEXO_GENERIC
+    d.tileMode = (info >> 15) & 0xF;
+#endif
     d.isDepth = true;
     d.slices = slices;
     d.dim = slices > 1 ? kDim2DArray : kDim2D;
@@ -1428,28 +1452,47 @@ Surface* surface_from_color_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t
     if (firstSlice) *firstSlice = std::min<uint32_t>(cb->viewFirstSlice, slices - 1);
     if (numSlices)
         *numSlices = std::clamp<uint32_t>(cb->viewNumSlices, 1, slices - std::min<uint32_t>(cb->viewFirstSlice, slices - 1));
+#ifdef NEXO_GENERIC
+    d.tileMode = cb->viewMip ? (cb->reg_info >> 8) & 0xf : uint32_t(cb->surface.tileMode.value());
+    gx2::target_views::decode_color(d, gx2::color_buffer_address(cb));
+    d.width = gx2::target_views::extent(cb->surface.width, cb->viewMip);
+    d.height = gx2::target_views::extent(cb->surface.height, cb->viewMip);
+    d.pitch = cb->viewMip ? ((cb->reg_size & 0x3ff) + 1) * 8 : uint32_t(cb->surface.pitch);
+#else
     d.addr = gx2::color_buffer_address(cb);
     d.width = std::max<uint32_t>(cb->surface.width >> cb->viewMip, 1);
     d.height = std::max<uint32_t>(cb->surface.height >> cb->viewMip, 1);
     d.pitch = cb->surface.pitch;
-    d.format = (uint32_t)cb->surface.format.value();
     d.tileMode = (uint32_t)cb->surface.tileMode.value();
+#endif
+    d.format = (uint32_t)cb->surface.format.value();
     return find_or_create_surface(d, true);
 }
 
 Surface* surface_from_depth_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t* numSlices) {
     auto* db = (GX2::GX2DepthBuffer*)mem::ptr(addr);
     SurfaceDesc d;
+#ifdef NEXO_GENERIC
+    uint32_t slices = gx2::target_views::layers(db->surface, db->viewMip);
+#else
     uint32_t slices = db->surface.dim.value() == Latte::E_DIM::DIM_2D_ARRAY ? std::max<uint32_t>(db->surface.depth, 1) : 1;
+#endif
     d.slices = slices;
     d.dim = slices > 1 ? kDim2DArray : kDim2D;
     if (firstSlice) *firstSlice = std::min<uint32_t>(db->viewFirstSlice, slices - 1);
     if (numSlices)
         *numSlices = std::clamp<uint32_t>(db->viewNumSlices, 1, slices - std::min<uint32_t>(db->viewFirstSlice, slices - 1));
+#ifdef NEXO_GENERIC
+    d.addr = gx2::target_views::storage(db->surface, db->viewMip);
+    d.width = gx2::target_views::extent(db->surface.width, db->viewMip);
+    d.height = gx2::target_views::extent(db->surface.height, db->viewMip);
+    d.pitch = db->viewMip ? ((db->reg_size & 0x3ff) + 1) * 8 : uint32_t(db->surface.pitch);
+#else
     d.addr = db->surface.imagePtr;
     d.width = db->surface.width;
     d.height = db->surface.height;
     d.pitch = db->surface.pitch;
+#endif
     d.format = (uint32_t)db->surface.format.value();
     d.tileMode = (uint32_t)db->surface.tileMode.value();
     d.isDepth = true;
@@ -1501,6 +1544,9 @@ SurfaceDesc texture_desc(const uint32_t* w, bool isDepthSampler) {
     d.slices = depth;
     d.pitch = pitch;
     d.mips = w5.get_LAST_LEVEL() + 1;
+#ifdef NEXO_GENERIC
+    if (gfx::texture_views::multisampled(dim)) d.mips = 1;
+#endif
     d.format = (uint32_t)LatteTexture_ReconstructGX2Format(w1, w4);
     d.dim = (uint32_t)dim;
     d.tileMode = (uint32_t)tileMode;
@@ -1601,7 +1647,8 @@ Surface* feedback_copy(Surface* s) {
     static std::unordered_map<Surface*, std::pair<uint64_t, std::unique_ptr<Surface>>> copies;
     if (!s || !s->img.valid) return s;
     auto& [seq, copy] = copies[s];
-    if (copy && (copy->scale != s->scale || copy->img.pw != s->img.pw || copy->img.ph != s->img.ph)) {  // s was rescaled
+    if (copy && (copy->scale != s->scale || copy->img.pw != s->img.pw || copy->img.ph != s->img.ph ||
+                 copy->mips != s->mips)) {
         destroy_surface_image(copy.get());
         copy.reset();
     }
@@ -1614,25 +1661,32 @@ Surface* feedback_copy(Surface* s) {
         copy->format = s->format;
         copy->isDepth = s->isDepth;
         copy->fmt = s->fmt;
-        copy->mips = 1;
+        copy->mips = s->mips;
         copy->gpuWritten = true;
         copy->scale = s->scale;
         create_surface_image_or_reset(copy);
-        seq = 0;
+        seq = ~0ull;  // A new image may have writeSeq zero.
     }
     if (seq != s->writeSeq) {
         R.perf.feedbackCopies++;
         if (g_traceFrame) trace_event("feedback copy of %s", trace_name(s).c_str());
         const uint32_t layers = s->img.type == DkImageType_3D ? 1 : s->img.layers;
-        if (s->fmt.depth) {
-            for (uint32_t layer = 0; layer < layers; layer++)
-                blit(s, 0, layer, s->width, s->height, copy.get(), 0, layer, s->width, s->height);
-        } else {
-            transfer_begin();
-            copy_image(s, 0, 0, copy.get(), 0, 0, s->img.pw, s->img.ph,
-                       s->img.type == DkImageType_3D ? std::max(s->slices, 1u) : layers);
-            transfer_end();
+        if (!s->fmt.depth) transfer_begin();
+        for (uint32_t level = 0; level < s->mips; ++level) {
+            if (s->fmt.depth) {
+                const uint32_t w = std::max(s->width >> level, 1u), h = std::max(s->height >> level, 1u);
+                for (uint32_t layer = 0; layer < layers; ++layer)
+                    blit(s, level, layer, w, h, copy.get(), level, layer, w, h);
+            } else {
+                copy_image(s, level, 0, copy.get(), level, 0, std::max(s->img.pw >> level, 1u),
+                           std::max(s->img.ph >> level, 1u),
+                           s->img.type == DkImageType_3D ? std::max(s->slices >> level, 1u) : layers);
+            }
         }
+        if (!s->fmt.depth) transfer_end();
+        // A chain or 3D view built from the snapshot also caches by writeSeq.
+        // Retaining sequence zero kept the first pass forever, even after a copy.
+        note_write(copy.get());
         seq = s->writeSeq;
     }
     return copy.get();
@@ -1750,8 +1804,14 @@ Surface* mip_chain(Surface* s, const uint32_t* texWords, const uint32_t* sampler
     memcpy(static_cast<void*>(&sw0), samplerWords, 4);
     memcpy(static_cast<void*>(&sw1), samplerWords + 1, 4);
     const float minLod = sw1.get_MIN_LOD() / 64.f, maxLod = uint32_t(sw0.get_MIP_FILTER()) ? sw1.get_MAX_LOD() / 64.f : 0.f;
-    uint32_t lo = std::min(uint32_t(std::min(minLod, maxLod)), mips - 1);
-    const uint32_t hi = std::min(uint32_t(std::ceil(std::max(minLod, maxLod))), mips - 1);
+#ifdef NEXO_GENERIC
+    const auto range = gfx::texture_views::select(texWords, mips, 1);
+    const uint32_t first = range.first, last = range.last;
+#else
+    const uint32_t first = 0, last = mips - 1;
+#endif
+    uint32_t lo = std::min(first + uint32_t(std::min(minLod, maxLod)), last);
+    const uint32_t hi = std::min(first + uint32_t(std::ceil(std::max(minLod, maxLod))), last);
     while (lo > 0 && !levels[lo]) lo--;  // a halved level needs the ones below it
     // the draw renders into a level it can read: the one-level surface, as before the chains
     for (uint32_t l = lo; l <= hi; l++)
@@ -2162,6 +2222,22 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     R.perf.scans++;
     R.counts.scans++;
     Surface* src = surface_from_color_buffer(cb);
+#ifdef NEXO_GENERIC
+    // OSScreen has no draw call. Upload only its private CPU snapshot, on
+    // the render thread, before the existing TV and GamePad scan paths.
+    if (src && src->tileMode == 1 && src->format == 0x1a && cafe_screen::scan_source(target, src->addr)) {
+        if (src->width != (target == 1 ? 1280u : 854u) || src->height != (target == 1 ? 720u : 480u) ||
+            src->pitch != (target == 1 ? 1280u : 896u) || src->slices != 1 || src->mips != 1) return;
+        guest_texture::discard(*src);
+        upload_surface(src);
+        // OSScreen flips each display separately. Retain the other screen
+        // until its next flip, even after present has consumed S.scanSrc.
+        if (target == 4 && !S.scanSrc && S.tvSource && cafe_screen::scan_source(1, S.tvSource->addr))
+            S.scanSrc = S.tvSource;
+        if (target == 1 && S.drcScan && S.drcSource && cafe_screen::scan_source(4, S.drcSource->addr))
+            S.drcScan->drcCopyFrame = R.frame;
+    }
+#endif
     // (this fork, #58) the picture shown, finished: FXAA here when this frame's HUD mark did not come
     if (src && !src->fmt.depth && src->img.valid && (g_padShown.load(std::memory_order_relaxed) ? target != 1 : target == 1))
         hud_mark_missed(src);

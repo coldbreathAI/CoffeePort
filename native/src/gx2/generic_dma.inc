@@ -12,7 +12,7 @@ static void invalidate_writes() {
 }
 
 static void wait_for_signal(uint32_t addr) {
-    if (!queue().gpu_wait(addr, display::timeout_ms))
+    if (!queue().gpu_wait(addr, display::wait_budget_ms()))
         LOG("[gx2] semaphore wait timed out address=%08X", addr);
     invalidate_writes();
 }

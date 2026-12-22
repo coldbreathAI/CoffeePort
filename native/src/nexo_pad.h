@@ -6,7 +6,11 @@
 #include <cmath>
 
 namespace nexo_pad {
-void player_one(bool gamepad);
+// An exact-match profile may install these before any guest threads start.
+// The common runtime has no knowledge of a title's addresses or memory layout.
+inline void (*ownership)(bool) = nullptr;
+inline void (*sample_motion)(uint32_t, float, float) = nullptr;
+inline void player_one(bool gamepad) { if (ownership) ownership(gamepad); }
 inline void deadzone(float& x, float& y, float threshold) {
     const float r = std::sqrt(x*x + y*y);
     if (!(r > threshold)) { x = y = 0; return; }

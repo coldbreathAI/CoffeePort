@@ -629,7 +629,7 @@ void image_trace_flush() {
 
 bool g_shaderCodeLoaded = false;
 
-bool code_load(DkShader& shader, const void* dksh, uint32_t size, const char* name) {
+static bool load_stage(DkShader& shader, const void* dksh, uint32_t size, const char* name, bool geometry) {
     const uint32_t at = align_up(g_codeUsed, DK_SHADER_CODE_ALIGNMENT);
     constexpr uint32_t capacity = kCodeSize - DK_SHADER_CODE_UNUSABLE_SIZE;
     if (at > capacity || size > capacity - at) {
@@ -638,7 +638,7 @@ bool code_load(DkShader& shader, const void* dksh, uint32_t size, const char* na
     }
 #ifdef __SWITCH2__
     static_assert(shader_limits::kQueueScratchBytes % DK_PER_WARP_SCRATCH_MEM_ALIGNMENT == 0);
-    const auto info = shader_limits::inspect(dksh, size);
+    const auto info = shader_limits::inspect(dksh, size, geometry);
     if (info.error) {
         static uint32_t rejected = 0;
         if (rejected++ < 16)
@@ -665,6 +665,15 @@ bool code_load(DkShader& shader, const void* dksh, uint32_t size, const char* na
     g_codeUsed = at + size;
     g_stats.codeBytes = g_codeUsed;
     return true;
+}
+
+bool code_load(DkShader& shader, const void* dksh, uint32_t size, const char* name) {
+    return load_stage(shader, dksh, size, name, false);
+}
+
+// Geometry is only accepted for the built-in stage, never shader cache records.
+bool code_load_rectangle(DkShader& shader, const void* dksh, uint32_t size) {
+    return load_stage(shader, dksh, size, "rectangle list", true);
 }
 
 QueryMemory query_memory() {

@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // Legacy AXFX callbacks process 3 ms of planar signed 32-bit AX samples at
-// 32 kHz. The regular variants use L/R/S, Dpl2 uses L/R/SL/SR. Only the
+// the active renderer rate. The regular variants use L/R/S, Dpl2 uses L/R/SL/SR. Only the
 // parameter tail belongs to the public control interface. Keep the delay
 // lines and filter state on the host without writing host pointers to Cafe.
 #include "coreinit_generic_range.inc"
 
+namespace ax { unsigned frame_samples(); }
+
 namespace {
 namespace ax_legacy {
-constexpr unsigned sample_count = 96, sample_rate = 32000;
 enum class Kind { Chorus, Delay, ReverbStd, ReverbHi };
-
-bool buffer(uint32_t p, uint32_t size) {
-    return !(p & 3) && cafe_sync::mapped(p, size) &&
-           (p < mem::kRuntimeEnd ? p >= mem::kMem2Start : p >= mem::kFgBucket);
-}
 
 float sample(float x) { return std::clamp(x, -8388608.f, 8388607.f); }
 
@@ -31,14 +27,18 @@ constexpr unsigned controls(Kind kind, bool dpl2) {
 struct Effect {
     uint32_t address;
     Kind kind;
-    unsigned channels;
+    unsigned channels, sample_count;
+    bool expanded = false;
     Delay line[4];
     float volume[4]{};
+    float delay_fraction = 0, delay_damping = 0;
     float center = 0, sweep = 0, phase = 0, step = 0;
     FxChannel reflections[4];
     Room room{};
 
     bool prepare(uint32_t p, Kind effect, bool dpl2) {
+        sample_count = ax::frame_samples();
+        const unsigned sample_rate = sample_count * 1000 / 3;
         address = p;
         kind = effect;
         channels = dpl2 ? 4 : 3;
@@ -100,8 +100,8 @@ struct Effect {
         const unsigned far_index = near_index ? near_index - 1 : size - 1;
         const float near = ring.data[near_index];
         const float wet = near + (distance - whole) * (ring.data[far_index] - near);
-        ring.push(input);
-        return (input + wet) * .5f;
+        ring.push(sample(input + wet * ring.feedback));
+        return expanded ? wet * volume[ch] : (input + wet) * .5f;
     }
 
     void process(uint32_t ptrs) {
@@ -128,8 +128,14 @@ struct Effect {
                 const float input = inputs[ch];
                 float output;
                 if (kind == Kind::Delay) {
-                    const float prior = line[ch].read();
-                    line[ch].push(sample(input + prior * line[ch].feedback));
+                    auto& ring = line[ch];
+                    float prior = ring.read();
+                    if (delay_fraction > 0) {
+                        const unsigned near = ring.head + 1 == ring.data.size() ? 0 : ring.head + 1;
+                        prior += delay_fraction * (ring.data[near] - prior);
+                    }
+                    ring.filtered = prior + delay_damping * (ring.filtered - prior);
+                    ring.push(sample(input + ring.filtered * ring.feedback));
                     output = prior * volume[ch];
                 } else if (kind == Kind::Chorus) {
                     output = chorus(ch, input);
@@ -152,10 +158,15 @@ struct Effect {
 std::mutex bus_lock;
 std::unordered_map<uint32_t, std::unique_ptr<Effect>> effects;
 
-bool init(uint32_t p, Kind kind, bool dpl2) {
+bool init(uint32_t p, Kind kind, bool dpl2, bool update = false) {
     auto next = std::make_unique<Effect>();
     if (!next->prepare(p, kind, dpl2)) return false;
     std::lock_guard lock(bus_lock);
+    if (update) {
+        const auto it = effects.find(p);
+        if (it == effects.end() || it->second->expanded || it->second->kind != kind ||
+            it->second->channels != next->channels) return false;
+    }
     if (effects.size() >= 24 && !effects.contains(p)) return false;
     effects[p].swap(next);
     return true;
@@ -164,17 +175,20 @@ bool shutdown(uint32_t p, Kind kind, bool dpl2) {
     std::unique_ptr<Effect> old;
     std::lock_guard lock(bus_lock);
     auto it = effects.find(p);
-    if (it == effects.end() || it->second->kind != kind ||
+    if (it == effects.end() || it->second->expanded || it->second->kind != kind ||
         it->second->channels != (dpl2 ? 4u : 3u)) return false;
     old = std::move(it->second);
     effects.erase(it);
     return true;
 }
 void callback(Cpu* c, Kind kind, bool dpl2) {
+    // A restart with a smaller frame invalidates effects prepared for the old
+    // rate. Wait for the next settings update instead of overrunning a plane.
+    const unsigned samples = ax::frame_samples();
     std::lock_guard lock(bus_lock);
     auto it = effects.find(arg(c, 1));
-    if (it != effects.end() && it->second->kind == kind &&
-        it->second->channels == (dpl2 ? 4u : 3u))
+    if (it != effects.end() && !it->second->expanded && it->second->kind == kind &&
+        it->second->sample_count == samples && it->second->channels == (dpl2 ? 4u : 3u))
         it->second->process(arg(c, 0));
 }
 } // namespace ax_legacy
@@ -183,6 +197,9 @@ void callback(Cpu* c, Kind kind, bool dpl2) {
 #define LEGACY_AXFX(Name, Suffix, Dpl2) \
     HLE(snd_user, AXFX##Name##Init##Suffix) { \
         ret(c, ax_legacy::init(arg(c, 0), ax_legacy::Kind::Name, Dpl2)); \
+    } \
+    HLE(snd_user, AXFX##Name##Settings##Suffix) { \
+        ret(c, ax_legacy::init(arg(c, 0), ax_legacy::Kind::Name, Dpl2, true)); \
     } \
     HLE(snd_user, AXFX##Name##Shutdown##Suffix) { \
         ret(c, ax_legacy::shutdown(arg(c, 0), ax_legacy::Kind::Name, Dpl2)); \

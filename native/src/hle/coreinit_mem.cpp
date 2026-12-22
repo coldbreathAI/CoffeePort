@@ -1,5 +1,5 @@
-// coreinit MEM heaps (expanded heap, frame heap) and memory utilities.
-// Heap bookkeeping is kept host-side; the guest heap handle is the heap's start address.
+// coreinit MEM heaps and memory utilities. Expanded and frame heaps use
+// host bookkeeping. Block heaps keep their descriptor lists in guest memory.
 #include <algorithm>
 #include <map>
 #include <mutex>
@@ -72,10 +72,22 @@ uint32_t alignment(int32_t value) {
     return (a & (a - 1)) == 0 ? a : 0;
 }
 
+uint32_t heap_fill[] = {0xc3c3c3c3, 0xf3f3f3f3, 0xd3d3d3d3};
+void fill_block(uint32_t p, uint32_t size, uint32_t flags, unsigned phase) {
+    if (phase == 1 && (flags & 1)) memset(mem::ptr(p), 0, size);
+    else if (flags & 2) {
+        const uint32_t word = heap_fill[phase];
+        for (uint32_t i = 0; i + 4 <= size; i += 4) st32(p + i, word);
+        for (uint32_t i = size & ~3u; i < size; ++i) st8(p + i, word >> (24 - 8 * (i & 3)));
+    }
+}
+
 struct ExpHeap {
     uint32_t start, end;                 // managed range
     std::map<uint32_t, uint32_t> free;   // addr -> size
-    std::map<uint32_t, uint32_t> used;   // user addr -> (block start) ; size in used_size
+    std::unordered_map<uint32_t, uint32_t> attrs;  // low 16: group, bit 16: from end
+    uint16_t mode = 0, group = 0;
+    uint32_t flags = 0;
     std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> blocks;  // user addr -> {block start, block size}
 
     void init(uint32_t s, uint32_t e) {
@@ -93,6 +105,22 @@ struct ExpHeap {
         bool from_top = align < 0;
         uint32_t a = alignment(align);
         if (!a) return 0;
+        if (mode == 1) {
+            auto best = free.end();
+            uint32_t result = 0;
+            for (auto it = free.begin(); it != free.end(); ++it) {
+                const auto [base, span] = *it;
+                if (span < size || (best != free.end() &&
+                    (span > best->second || (!from_top && span == best->second)))) continue;
+                const uint32_t p = from_top ? (base + span - size) & ~(a - 1)
+                                            : (base + a - 1) & ~(a - 1);
+                if (p < base || p - base > span - size) continue;
+                result = p;
+                best = it;
+            }
+            if (best != free.end()) take(best, result, size, from_top);
+            return result;
+        }
         if (!from_top) {
             for (auto it = free.begin(); it != free.end(); ++it) {
                 uint32_t bs = it->first, bsz = it->second;
@@ -107,20 +135,22 @@ struct ExpHeap {
                 if (bsz < size) continue;
                 uint32_t user = (bs + bsz - size) & ~(a - 1);
                 if (user < bs) continue;
-                take(std::prev(it.base()), user, size);
+                take(std::prev(it.base()), user, size, true);
                 return user;
             }
         }
         return 0;
     }
 
-    void take(std::map<uint32_t, uint32_t>::iterator it, uint32_t user, uint32_t size) {
+    void take(std::map<uint32_t, uint32_t>::iterator it, uint32_t user, uint32_t size, bool reverse = false) {
         uint32_t bs = it->first, bsz = it->second;
         free.erase(it);
         if (user > bs) free[bs] = user - bs;
         uint32_t tail = bs + bsz - (user + size);
         if (tail) free[user + size] = tail;
         blocks[user] = {user, size};
+        if (group || reverse) attrs[user] = group | (uint32_t(reverse) << 16);
+        fill_block(user, size, flags, 1);
     }
 
     bool release(uint32_t user) {
@@ -128,6 +158,12 @@ struct ExpHeap {
         if (it == blocks.end()) return false;
         uint32_t s = it->second.first, sz = it->second.second;
         blocks.erase(it);
+        if (!attrs.empty()) attrs.erase(user);
+        fill_block(s, sz, flags, 2);
+        recycle(s, sz);
+        return true;
+    }
+    void recycle(uint32_t s, uint32_t sz) {
         // insert and coalesce
         auto n = free.emplace(s, sz).first;
         if (n != free.begin()) {
@@ -143,7 +179,6 @@ struct ExpHeap {
             n->second += nx->second;
             free.erase(nx);
         }
-        return true;
     }
 
     uint32_t total_free() const {
@@ -179,20 +214,33 @@ void sync_frame(uint32_t heap, const FrmHeap& frame) {
     st32(heap + 0x44, frame.tail);
 }
 
-uint32_t create_exp(uint32_t start, uint32_t size) {
+uint32_t create_exp(uint32_t start, uint32_t size, uint32_t flags = 0) {
     if (!start || size <= kHeapHeader || size > UINT32_MAX - start) return 0;
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(start, size)) return 0;
+#endif
     auto* h = new ExpHeap();
     h->init(start + kHeapHeader, start + size);
+    h->flags = flags;
+    st32(start + 0x18, h->start);
+    st32(start + 0x1c, h->end);
+    st32(start + 0x30, flags);
     st32(start, 0x45585048);  // "EXPH"
     delete g_exp[start];
     g_exp[start] = h;
     return start;
 }
 
-uint32_t create_frm(uint32_t start, uint32_t size) {
+uint32_t create_frm(uint32_t start, uint32_t size, uint32_t flags = 0) {
     if (!start || size <= kFrameHeader || size > UINT32_MAX - start) return 0;
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(start, size)) return 0;
+#endif
     auto* h = new FrmHeap{start + kFrameHeader, start + size, start + kFrameHeader, start + size};
     st32(start, 0x46524D48);  // "FRMH"
+    st32(start + 0x18, h->start);
+    st32(start + 0x1c, h->end);
+    st32(start + 0x30, flags);
     sync_frame(start, *h);
     st32(start + 0x48, 0);
     delete g_frm[start];
@@ -226,17 +274,23 @@ uint32_t frm_alloc(uint32_t heap, uint32_t size, int32_t align) {
         uint32_t p = (h->head + a - 1) & ~(a - 1);
         if (p < h->head || p > h->tail - size) return 0;
         h->head = p + size;
+        fill_block(p, size, ld32(heap + 0x30), 1);
         sync_frame(heap, *h);
         return p;
     }
     uint32_t p = (h->tail - size) & ~(a - 1);
     if (p < h->head) return 0;
     h->tail = p;
+    fill_block(p, size, ld32(heap + 0x30), 1);
     sync_frame(heap, *h);
     return p;
 }
 
 }  // namespace
+
+#ifdef NEXO_GENERIC
+#include "coreinit_block_heap.inc"
+#endif
 
 // called at boot by main
 void mem_setup_heaps(uint32_t data_end) {
@@ -272,7 +326,7 @@ void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t
 HLE(coreinit, MEMCreateExpHeapEx) {
     std::lock_guard<std::mutex> lk(g_mem_mutex);
     TRACE("[mem] MEMCreateExpHeapEx(%08X, %X)", arg(c, 0), arg(c, 1));
-    ret(c, create_exp(arg(c, 0), arg(c, 1)));
+    ret(c, create_exp(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMDestroyExpHeap) {
     std::lock_guard<std::mutex> lk(g_mem_mutex);
@@ -346,7 +400,7 @@ HLE(coreinit, MEMFreeToAllocator) {
 HLE(coreinit, MEMCreateFrmHeapEx) {
     std::lock_guard<std::mutex> lk(g_mem_mutex);
     TRACE("[mem] MEMCreateFrmHeapEx(%08X, %X)", arg(c, 0), arg(c, 1));
-    ret(c, create_frm(arg(c, 0), arg(c, 1)));
+    ret(c, create_frm(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMDestroyFrmHeap) {
     std::lock_guard<std::mutex> lk(g_mem_mutex);
@@ -390,6 +444,14 @@ HLE(coreinit, MEMGetBaseHeapHandle) {
     ret(c, arena == 0 ? g_mem1_heap : arena == 1 ? g_default_heap : arena == 8 ? g_fg_heap : 0);
 #endif
 }
+
+#ifdef NEXO_GENERIC
+#include "coreinit_areas.inc"
+#include "coreinit_unit.inc"
+#include "coreinit_heap_state.inc"
+#include "coreinit_ipc_pool.inc"
+#include "coreinit_handles.inc"
+#endif
 
 #ifdef WWHD_WRITE_WATCH
 #include <functional>

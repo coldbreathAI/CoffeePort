@@ -40,12 +40,51 @@ def checkpoint(cancelled):
         raise InterruptedError(spanish("diagnostics", "ports.cancelled"))
 
 
+def _shared(folder, spec):
+    """Resolve the pinned sibling. Profiles can only add their own hook object."""
+    runtime = spec["shared_engine"]
+    if runtime not in ALLOWED or runtime == folder.name:
+        raise ValueError(spanish("diagnostics", "ports.damaged_engine"))
+    base = folder.parent / runtime
+    common = engine_verify.validate(base, ALLOWED)
+    if (
+        common.get("type") != "automatic"
+        or common["hooks"]
+        or common["release"] != spec["release"]
+        or set(spec["files"]) != {"nexo_profile.o", "nexo_csv.h", "LEEME.txt", "ACTUALIZAR.txt"}
+        or not spec["hooks"]
+    ):
+        raise ValueError(spanish("diagnostics", "ports.damaged_engine"))
+    return base, common
+
+
+def _compose(folder, profile):
+    _, common = _shared(folder, profile)
+    if profile["link"] != ["@KIT@/nexo_profile.o"]:
+        raise ValueError(spanish("diagnostics", "ports.damaged_engine"))
+    flags = [x.replace("@KIT@", "@RUNTIME@") for x in common["link"]]
+    flags.insert(flags.index("automatic.o"), profile["link"][0])
+    return dict(
+        profile,
+        link=flags,
+        exports=common["exports"],
+        dynamic_exports=common["dynamic_exports"],
+        service_providers=common["service_providers"],
+        layouts=common["layouts"],
+    )
+
+
+def uses_runtime(spec):
+    return spec.get("type") == "automatic" or "shared_engine" in spec
+
+
 def engines(root=None, *, strict=True):
     """Only use components shipped with this build, regardless of earlier user preferences."""
     for fingerprint in sorted(ALLOWED):
         folder = (root or KITS) / fingerprint
         try:
-            yield folder, engine_verify.validate(folder, ALLOWED)
+            spec = engine_verify.validate(folder, ALLOWED)
+            yield folder, _compose(folder, spec) if "shared_engine" in spec else spec
         except (ValueError, OSError) as exc:
             if strict:
                 raise ValueError(
@@ -73,6 +112,19 @@ def find_profile(data, module, root=None):
                 r"\d+\.\d+\.\d+", spec["release"]
             ):
                 raise ValueError(spanish("diagnostics", "ports.damaged_engine"))
+            if "shared_engine" in spec:
+                bound = automatic.bind(spec, data, module)
+                if not bound:
+                    return None
+                # Preserve the verified source count, scan unit, log identity,
+                # required resources and SD folder from the exact profile.
+                spec = dict(
+                    spec,
+                    controller=bound["controller"],
+                    region=bound["region"],
+                    import_aliases=bound["import_aliases"],
+                    adapted_services=bound["adapted_services"],
+                )
             return folder, spec
     if fallback and (candidate := automatic.bind(fallback[1], data, module)):
         return fallback[0], candidate
@@ -178,7 +230,12 @@ def diagnose(dest, data, module, error=None):
                         spanish("diagnostics", "ports.console_test"),
                     ]
                     message = spanish("diagnostics", "ports.unsupported")
-                resolved, aliases, missing = automatic.resolve_imports(spec, module)
+                binding = automatic.plan(spec, module)
+                resolved, aliases, missing = (
+                    binding.resolved,
+                    binding.aliases,
+                    binding.blocked,
+                )
                 # A title-owned dependency needs the guest loader, not a Cafe stub.
                 if dependencies:
                     local = {name[:-4].casefold() for name in dependencies}
@@ -194,9 +251,14 @@ def diagnose(dest, data, module, error=None):
                             for lib, names in module["imports"].items()
                             if lib not in owned
                         }
-                        resolved, aliases, missing = automatic.resolve_imports(
-                            spec, dict(module, imports=filtered)
+                        binding = automatic.plan(spec, dict(module, imports=filtered))
+                        resolved, aliases, missing = (
+                            binding.resolved,
+                            binding.aliases,
+                            binding.blocked,
                         )
+                if binding.providers:
+                    result["adapted_services"] = binding.providers
                 result["service_check"] = {
                     "engine_release": spec.get("release"),
                     "resolved": len(resolved),
@@ -263,6 +325,14 @@ def tools():
 
 
 def verify_kit(kit, spec):
+    if "shared_engine" in spec:
+        base, common = _shared(kit, spec)
+        expected = _compose(kit, engine_verify.validate(kit, ALLOWED))
+        for key in ("link", "files", "exports", "dynamic_exports", "service_providers",
+                    "shared_engine", "release", "hooks", "scan", "csv_unit"):
+            if spec[key] != expected[key]:
+                raise ValueError(spanish("diagnostics", "ports.damaged_engine"))
+        verify_kit(base, common)
     for name, h in spec["files"].items():
         if (
             not re.fullmatch(r"[A-Za-z0-9._-]+\.(?:a|o|h|txt)", name)
@@ -310,6 +380,8 @@ def hooks(code, work, spec, kit):
         if n or spec.get("csv_unit") == src.name:
             (work / src.name).write_bytes(patched)
             files.append(src.stem)
+    if spec.get("csv_unit") and Path(spec["csv_unit"]).stem not in files:
+        raise ValueError(spanish("diagnostics", "ports.wrong_code"))
     if found != set(spec["hooks"]):
         raise ValueError(spanish("diagnostics", "ports.source_mismatch"))
     return files
@@ -357,7 +429,7 @@ class LinkFailure(ValueError):
 
 def verify_linked_services(spec, names, symbols):
     """OSDynLoad can call services with no static reference in the RPX table."""
-    if spec.get("type") != "automatic":
+    if not uses_runtime(spec):
         return
     expected = set(spec["exports"])
     dynamic = set(spec.get("dynamic_exports", ()))
@@ -435,7 +507,7 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
     spec["shader_sources"] = shader_prep.prepare(
         game, work, log, lambda: checkpoint(cancelled)
     )
-    if spec.get("type") == "automatic":
+    if uses_runtime(spec):
         from . import shader_native
 
         shader_native.embed(
@@ -444,10 +516,11 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
     boot_files.embed(game, entries, work, lambda: checkpoint(cancelled), log)
     invoke("gcc", "-c", "coffee.s", "-o", "coffee.o")
     log(spanish("diagnostics", "ports.linking"))
-    if spec.get("type") == "automatic":
-        files = visibility.stage(code, work, spec, lambda: checkpoint(cancelled))
+    if uses_runtime(spec):
         (work / "automatic.c").write_text(automatic.source(spec), encoding="ascii")
         invoke("gcc", *CFLAGS, "-c", "automatic.c", "-o", "automatic.o")
+    if spec.get("type") == "automatic":
+        files = visibility.stage(code, work, spec, lambda: checkpoint(cancelled))
     else:
         files = hooks(code, work, spec, kit)
     shutil.copyfile(code / "libgamecode.a", work / "game.a")
@@ -461,12 +534,17 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(compile_unit, files))
-    flags = automatic.alias_flags(spec) if spec.get("type") == "automatic" else []
+    flags = automatic.alias_flags(spec) if uses_runtime(spec) else []
+    runtime = _shared(kit, spec)[0] if "shared_engine" in spec else kit
     for x in spec["link"]:
         if x == "-Wl,--start-group":
             flags.append("coffee.o")
             flags.extend(n + ".o" for n in files)
-        arg = x.replace("@SDK@", sdk.as_posix()).replace("@KIT@", kit.as_posix())
+        arg = (
+            x.replace("@SDK@", sdk.as_posix())
+            .replace("@KIT@", kit.as_posix())
+            .replace("@RUNTIME@", runtime.as_posix())
+        )
         if any(c in arg for c in ("\n", "\r", '"')):
             raise ValueError(spanish("diagnostics", "ports.invalid_path"))
         flags.append(arg)
@@ -554,6 +632,12 @@ def link(code, work, kit, spec, game, log, cancelled, entries):
         "--nacp=nexo.nacp",
     )
     validate_nro(nro, nacp, icon, spec)
+    if uses_runtime(spec):
+        from .build_review import check_image
+
+        spec["image_check"] = check_image(
+            nro, names, work, spec["shader_sources"], lambda: checkpoint(cancelled)
+        )
     # Keep user titles and Unicode out of the platform SDK's argv parser.
     named = work / (sd_layout.game_name(spec) + ".nro")
     return nro if named.name == nro.name else nro.rename(named)
@@ -694,6 +778,7 @@ def package(stage, game, entries, nro, spec, kit, log, cancelled, *, game_bytes=
 def result(dest, spec, receipt):
     return {
         "knowledge": receipt.get("knowledge", {}),
+        **({"quality": receipt["quality"]} if receipt.get("quality") else {}),
         **(
             {"shader_sources": receipt["shader_sources"]}
             if receipt.get("shader_sources")
@@ -712,6 +797,11 @@ def result(dest, spec, receipt):
         "nro_sha256": receipt["nro_sha256"],
         "functions": spec["functions"],
         "imports": spec["imports"],
+        **(
+            {"adapted_services": spec["adapted_services"]}
+            if spec.get("adapted_services")
+            else {}
+        ),
         **(
             {"import_aliases": spec["import_aliases"]}
             if spec.get("import_aliases")
@@ -781,7 +871,7 @@ def build_port(game, dest, data, module, log, cancelled):
         raise ValueError(spanish("diagnostics", "ports.translation"))
     if not game.is_dir() or digest(game / "code" / spec["rpx"]) != spec["sha256"]:
         raise ValueError(spanish("diagnostics", "ports.executable"))
-    if spec.get("type") == "automatic":
+    if uses_runtime(spec):
         from . import rpx_memory
         from .rpx import translated_startup
 
@@ -831,6 +921,9 @@ def build_port(game, dest, data, module, log, cancelled):
         "identity": labels,
         "sd_prefix": sd_layout.prefix(spec),
     }
+    from . import build_review
+
+    history = None
     applied = knowledge.snapshot(spec, signature["kit"])
     if applied:
         history = memory.Journal(dest.parent.parent, cancelled)
@@ -852,7 +945,12 @@ def build_port(game, dest, data, module, log, cancelled):
                 ):
                     raise RuntimeError(spanish("diagnostics", "ports.package_changed"))
             log(spanish("diagnostics", "ports.verified_packages"))
-            return result(root, spec, dict(previous, knowledge=applied))
+            reuse = dict(previous, knowledge=applied)
+            if build_review._read(previous):
+                reuse["quality"] = dict(
+                    previous["quality"], history=build_review.observations(history, spec)
+                )
+            return result(root, spec, reuse)
         # Keep previous builds and never clobber any directory or saved game.
         log(spanish("diagnostics", "ports.preserving_previous_build"))
     if shutil.disk_usage(dest).free < data["bytes"] + (900 << 20):
@@ -861,6 +959,7 @@ def build_port(game, dest, data, module, log, cancelled):
         work = Path(temp)
         stage = work / "salida"
         stage.mkdir()
+        assets = build_review.inspect_assets(game, entries, lambda: checkpoint(cancelled))
         nro = link(code, work, kit, spec, game, log, cancelled, entries)
         full, update = package(
             stage,
@@ -879,8 +978,10 @@ def build_port(game, dest, data, module, log, cancelled):
             (work / f"nexo.{extension}").rename(symbols / f"CoffeePort.{extension}")
         receipt = {
             "knowledge": applied,
+            "quality": build_review.make(spec, assets, history),
             "shader_sources": spec.get("shader_sources"),
             "signature": signature,
+            "adapted_services": spec.get("adapted_services", {}),
             "profile": spec["name"],
             "release": spec["release"],
             "full": full.name,

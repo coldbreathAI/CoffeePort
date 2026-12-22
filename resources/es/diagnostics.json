@@ -1,4 +1,5 @@
 {
+  "quality.image": "Los datos gráficos o el índice de archivos del ejecutable no coinciden con la compilación. No se ha generado el paquete.",
   "archives.ambiguous_listing": "La lista de 7-Zip tiene datos ambiguos.",
   "archives.duplicate_path": "Rutas duplicadas o incompatibles en {0}.",
   "archives.empty_archive": "El archivo comprimido está vacío.",

@@ -17,9 +17,16 @@ HARNESS = r"""
 #include <zlib.h>
 
 extern "C" const unsigned nexo_code_end = 0x05000000;
+// zlib125 never calls guest allocators. The LZMA tests exercise those callbacks separately.
+PpcFunc dispatch::lookup(uint32_t) { std::abort(); }
+uint32_t guest_call(Cpu*, uint32_t, std::initializer_list<uint32_t>) { std::abort(); }
 static std::map<std::string, PpcFunc> exports;
 HleReg::HleReg(const char* lib, const char* name, PpcFunc fn) {
-    assert(!strcmp(lib, "zlib125"));
+    if (!strcmp(lib, "lzma920")) {
+        assert(fn && (!strncmp(name, "Lzma", 4) || !strncmp(name, "MatchFinder_", 12)));
+        return; // Also built into this translation unit, exercised by test_local_compat.
+    }
+    assert(!strcmp(lib, "zlib125") && fn);
     assert(exports.emplace(name, fn).second);
 }
 

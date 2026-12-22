@@ -67,6 +67,19 @@ To try **Max preload**, select the active profile, open **Startup**, press **X**
 
 See [startup and performance](COMPATIBILITY.md#startup-and-performance) for loading options, [controls and display](COMPATIBILITY.md#controls-and-display) for GamePad layouts, or the [launcher manual](../resources/en/launcher.txt) for all settings.
 
+## Returning to the library
+
+Launch a port built with engine 0.4.31 or newer through Launcher 1.4.1.
+Finish saving, then hold **L + R + Plus + Minus** on one controller for three seconds.
+Release early to cancel. Progress since the last save will be lost.
+
+## Starting over
+
+In **Library**, open the project menu and choose **Delete project**. You can
+prepare a fresh build before confirming. To undo the move, open **Deleted projects**
+and select **Restore**. This keeps the original game, saves and exported packages
+in place and does not free disk space.
+
 ## Diagnostics
 
 Use **Diagnostics** on Windows to scan compatibility, read logs and apply available repairs. Follow the [troubleshooting steps](COMPATIBILITY.md#diagnose-a-problem) for a failed build or a problem on the console.

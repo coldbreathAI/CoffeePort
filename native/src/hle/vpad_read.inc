@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "../vpad_state.h"
+#include "../audio_output_mode.h"
 #include "coreinit_generic_range.inc"
+
+#include "vpad_settings.inc"
+#include "vpad_disconnected.inc"
 
 namespace coffee_vpad {
 void set_basis(Cpu* c,bool target) {
@@ -33,15 +37,56 @@ void write_sample(uint32_t st,const Sample& s) {
         st16(st+tp,s.tx); st16(st+tp+2,s.ty);
         st16(st+tp+4,p.touch?1:0); st16(st+tp+6,p.touch?0:3);
     }
-    st8(st+0xA0,0xFF); st8(st+0xA3,0xFF); st8(st+0xA1,0xC0);
+    const auto volume=audio::vpad_level.load(std::memory_order_relaxed);
+    st8(st+0xA0,volume); st8(st+0xA3,volume); st8(st+0xA1,0xC0);
+}
+static void clamp_mode(Cpu* c,unsigned index,bool enabled) {
+    if (arg(c,0)) return;
+    std::lock_guard guard(mutex);
+    if (index==2) state.cross=enabled;
+    else state.sticks[index].zero=enabled;
+    state.flush();
+}
+static void threshold(Cpu* c,unsigned index,bool set) {
+    if (arg(c,0)) return;
+    std::lock_guard guard(mutex);
+    auto& a=state.sticks[index];
+    const auto hi=arg(c,1), lo=arg(c,2);
+    if (set) {
+        if (hi>32767 || lo>=hi) return;
+        a.high=hi; a.low=lo; state.flush();
+        return;
+    }
+    auto store=[](uint32_t p, uint32_t v) {
+        if (p>=mem::kMem2Start && !(p&3) && cafe_sync::mapped(p,4)) st32(p,v);
+    };
+    store(hi,a.high); store(lo,a.low);
 }
 } // namespace coffee_vpad
+HLE(vpad, VPADDisableStickCrossClamp) { coffee_vpad::clamp_mode(c,2,false); }
+HLE(vpad, VPADEnableStickCrossClamp) { coffee_vpad::clamp_mode(c,2,true); }
+HLE(vpad, VPADDisableLStickZeroClamp) { coffee_vpad::clamp_mode(c,0,false); }
+HLE(vpad, VPADDisableRStickZeroClamp) { coffee_vpad::clamp_mode(c,1,false); }
+HLE(vpad, VPADEnableLStickZeroClamp) { coffee_vpad::clamp_mode(c,0,true); }
+HLE(vpad, VPADEnableRStickZeroClamp) { coffee_vpad::clamp_mode(c,1,true); }
+HLE(vpad, VPADSetLStickClampThreshold) { coffee_vpad::threshold(c,0,true); }
+HLE(vpad, VPADSetRStickClampThreshold) { coffee_vpad::threshold(c,1,true); }
+HLE(vpad, VPADGetLStickClampThreshold) { coffee_vpad::threshold(c,0,false); }
+HLE(vpad, VPADGetRStickClampThreshold) { coffee_vpad::threshold(c,1,false); }
 
+// One virtual GamePad. Zero mutes its mix and 255 leaves AX gain unchanged.
+HLE(vpad, VPADSetAudioVolumeOverride) {
+    if (arg(c,0) || arg(c,1)>1 || (arg(c,1) && arg(c,2)>255)) { ret(c,-1); return; }
+    audio::vpad_level=arg(c,1) ? uint8_t(arg(c,2)) : 255;
+    ret(c,0);
+}
 HLE(vpad, VPADInit) { ret(c,0); }
 HLE(vpad, VPADShutdown) {
     std::lock_guard guard(coffee_vpad::mutex);
     coffee_vpad::requested=false;
+    audio::vpad_level=255;
     coffee_vpad::state={};
+    coffee_vpad::state.calibration=coffee_vpad::touch_memory.value;
     for (auto& m : coffee_vpad::gamepad) m={};
     ret(c,0);
 }
@@ -68,8 +113,9 @@ HLE(vpad, VPADGetButtonProcMode) {
 }
 HLE(vpad, VPADRead) {
     const auto chan=arg(c,0), st=arg(c,1), err=arg(c,3);
-    const auto count=std::min(arg(c,2),coffee_vpad::capacity);
+    const auto count=std::min(arg(c,2),nexo_pad::sample_motion ? 1u : coffee_vpad::capacity);
     const bool pro=input::pro_controller();
+    if (!chan) nexo_pad::player_one(!pro);
     if (!chan && pro) nexo_pad::service_pro(c);
     auto result=[&](uint32_t n,int status){
         if (cafe_sync::mapped(err,4)) st32(err,uint32_t(status));
@@ -82,5 +128,15 @@ HLE(vpad, VPADRead) {
     coffee_vpad::Sample samples[coffee_vpad::capacity];
     const unsigned n=coffee_vpad::consume(samples,count);
     for (unsigned i=0;i<n;++i) coffee_vpad::write_sample(st+0xAC*i,samples[i]);
+    if (n && nexo_pad::sample_motion) {
+        // This profile supplies its own tilt. Keep host gyro, previous pose
+        // and right-stick values out of the guest's simulated sensor sample.
+        std::memset(mem::ptr(st+0x14),0,0x52-0x14);
+        st32(st,ld32(st)&~0x07800000u);
+        st32(st+4,ld32(st+4)&~0x07800000u);
+        st32(st+8,ld32(st+8)&~0x07800000u);
+        nexo_pad::sample_motion(st,samples[0].pad.rx,samples[0].pad.ry);
+    }
+    if (n) coffee_vpad::sampled(c);
     result(n,0);
 }

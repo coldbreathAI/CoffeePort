@@ -640,6 +640,38 @@ def zip_step(text):
 
 def short_progress(msg, lang):
     title, _, detail = msg.partition(" · ")
+    if title == "ARM64":
+        if detail == "archive":
+            return tr(
+                lang,
+                "Creating the ARM64 library",
+                spanish("reports", "presentation.arm64_archive"),
+            )
+        if detail == "verify":
+            return tr(
+                lang,
+                "Verifying the ARM64 library",
+                spanish("reports", "presentation.arm64_verify"),
+            )
+        active = re.fullmatch(
+            r"(\d+/\d+) · (code_\d+\.c|table\.c) · (\d+)s · (\d+) active", detail
+        )
+        if active:
+            count, filename, seconds, workers = active.groups()
+            minutes, seconds = divmod(int(seconds), 60)
+            elapsed = f"{minutes:02d}:{seconds:02d}"
+            return tr(
+                lang,
+                f"ARM64 · {workers} active · {filename} · {elapsed} elapsed · {count}",
+                spanish(
+                    "reports",
+                    "presentation.arm64_active",
+                    workers,
+                    filename,
+                    elapsed,
+                    count,
+                ),
+            )
     if title == spanish("reports", "presentation.services_prefix") and detail.isdigit():
         return tr(lang, f"Missing Wii U functions · {detail}", msg)
     if title == "Shaders":
@@ -946,11 +978,99 @@ def make_report(path, lang):
         )
         detail = d.get("port") or {}
         if status == "ready":
+            from .build_review import describe
+
+            items.append(describe(detail, lang))
+            services = detail.get("adapted_services")
+            if isinstance(services, dict) and services:
+                labels = {
+                    "audio": t(
+                        "Shared audio mixer", spanish("reports", "compat.audio")
+                    ),
+                    "device": t(
+                        "Device disconnected", spanish("reports", "compat.device")
+                    ),
+                    "keyboard": t(
+                        "Foreground keyboard on channel 0", spanish("reports", "compat.keyboard")
+                    ),
+                    "accessory": t(
+                        "Accessory unavailable", spanish("reports", "compat.accessory")
+                    ),
+                    "community": t(
+                        "Miiverse offline", spanish("reports", "compat.community")
+                    ),
+                    "network": t(
+                        "Network offline", spanish("reports", "compat.network")
+                    ),
+                    "avatar": t(
+                        "Mii conversion unavailable",
+                        spanish("reports", "compat.avatar"),
+                    ),
+                    "system": t(
+                        "System service unavailable", spanish("reports", "compat.system")
+                    ),
+                    "fixed_memory": t(
+                        "Fixed memory map", spanish("reports", "compat.fixed_memory")
+                    ),
+                    "foreground": t(
+                        "No system overlays", spanish("reports", "compat.foreground")
+                    ),
+                    "filesystem": t(
+                        "Filesystem operation unavailable", spanish("reports", "compat.filesystem")
+                    ),
+                    "foreign_save": t(
+                        "Other saves isolated",
+                        spanish("reports", "compat.foreign_save"),
+                    ),
+                    "acp": t(
+                        "System operation unavailable", spanish("reports", "compat.acp")
+                    ),
+                    "compression": t(
+                        "LZMA and LZMA2 compression", spanish("reports", "compat.compression")
+                    ),
+                    "daemons": t(
+                        "Local service pauses", spanish("reports", "compat.daemons")
+                    ),
+                    "registers": t(
+                        "Game contexts and CPU counters", spanish("reports", "compat.registers")
+                    ),
+                    "graphics_local": t(
+                        "Limited GX2 display and debug services", spanish("reports", "compat.graphics_local")
+                    ),
+                    "profiling": t(
+                        "Software markers only", spanish("reports", "compat.profiling")
+                    ),
+                    "graphics_state": t(
+                        "Partial rasterizer state", spanish("reports", "compat.graphics_state")
+                    ),
+                    "stream": t(
+                        "Direct vertex exports only", spanish("reports", "compat.stream")
+                    ),
+                }
+                items.append(
+                    "<details><summary>"
+                    + t("Compatibility", spanish("reports", "compat.title"))
+                    + '</summary><ul class="symbols">'
+                )
+                for name, policy in sorted(services.items()):
+                    if policy == "device" and name in {
+                        "imp_nsyskbd_KBDGetChannelStatus", "imp_nsyskbd_KBDGetKey",
+                    }:
+                        policy = "keyboard"
+                    if isinstance(policy, str) and policy in labels:
+                        items.append(
+                            "<li>"
+                            + esc(labels[policy])
+                            + " · <code>"
+                            + esc(name)
+                            + "</code></li>"
+                        )
+                items.append("</ul></details>")
             if report.shader_summary(detail):
                 items.append(
                     "<p>"
                     + t(
-                        "One file can contain many GFD records, including duplicates. The console reuses its cache and compiles missing shaders as space allows. Other effects are prepared during play.",
+                        "GFD files may contain duplicate records. The pixel count also includes programs from SHARCFB archives. The console reuses matching shaders and compiles other variants as needed.",
                         spanish("reports", "presentation.one_file_can_contain_many"),
                     )
                     + "</p>"

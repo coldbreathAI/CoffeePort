@@ -16,12 +16,14 @@
 #include <vector>
 #ifdef NEXO_GENERIC
 #include "../platform/host.h"
+#include "../coffee_return.h"
 #include "coreinit_generic_range.inc"
 #include "os_time.h"
 #include <cctype>
 #include <condition_variable>
 #include <deque>
 #include <limits>
+extern "C" const unsigned long long nexo_title_id;
 #endif
 #ifndef _WIN32
 #include <strings.h>
@@ -59,6 +61,7 @@ enum FSStatus : int32_t {
     FS_PERMISSION_ERROR = -10,
     FS_FILE_TOO_BIG = -11,
     FS_STORAGE_FULL = -12,
+    FS_UNSUPPORTED = -14,
     FS_MEDIA_ERROR = -17,
     FS_FATAL = -0x400,
 };
@@ -70,6 +73,9 @@ bool coffee_test_watched(const std::string& path);
 void coffee_test_range(int64_t start, size_t count);
 namespace {
 #endif
+// FS uses owner zero. A synchronous FSA request installs its own client handle
+// for the duration of the request, including calls through shared FS helpers.
+thread_local uint32_t fsa_owner = 0;
 struct OpenFile {
     FILE* f;
     std::string path;  // guest path
@@ -80,6 +86,8 @@ struct OpenFile {
     const coffee_files::Blob* resident = nullptr;
     uint64_t cursor = 0;
     coffee_files::Record* usage = nullptr;
+    uint32_t owner = fsa_owner;
+    uint32_t create_mode = UINT32_MAX;
 #ifdef COFFEE_ROUTE_TEST
     bool reported = false;
     void report_read(size_t bytes) {
@@ -104,6 +112,7 @@ struct OpenDir {
     std::string path;  // host path
     std::string gpath;
     uint32_t read = 0;  // entries returned so far
+    uint32_t owner = fsa_owner;
 };
 
 std::mutex g_cwd_mutex;
@@ -124,6 +133,7 @@ std::string normalize(std::string path) {
         const auto component = path.substr(i, end - i);
         if (component == "..") {
             if (out.empty()) return {};
+            if (out == "/vol/external01") return {};
             out.resize(out.find_last_of('/'));
         } else if (!component.empty() && component != ".") {
             out += "/" + component;
@@ -140,8 +150,25 @@ std::string fs_path(Cpu* c) {
 }
 
 std::mutex g_fs_mutex;
-std::unordered_map<uint32_t, OpenFile> g_files;
-std::unordered_map<uint32_t, OpenDir> g_dirs;
+#ifdef NEXO_GENERIC
+// Serialized by g_fs_mutex. Leave a quiet interval after a close or rename
+// so ordinary multi-file saves are not cut off between adjacent operations.
+bool g_returning = false;
+std::chrono::steady_clock::time_point g_last_save{};
+struct SaveMutation {
+    ~SaveMutation() { g_last_save = std::chrono::steady_clock::now(); }
+};
+#endif
+template<class T> struct FsHandleTable : std::unordered_map<uint32_t, T> {
+    // Lookups are private to the client. Whole-table scans for conflicting
+    // writers and busy directories still need to see every client.
+    auto find(uint32_t key) {
+        auto it = std::unordered_map<uint32_t, T>::find(key);
+        return it != this->end() && it->second.owner == fsa_owner ? it : this->end();
+    }
+};
+FsHandleTable<OpenFile> g_files;
+FsHandleTable<OpenDir> g_dirs;
 uint32_t g_next_handle = 1;
 
 // host file system calls and their time (fs_stats: the renderer's stats and hitch reports). Each
@@ -157,8 +184,23 @@ struct HostFsCall : BlockingScope {
     }
 };
 
+#ifdef NEXO_GENERIC
+namespace fs_bind {
+std::string resolve(const std::string&);
+bool safe_host_path(const std::string&);
+bool media_entry(const std::string&);
+}
+namespace fs_temp {
+bool guest_path(const std::string&);
+std::string resolve(const std::string&);
+int32_t growth(const OpenFile&, uint64_t);
+}
+#endif
 std::string host_path_exact(const std::string& guest) {
     const auto path = normalize(guest);
+#ifdef NEXO_GENERIC
+    if (fs_temp::guest_path(path)) return fs_temp::resolve(path);
+#endif
     auto map = [&](const char* prefix, const std::string& root) -> std::string {
         const size_t n = strlen(prefix);
         if (path.compare(0, n, prefix) || (path.size() > n && path[n] != '/')) return {};
@@ -168,17 +210,27 @@ std::string host_path_exact(const std::string& guest) {
     if (auto hp = map("/vol/code", config::game_dir + "/code"); !hp.empty()) return hp;
     if (auto hp = map("/vol/meta", config::game_dir + "/meta"); !hp.empty()) return hp;
 #ifdef NEXO_GENERIC
+    if (hle_fs::bundled_aoc) {
+        if (auto hp = map("/vol/aoc/0010", config::game_dir + hle_fs::bundled_aoc); !hp.empty()) return hp;
+    }
     if (auto hp = map("/vol/aoc", config::game_dir + "/aoc"); !hp.empty()) return hp;
 #else
     if (auto hp = map("/vol/aoc/0010", config::game_dir + "/content/RDashRes"); !hp.empty()) return hp;
 #endif
 #ifdef NEXO_GENERIC
     // FS clients can construct the same path that nn_save opens through slot 1.
-    if (auto hp = map("/vol/save/80000001", hle_fs::save_root() + "/user"); !hp.empty()) return hp;
+    if (!hle_fs::separate_persistent_id) {
+        if (auto hp = map("/vol/save/80000001", hle_fs::save_root() + "/user"); !hp.empty()) return hp;
+    }
 #endif
     if (auto hp = map("/vol/save", hle_fs::save_root()); !hp.empty()) return hp;
     if (auto hp = map("/vol/storage_mlc01/sys/title", config::game_dir + "/mlc01/sys/title"); !hp.empty()) return hp;
-    return map("/vol/storage_mlc01/usr/save", hle_fs::save_root() + "/shared");
+    if (auto hp = map("/vol/storage_mlc01/usr/save", hle_fs::save_root() + "/shared"); !hp.empty()) return hp;
+#ifdef NEXO_GENERIC
+    return fs_bind::resolve(path);
+#else
+    return {};
+#endif
 }
 
 #ifndef _WIN32
@@ -223,6 +275,16 @@ std::string resolve_case(const std::string& p) {
 #endif
 
 std::string host_path(const std::string& guest) {
+#ifdef NEXO_GENERIC
+    // Do not re-resolve through the global case cache after validating
+    // individual components of the read-only virtual card.
+    if (guest.starts_with("/vol/external01")) return host_path_exact(guest);
+    if (guest.starts_with("/vol/content/.")) {
+        const auto hp = host_path_exact(guest);
+        if (hp.empty() || !fs_bind::media_entry(hp)) return {};
+        return hp;
+    }
+#endif
 #ifdef _WIN32
     return host_path_exact(guest);  // Windows file systems are case-insensitive
 #else
@@ -247,6 +309,9 @@ bool exists_file(const std::string& p) {
 // onto an existing file is unsupported. Keep one previous good generation.
 std::string backup_path(const std::string& hp) { return hp + ".nexo-prev"; }
 void recover_save(const std::string& hp) {
+#ifdef NEXO_GENERIC
+    if (g_returning) return;
+#endif
     const auto backup = backup_path(hp);
     if (!exists_file(hp) && exists_file(backup) && !std::rename(backup.c_str(), hp.c_str()))
         LOG("[save] recovered interrupted commit %s", hp.c_str());
@@ -285,6 +350,8 @@ std::string save_path(uint32_t slot, const std::string& p) {
 
 #ifdef NEXO_GENERIC
 #include "fs_save.inc"
+#include "fs_temp.inc"
+#define COFFEE_TEMP_SERVICE
 #endif
 
 #ifdef NEXO_GENERIC
@@ -311,25 +378,50 @@ void fill_stat(uint32_t out, const struct stat& st, uint64_t size = UINT64_MAX) 
     st64(out + 0x2C, fs_modified(st.st_mtime));
 #endif
 }
-int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t out_handle) {
+int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t out_handle,
+                  uint32_t flags = 0, uint32_t preallocate = 0, uint32_t create_mode = 0x666) {
     if (mode.empty() || mode.find_first_not_of("rwa+b") != std::string::npos || !out_handle)
         return FS_ACCESS_ERROR;
     const bool writing = mode.find_first_of("wa+") != std::string::npos;
     const bool is_save = writable_path(gpath);
+    if ((flags & ~3u) || ((flags & 2) && !writing)) return FS_UNSUPPORTED;
+#ifdef NEXO_GENERIC
+    if (fs_temp::guest_path(gpath)) {
+        if (!cafe_sync::mapped(out_handle, 4)) return FS_FATAL;
+        if (flags & 2) return FS_UNSUPPORTED;
+        return fs_temp::open(gpath, mode, out_handle, writing, create_mode);
+    }
+#endif
     if (writing && !is_save) return FS_PERMISSION_ERROR;
     const auto hp = host_path(gpath);
     if (hp.empty() || hp.ends_with(".nexo-prev") || hp.ends_with(".nexo-writing")) return FS_ACCESS_ERROR;
 #ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(out_handle, 4)) return FS_FATAL;
     if (is_save && !valid_save_target(hp)) return FS_PERMISSION_ERROR;
+    if (writing && fold_save_name(hp) == fold_save_name(hle_fs::save_root() + "/" + save_volume(hp)))
+        return FS_NOT_FILE;
 #endif
     const auto actual = writing ? hp + ".nexo-writing" : hp;
     const auto m = mode.find('b') == std::string::npos ? mode + "b" : mode;
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
+#ifdef NEXO_GENERIC
+    if (writing && g_returning) return FS_ACCESS_ERROR;
+#endif
     if (is_save) recover_save(hp);
+#ifdef NEXO_GENERIC
+    struct stat status{};
+    const bool present = !stat(hp.c_str(), &status);
+    if (present && S_ISDIR(status.st_mode)) return FS_NOT_FILE;
+    if (present && is_save && !modes::permits(hp, mode)) return FS_PERMISSION_ERROR;
+#endif
     if (writing) {
         for (const auto& [id, file] : g_files)
+#ifdef NEXO_GENERIC
+            if (fold_save_name(file.destination) == fold_save_name(hp)) return FS_ALREADY_OPEN;
+#else
             if (file.destination == hp) return FS_ACCESS_ERROR;
+#endif
         if (!make_parent_dirs(hp)) return FS_ACCESS_ERROR;
         if (exists_file(actual) && std::remove(actual.c_str())) return FS_ACCESS_ERROR;
         if (m.front() != 'w' && exists_file(hp)) {
@@ -348,8 +440,32 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
         return (error == ENOENT) ? FS_NOT_FOUND : FS_ACCESS_ERROR;
 #endif
     }
+#ifdef NEXO_GENERIC
+    // Allocation applies only to the private staged stream. A failed request
+    // must not hand out a handle or replace the previous save.
+    if ((flags & 2) && preallocate) {
+        int32_t error = FS_OK;
+        if (fstat(fileno(f), &status)) error = fs_error(errno);
+        else if (uint64_t(status.st_size) < preallocate) {
+#ifdef _WIN32
+            if (const int code = _chsize_s(fileno(f), preallocate)) error = fs_error(code);
+#else
+            if (preallocate > uint64_t(std::numeric_limits<off_t>::max())) error = FS_FILE_TOO_BIG;
+            else if (ftruncate(fileno(f), off_t(preallocate))) error = fs_error(errno);
+#endif
+        }
+        if (error) {
+            std::fclose(f);
+            std::remove(actual.c_str());
+            return error;
+        }
+    }
+#endif
     const auto handle = g_next_handle++;
     g_files[handle] = {f, gpath, m, writing ? hp : "", writing ? actual : ""};
+#ifdef NEXO_GENERIC
+    if (!present && writing) g_files[handle].create_mode = create_mode;
+#endif
     // Keep the real file descriptor for FSGetStatFile and the original close
     // path. Only read-only game content is resident. Saves always use the SD.
     if (!writing && !is_save && m=="rb") {
@@ -362,19 +478,30 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
 }
 
 int32_t stat_path(const std::string& gpath, uint32_t out) {
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(out, 0x64)) return FS_FATAL;
+#endif
     const auto hp = host_path(gpath);
     if (hp.empty() || !out) return FS_NOT_FOUND;
     HostFsCall call;
+#ifdef NEXO_GENERIC
+    std::lock_guard lk(g_fs_mutex);
+#endif
     if (writable_path(gpath)) {
 #ifdef NEXO_GENERIC
         if (!valid_save_target(hp)) return FS_PERMISSION_ERROR;
-#endif
+#else
         std::lock_guard<std::mutex> lk(g_fs_mutex);
+#endif
         recover_save(hp);
     }
     struct stat st{};
     if (stat(hp.c_str(), &st) != 0) return FS_NOT_FOUND;
     fill_stat(out, st);
+#ifdef NEXO_GENERIC
+    st32(out + 4, modes::get(hp));
+    if (fs_temp::guest_path(gpath)) fs_temp::stat_quota(hp, out);
+#endif
     return FS_OK;
 }
 
@@ -383,6 +510,9 @@ int32_t read_file(uint32_t handle, uint32_t dst, uint32_t size, uint32_t count,
     if (!size || !count) return 0;
     const uint64_t bytes = uint64_t(size) * count;
     if (!dst || bytes > UINT32_MAX || bytes + dst > (1ull << 32)) return FS_ACCESS_ERROR;
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(dst, uint32_t(bytes))) return FS_ACCESS_ERROR;
+#endif
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(handle);
@@ -418,6 +548,9 @@ int32_t read_file(uint32_t handle, uint32_t dst, uint32_t size, uint32_t count,
 }
 
 int32_t flush_saves() {
+#ifdef NEXO_GENERIC
+    return save_quota("/vol/save", false);
+#else
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     int32_t status = FS_OK;
@@ -429,15 +562,24 @@ int32_t flush_saves() {
         }
     }
     return status;
+#endif
 }
 
 int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
     const auto hp = host_path(gpath);
     if (hp.empty() || !out_handle) return FS_NOT_FOUND;
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(out_handle, 4)) return FS_FATAL;
+    HostFsCall call;
+    if (writable_path(gpath) && !valid_save_target(hp)) return FS_PERMISSION_ERROR;
+#endif
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+#ifdef NEXO_GENERIC
+    if (!(modes::get(hp) & 0x400)) return FS_PERMISSION_ERROR;
+#endif
     DIR* d = opendir(hp.c_str());
     TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : "not found");
     if (!d) return FS_NOT_FOUND;
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
     g_dirs[h] = {d, hp, gpath};
     st32(out_handle, h);
@@ -448,6 +590,8 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
 
 bool aoc_content_ready() {
 #ifdef NEXO_GENERIC
+    if (hle_fs::bundled_aoc)
+        return exists_file(host_path("/vol/aoc/0010/course_res_pack/1-1.szs"));
     std::error_code ec;
     const auto root = host_path("/vol/aoc");
     for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
@@ -466,7 +610,7 @@ void fs_stats(uint64_t& calls, uint64_t& ns) {
 // ---------------------------------------------------------------- FS
 #ifdef NEXO_GENERIC
 namespace {
-void fs_cancel_pending(uint32_t client, bool drain);
+int32_t fs_cancel_pending(uint32_t client, bool remove);
 
 // FSClient and FSCmdBlock embed 64-byte aligned bodies. Store completion
 // metadata there rather than keeping stale host records for recycled blocks.
@@ -474,7 +618,10 @@ void fs_cancel_pending(uint32_t client, bool drain);
 namespace fs_errors {
 constexpr uint32_t client_size = 0x1700, block_size = 0xA80;
 constexpr uint32_t last_command = 0x14C4, last_error = 0x15E8;
+constexpr uint32_t emulated_error = 0x14C8;
 constexpr uint32_t command_owner = 0x938, command_error = 0x964;
+// Private storage inside the opaque FSCmdBlock, outside the async result.
+constexpr uint32_t command_priority = 0xA00, command_user = 0xA04;
 constexpr int32_t storage_full = -0x3001C, media_error = -0x30041;
 std::mutex lock;
 
@@ -491,6 +638,7 @@ int32_t fsa_error(int32_t status) {
         case FS_ACCESS_ERROR: return -0x30019;
         case FS_PERMISSION_ERROR: return -0x3001A;
         case FS_STORAGE_FULL: return storage_full;
+        case FS_UNSUPPORTED: return -0x30020;
         case FS_NOT_FILE: return -0x30028;
         case FS_NOT_DIR: return -0x30029;
         case FS_FILE_TOO_BIG: return -0x3002A;
@@ -515,6 +663,31 @@ void reset_client(uint32_t client) {
     std::lock_guard hold(lock);
     st32(body(client) + last_command, 0);
     st32(body(client) + last_error, 0);
+    st32(body(client) + emulated_error, 0);
+    st32(body(client) + 0x1458, 0); // FSFsm::sendStateChangeNotifications
+}
+
+// Cafe stores the diagnostic error in FSClientBody. Test it before doing
+// any host work, so an emulated failure never publishes a file or a handle.
+int32_t emulated(uint32_t client) {
+    if (!cafe_sync::mapped(client, client_size)) return 0;
+    std::lock_guard hold(lock);
+    return int32_t(ld32(body(client) + emulated_error));
+}
+int32_t injected_status(uint32_t client) {
+    const auto code = emulated(client);
+    if (code >= 0) return FS_OK;
+    if (code == -0x30005) return FS_END;
+    for (auto status : {-1, -2, -4, -5, -6, -7, -8, -9, -10, -11, -12, -14, -17})
+        if (fsa_error(status) == code) return status;
+    return FS_FATAL;
+}
+bool injected(Cpu* c) {
+    const auto status = injected_status(arg(c, 0));
+    if (!status) return false;
+    record(arg(c, 0), arg(c, 1), status);
+    ret(c, status);
+    return true;
 }
 
 int32_t latest(uint32_t client) {
@@ -539,6 +712,8 @@ int32_t for_command(uint32_t client, uint32_t block) {
 }
 }  // namespace fs_errors
 }
+#else
+namespace fs_errors { bool injected(Cpu*) { return false; } }
 #endif
 static void fs_result(Cpu* c, int32_t status) {
 #ifdef NEXO_GENERIC
@@ -550,20 +725,45 @@ HLE(coreinit, FSInit) {}
 HLE(coreinit, FSShutdown) {}
 HLE(coreinit, FSAddClient) {
 #ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(arg(c, 0), fs_errors::client_size)) { ret(c, FS_FATAL); return; }
     fs_errors::reset_client(arg(c, 0));
 #endif
     std::lock_guard<std::mutex> lk(g_cwd_mutex);
     g_cwd[arg(c,0)] = "/vol/content";
     ret(c, FS_OK);
 }
+#ifdef NEXO_GENERIC
+HLE(coreinit, FSAddClientEx) {
+    const uint32_t client = arg(c, 0), params = arg(c, 1);
+    if (!cafe_sync::mapped(client, fs_errors::client_size) ||
+        (params && !cafe_sync::mapped(params, 8))) { ret(c, FS_FATAL); return; }
+    // The title package is immutable throughout the guest process. We
+    // cannot deliver real device hotplug notifications to an attach callback.
+    if (params && ld32(params)) { ret(c, FS_UNSUPPORTED); return; }
+    std::lock_guard lk(g_cwd_mutex);
+    if (g_cwd.contains(client) || g_cwd.size() >= 64) { ret(c, FS_FATAL); return; }
+    std::memset(mem::ptr(client), 0, fs_errors::client_size);
+    g_cwd.emplace(client, "/vol/content");
+    ret(c, FS_OK);
+}
+#endif
 HLE(coreinit, FSDelClient) {
 #ifdef NEXO_GENERIC
-    fs_cancel_pending(arg(c, 0), true);
-    fs_errors::reset_client(arg(c, 0));
-#endif
+    ret(c, fs_cancel_pending(arg(c, 0), true));
+#else
     std::lock_guard<std::mutex> lk(g_cwd_mutex);
     g_cwd.erase(arg(c,0));
     ret(c, FS_OK);
+#endif
+}
+static int32_t get_cwd(uint32_t client, uint32_t output, uint32_t size) {
+    const auto dir = cwd(client);
+    if (!output || size <= dir.size()) return FS_ACCESS_ERROR;
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(output, size)) return FS_FATAL;
+#endif
+    mem::write_cstr(output, dir, size);
+    return FS_OK;
 }
 HLE(coreinit, FSInitCmdBlock) {
 #ifdef NEXO_GENERIC
@@ -571,12 +771,85 @@ HLE(coreinit, FSInitCmdBlock) {
     std::lock_guard hold(fs_errors::lock);
 #endif
     memset(mem::ptr(arg(c, 0)), 0, 0xA80);
+#ifdef NEXO_GENERIC
+    st8(fs_errors::body(arg(c, 0)) + fs_errors::command_priority, 16);
+#endif
 }
+#ifdef NEXO_GENERIC
+HLE(coreinit, FSSetCmdPriority) {
+    if (!cafe_sync::mapped(arg(c, 0), fs_errors::block_size) || arg(c, 1) > 31) {
+        ret(c, FS_FATAL);
+        return;
+    }
+    std::lock_guard hold(fs_errors::lock);
+    st8(fs_errors::body(arg(c, 0)) + fs_errors::command_priority, uint8_t(arg(c, 1)));
+    ret(c, FS_OK);
+}
+HLE(coreinit, FSGetCmdPriority) {
+    std::lock_guard hold(fs_errors::lock);
+    ret(c, cafe_sync::mapped(arg(c, 0), fs_errors::block_size)
+        ? ld8(fs_errors::body(arg(c, 0)) + fs_errors::command_priority) : FS_FATAL);
+}
+HLE(coreinit, FSSetUserData) {
+    std::lock_guard hold(fs_errors::lock);
+    if (cafe_sync::mapped(arg(c, 0), fs_errors::block_size))
+        st32(fs_errors::body(arg(c, 0)) + fs_errors::command_user, arg(c, 1));
+}
+HLE(coreinit, FSGetUserData) {
+    std::lock_guard hold(fs_errors::lock);
+    ret(c, cafe_sync::mapped(arg(c, 0), fs_errors::block_size)
+        ? ld32(fs_errors::body(arg(c, 0)) + fs_errors::command_user) : 0);
+}
+#else
 HLE(coreinit, FSSetCmdPriority) { ret(c, 0); }
+#endif
+#ifdef NEXO_GENERIC
+// The package volume remains mounted for the process lifetime. Record the
+// notification descriptor in the client, without fabricating a media change.
+HLE(coreinit, FSSetStateChangeNotification) {
+    const auto client=arg(c,0), async=arg(c,1);
+    if (!cafe_sync::mapped(client,fs_errors::client_size) ||
+        (async && !cafe_sync::mapped(async,12))) return;
+    const auto fsm=fs_errors::body(client)+0x1448, info=fsm+0x14;
+    std::lock_guard hold(fs_errors::lock);
+    if (async) {
+        std::memmove(mem::ptr(info),mem::ptr(async),12);
+        st32(info+0x0c,info);
+        st32(info+0x10,0);
+        st32(info+0x14,0);
+        st32(info+0x18,11);  // OSFunctionType::FsStateChangeEvent
+        st32(info+0x1c,client);
+        st32(info+0x20,1);   // FS_VOLSTATE_READY
+    }
+    st32(fsm+0x10,async!=0);
+}
+HLE(coreinit, FSGetStateChangeInfo) {
+    const auto message=arg(c,0);
+    const auto info=cafe_sync::mapped(message,16) ? ld32(message) : 0u;
+    ret(c,cafe_sync::mapped(info,0x24) ? info : 0);
+}
+#else
 HLE(coreinit, FSSetStateChangeNotification) {}
+#endif
 HLE(coreinit, FSGetVolumeState) { ret(c, 1); }  // FS_VOLSTATE_READY
 #ifdef NEXO_GENERIC
 HLE(coreinit, FSGetLastError) { ret(c, fs_errors::latest(arg(c, 0))); }
+HLE(coreinit, FSGetEmulatedError) {
+    const auto client = arg(c, 0);
+    ret(c, cafe_sync::mapped(client, fs_errors::client_size) ? fs_errors::emulated(client) : 1);
+}
+HLE(coreinit, FSSetEmulatedError) {
+    const auto client = arg(c, 0);
+    const auto value = int32_t(arg(c, 1));
+    if (!cafe_sync::mapped(client, fs_errors::client_size) || value > 0 || value == -0x30040) {
+        ret(c, FS_FATAL);
+        return;
+    }
+    // Zero disables fault injection (as documented for FSSetEmulatedError).
+    std::lock_guard hold(fs_errors::lock);
+    st32(fs_errors::body(client) + fs_errors::emulated_error, value);
+    ret(c, FS_OK);
+}
 HLE(coreinit, FSGetLastErrorCodeForViewer) { ret(c, fs_errors::viewer(fs_errors::latest(arg(c, 0)))); }
 HLE(coreinit, FSGetErrorCodeForViewer) { ret(c, fs_errors::for_command(arg(c, 0), arg(c, 1))); }
 #else
@@ -584,25 +857,61 @@ HLE(coreinit, FSGetLastError) { ret(c, 0); }
 HLE(coreinit, FSGetLastErrorCodeForViewer) { ret(c, 0); }
 #endif
 HLE(coreinit, FSGetCwd) {
-    const auto dir = cwd(arg(c, 0));
-    if (!arg(c, 2) || arg(c, 3) <= dir.size()) { fs_result(c, FS_ACCESS_ERROR); return; }
-    mem::write_cstr(arg(c, 2), dir, arg(c, 3));
-    fs_result(c, FS_OK);
+    if (fs_errors::injected(c)) return;
+    fs_result(c, get_cwd(arg(c, 0), arg(c, 2), arg(c, 3)));
 }
 
-HLE(coreinit, FSChangeDir) {
-    const auto path = fs_path(c), host = host_path(path);
+static int32_t change_dir(uint32_t client, const std::string& path) {
+    const auto host = host_path(path);
+#ifdef NEXO_GENERIC
+    HostFsCall call;
+    if (writable_path(path) && !valid_save_target(host)) return FS_PERMISSION_ERROR;
+#endif
     struct stat st{};
-    if (host.empty() || stat(host.c_str(), &st)) { fs_result(c, FS_NOT_FOUND); return; }
-    if (!S_ISDIR(st.st_mode)) { fs_result(c, FS_NOT_DIR); return; }
+    if (host.empty() || stat(host.c_str(), &st)) return FS_NOT_FOUND;
+    if (!S_ISDIR(st.st_mode)) return FS_NOT_DIR;
     std::lock_guard<std::mutex> lk(g_cwd_mutex);
-    g_cwd[arg(c, 0)] = path;
-    fs_result(c, FS_OK);
+    g_cwd[client] = path;
+    return FS_OK;
+}
+HLE(coreinit, FSChangeDir) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_dir(arg(c, 0), fs_path(c)));
 }
 
-HLE(coreinit, FSOpenFile) { fs_result(c, open_file(fs_path(c), mem::read_cstr(arg(c, 3)), arg(c, 4))); }
-HLE(coreinit, FSFlushQuota) { fs_result(c, flush_saves()); }
+HLE(coreinit, FSOpenFile) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, open_file(fs_path(c), mem::read_cstr(arg(c, 3)), arg(c, 4)));
+}
+#ifdef NEXO_GENERIC
+static int32_t quota_operation(Cpu* c, bool by_slot, bool rollback = false, bool space = false) {
+    std::string path;
+    if (auto error = quota_path(c, by_slot, path, space)) return error;
+    if (space && fs_temp::guest_path(path)) return fs_temp::space(path, arg(c, 3));
+    if (space) return get_save_space(arg(c, 3));
+    if (path == "/vol/save" && !rollback) return flush_saves();
+    return save_quota(path, rollback);
+}
+HLE(coreinit, FSFlushQuota) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, quota_operation(c, false));
+}
+HLE(coreinit, FSRollbackQuota) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, quota_operation(c, false, true));
+}
+HLE(coreinit, FSGetFreeSpaceSize) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, quota_operation(c, false, false, true));
+}
+#else
+HLE(coreinit, FSFlushQuota) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, flush_saves());
+}
+#endif
 HLE(coreinit, FSCloseFile) {
+    if (fs_errors::injected(c)) return;
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(arg(c, 2));
@@ -611,8 +920,14 @@ HLE(coreinit, FSCloseFile) {
     bool ok = !file.failed;
     if (!file.destination.empty() && !sync_save(file.f)) ok = false;
     if (std::fclose(file.f)) ok = false;
-    if (!file.destination.empty()) {
+    if (!file.destination.empty() && !file.staging.empty()) {
+#ifdef NEXO_GENERIC
+        SaveMutation changed;
+#endif
         if (ok) ok = commit_save(file);
+#ifdef NEXO_GENERIC
+        if (ok && file.create_mode != UINT32_MAX) modes::set(file.destination, file.create_mode);
+#endif
 #ifdef COFFEE_ROUTE_TEST
         if (ok) coffee_test_io("save", file.path, 0);
 #endif
@@ -623,44 +938,74 @@ HLE(coreinit, FSCloseFile) {
 }
 
 HLE(coreinit, FSReadFile) {
+    if (fs_errors::injected(c)) return;
     fs_result(c, read_file(arg(c, 5), arg(c, 2), arg(c, 3), arg(c, 4)));
 }
 
 HLE(coreinit, FSReadFileWithPos) {
+    if (fs_errors::injected(c)) return;
     // In the Cafe SDK and the combined European title, pos is an unsigned
     // 32-bit file offset in r8 and the handle follows immediately in r9.
     fs_result(c, read_file(arg(c, 6), arg(c, 2), arg(c, 3), arg(c, 4), arg(c, 5)));
 }
 
-HLE(coreinit, FSWriteFile) {
-    const auto src = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
-    if (!size || !count) { fs_result(c, 0); return; }
+static int32_t write_file(uint32_t handle, uint32_t src, uint32_t size, uint32_t count,
+                          uint64_t pos = UINT64_MAX) {
+    if (!size || !count) return 0;
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_files.find(arg(c, 5));
-    if (it == g_files.end() || it->second.destination.empty()) { fs_result(c, FS_ACCESS_ERROR); return; }
+    auto it = g_files.find(handle);
+    if (it == g_files.end() || it->second.destination.empty()) return FS_ACCESS_ERROR;
     auto& file = it->second;
+    if (file.failed) return FS_ACCESS_ERROR;
     const uint64_t bytes = uint64_t(size) * count;
-    if (!src || bytes > UINT32_MAX || bytes + src > (1ull << 32)) {
+    if (!src || count > INT32_MAX || bytes > UINT32_MAX || bytes + src > (1ull << 32)) {
         file.failed = true;
-        fs_result(c, FS_ACCESS_ERROR);
-        return;
+        return FS_ACCESS_ERROR;
     }
 #ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(src, uint32_t(bytes))) {
+        file.failed = true;
+        return FS_ACCESS_ERROR;
+    }
     errno = 0;
+#endif
+    if (pos != UINT64_MAX && (pos + bytes > UINT32_MAX || !file.seek(pos))) {
+        file.failed = true;
+        return pos + bytes > UINT32_MAX ? FS_FILE_TOO_BIG : FS_ACCESS_ERROR;
+    }
+#ifdef COFFEE_TEMP_SERVICE
+    if (file.staging.empty()) {
+        int64_t cursor = file.tell();
+        if (file.mode.front() == 'a') {
+            struct stat st{};
+            if (fstat(fileno(file.f), &st)) return FS_ACCESS_ERROR;
+            cursor = st.st_size;
+        }
+        if (cursor < 0) return FS_ACCESS_ERROR;
+        if (auto error = fs_temp::growth(file, uint64_t(cursor) + bytes)) return error;
+    }
 #endif
     size_t n = fwrite(mem::ptr(src), 1, size_t(bytes), file.f);
     if (n != bytes || fflush(file.f)) {
         file.failed = true;
 #ifdef NEXO_GENERIC
-        fs_result(c, fs_error(errno));
-        return;
+        return fs_error(errno);
 #endif
     }
-    fs_result(c, file.failed ? int32_t(FS_ACCESS_ERROR) : int32_t(n / size));
+    return file.failed ? int32_t(FS_ACCESS_ERROR) : int32_t(n / size);
+}
+HLE(coreinit, FSWriteFile) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, write_file(arg(c, 5), arg(c, 2), arg(c, 3), arg(c, 4)));
+}
+HLE(coreinit, FSWriteFileWithPos) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, write_file(arg(c, 6), arg(c, 2), arg(c, 3), arg(c, 4), arg(c, 5)));
 }
 
 HLE(coreinit, FSSetPosFile) {
+    if (fs_errors::injected(c)) return;
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(arg(c, 2));
@@ -668,6 +1013,7 @@ HLE(coreinit, FSSetPosFile) {
 }
 #ifdef NEXO_GENERIC
 HLE(coreinit, FSIsEof) {
+    if (fs_errors::injected(c)) return;
     HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(arg(c, 2));
@@ -702,10 +1048,14 @@ HLE(coreinit, FSTimeToCalendarTime) {
     for (unsigned i = 0; i < 10; ++i) st32(out + i * 4, uint32_t(fields[i]));
 }
 #endif
-HLE(coreinit, FSGetStat) { fs_result(c, stat_path(fs_path(c), arg(c, 3))); }
+HLE(coreinit, FSGetStat) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, stat_path(fs_path(c), arg(c, 3)));
+}
 HLE(coreinit, FSGetStatFile) {
+    if (fs_errors::injected(c)) return;
 #ifdef NEXO_GENERIC
-    if (!arg(c, 3) || arg(c, 3) > UINT32_MAX - 0x63) { fs_result(c, FS_ACCESS_ERROR); return; }
+    if (!cafe_sync::mapped(arg(c, 3), 0x64)) { fs_result(c, FS_ACCESS_ERROR); return; }
     HostFsCall call;
 #endif
     std::lock_guard<std::mutex> lk(g_fs_mutex);
@@ -713,12 +1063,24 @@ HLE(coreinit, FSGetStatFile) {
     struct stat st{};
     if (it == g_files.end() || fstat(fileno(it->second.f), &st) != 0) { fs_result(c, FS_NOT_FOUND); return; }
     fill_stat(arg(c, 3), st);
+#ifdef NEXO_GENERIC
+    const auto& file = it->second;
+    st32(arg(c, 3) + 4, file.create_mode == UINT32_MAX ? modes::get(host_path(file.path)) : file.create_mode);
+#endif
     fs_result(c, FS_OK);
 }
-HLE(coreinit, FSOpenDir) { fs_result(c, open_dir(fs_path(c), arg(c, 3))); }
+HLE(coreinit, FSOpenDir) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, open_dir(fs_path(c), arg(c, 3)));
+}
 
 HLE(coreinit, FSReadDir) {
+    if (fs_errors::injected(c)) return;
     uint32_t out = arg(c, 3);
+#ifdef NEXO_GENERIC
+    if (!cafe_sync::mapped(out, 0x164)) { fs_result(c, FS_FATAL); return; }
+    HostFsCall call;
+#endif
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_dirs.find(arg(c, 2));
     if (it == g_dirs.end()) { fs_result(c, FS_NOT_DIR); return; }
@@ -728,8 +1090,18 @@ HLE(coreinit, FSReadDir) {
         struct stat st;
         auto path=it->second.path + "/" + de->d_name;
         if (path.ends_with(".nexo-prev") || path.ends_with(".nexo-writing")) continue;
+#ifdef NEXO_GENERIC
+        if (writable_path(it->second.gpath) && !valid_save_target(path)) continue;
+        if ((fs_temp::matches(it->second.gpath, "/vol/external01") ||
+             path.find("/.coffee-external01") != std::string::npos) && !fs_bind::media_entry(path)) continue;
+#endif
+        if (strlen(de->d_name) >= 256) continue;
         if (stat(path.c_str(), &st) != 0) continue;
         fill_stat(out, st);
+#ifdef NEXO_GENERIC
+        st32(out + 4, modes::get(path));
+        if (fs_temp::guest_path(it->second.gpath)) fs_temp::stat_quota(path, out);
+#endif
         mem::write_cstr(out + 0x64, de->d_name, 256);
         it->second.read++;
         fs_result(c, FS_OK);
@@ -739,44 +1111,176 @@ HLE(coreinit, FSReadDir) {
 }
 
 HLE(coreinit, FSCloseDir) {
+    if (fs_errors::injected(c)) return;
+    HostFsCall call;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_dirs.find(arg(c, 2));
-    if (it != g_dirs.end()) {
-        closedir(it->second.d);
-        g_dirs.erase(it);
-    }
-    fs_result(c, FS_OK);
+    if (it == g_dirs.end()) { fs_result(c, FS_NOT_DIR); return; }
+    const int status = closedir(it->second.d);
+    g_dirs.erase(it);
+    fs_result(c, status ? FS_ACCESS_ERROR : FS_OK);
 }
 
 #ifdef NEXO_GENERIC
+static int32_t rewind_dir(uint32_t handle) {
+    HostFsCall call;
+    std::lock_guard lk(g_fs_mutex);
+    auto it = g_dirs.find(handle);
+    if (it == g_dirs.end()) return FS_NOT_DIR;
+    auto& dir = it->second;
+    // The Windows directory adapter does not provide rewinddir().
+    if (writable_path(dir.gpath) && !valid_save_target(dir.path)) return FS_PERMISSION_ERROR;
+    DIR* fresh = opendir(dir.path.c_str());
+    if (!fresh) return FS_NOT_FOUND;
+    closedir(dir.d);
+    dir.d = fresh;
+    dir.read = 0;
+    return FS_OK;
+}
+
 #include "fs_async.inc"
 
-HLE(coreinit, FSAppendFile) { fs_result(c, append_file(c)); }
-HLE(coreinit, FSMakeDir) { fs_result(c, change_save(c, SaveOp::MakeDir, false)); }
-HLE(coreinit, FSRemove) { fs_result(c, change_save(c, SaveOp::Remove, false)); }
-HLE(coreinit, FSRename) { fs_result(c, change_save(c, SaveOp::Rename, false)); }
-HLE(nn_save, SAVEMakeDir) { fs_result(c, change_save(c, SaveOp::MakeDir, true)); }
-HLE(nn_save, SAVERemove) { fs_result(c, change_save(c, SaveOp::Remove, true)); }
-HLE(nn_save, SAVEGetFreeSpaceSize) { fs_result(c, get_save_space(c)); }
+// The next-load buffer and the save admission flag change together. Never
+// force-close a title's writer or block input waiting for its FS callback.
+coffee_return::Status coffee_return::schedule(bool (*next_load)()) {
+    auto& q = fs_queue();
+    std::unique_lock queue(q.lock, std::try_to_lock);
+    if (!queue || q.active || q.active_block || !q.pending.empty()) return Status::busy;
+    std::unique_lock files(g_fs_mutex, std::try_to_lock);
+    if (!files) return Status::busy;
+    if (g_returning) return Status::leaving;
+    if (g_last_save != std::chrono::steady_clock::time_point{} &&
+        std::chrono::steady_clock::now() - g_last_save < std::chrono::seconds(1))
+        return Status::busy;
+    for (const auto& entry : g_files)
+        if (!entry.second.staging.empty()) return Status::busy;
+    if (!next_load()) return Status::unavailable;
+    g_returning = true;
+    return Status::leaving;
+}
+
+#include "fs_fsa.inc"
+#include "fs_temp_api.inc"
+#include "volume_info.inc"
+
+HLE(coreinit, FSRewindDir) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, rewind_dir(arg(c, 2)));
+}
+HLE(coreinit, FSFlushFile) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, flush_file(arg(c, 2)));
+}
+HLE(coreinit, FSTruncateFile) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, resize_file(arg(c, 2)));
+}
+HLE(coreinit, FSAppendFile) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, valid_client_args(c) ? resize_file(arg(c, 4), arg(c, 2), arg(c, 3), false) : FS_FATAL);
+}
+HLE(coreinit, FSMakeDir) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_save(c, SaveOp::MakeDir, false));
+}
+HLE(coreinit, FSRemove) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_save(c, SaveOp::Remove, false));
+}
+HLE(coreinit, FSRename) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_save(c, SaveOp::Rename, false));
+}
+HLE(nn_save, SAVEMakeDir) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_save(c, SaveOp::MakeDir, true));
+}
+HLE(nn_save, SAVERemove) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_save(c, SaveOp::Remove, true));
+}
+HLE(nn_save, SAVERename) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, change_save(c, SaveOp::Rename, true));
+}
+HLE(nn_save, SAVEGetFreeSpaceSize) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, quota_operation(c, true, false, true));
+}
+HLE(nn_save, SAVERollbackQuota) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, quota_operation(c, true, true));
+}
+HLE(nn_save, SAVEChangeDir) {
+    if (fs_errors::injected(c)) return;
+    std::string path;
+    const auto status = save_argument(c, 3, true, path, true);
+    fs_result(c, status ? status : change_dir(arg(c, 0), path));
+}
+
+// Only the running title has a mounted save volume. Never resolve a foreign
+// path against it, even for write modes. Leave FSStat and file handles intact.
+HLE(nn_save, SAVEGetStatOtherApplication) { fs_result(c, FS_NOT_FOUND); }
+HLE(nn_save, SAVEOpenFileOtherApplication) { fs_result(c, FS_NOT_FOUND); }
+#define COFFEE_OTHER_SAVES
+#include "offline_adapters.inc"
+#undef COFFEE_OTHER_SAVES
 #endif
 
 // ---------------------------------------------------------------- nn_save
 // Saves live in <save dir>/<account slot or "common">/<path>
 HLE(nn_save, SAVEInit) { ret(c, 0); }
 HLE(nn_save, SAVEShutdown) {}
+#ifdef NEXO_GENERIC
+HLE(nn_save, SAVEInitSaveDir) { ret(c, init_save_directory(arg(c, 0))); }
+HLE(nn_save, SAVEInitAccountSaveDir) { ret(c, init_save_directory(arg(c, 0))); }
+HLE(nn_save, SAVEInitCommonSaveDir) { ret(c, init_save_directory(0xFF)); }
+HLE(nn_save, SAVEFlushQuota) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, quota_operation(c, true));
+}
+HLE(nn_save, SAVEOpenFile) {
+    if (fs_errors::injected(c)) return;
+    std::string path, mode;
+    const auto status = save_argument(c, 3, true, path);
+    if (status) { fs_result(c, status); return; }
+    fs_result(c, snapshot_string(arg(c, 4), 0x10, mode) ? open_file(path, mode, arg(c, 5)) : FS_FATAL);
+}
+HLE(nn_save, SAVEGetStat) {
+    if (fs_errors::injected(c)) return;
+    std::string path;
+    const auto status = save_argument(c, 3, true, path, true);
+    fs_result(c, status ? status : stat_path(path, arg(c, 4)));
+}
+HLE(nn_save, SAVEOpenDir) {
+    if (fs_errors::injected(c)) return;
+    std::string path;
+    const auto status = save_argument(c, 3, true, path, true);
+    fs_result(c, status ? status : open_dir(path, arg(c, 4)));
+}
+#else
 HLE(nn_save, SAVEInitSaveDir) {
     ret(c, make_parent_dirs(host_path(save_path(arg(c, 0), "x"))) ? FS_OK : FS_ACCESS_ERROR);
 }
-HLE(nn_save, SAVEFlushQuota) { fs_result(c, flush_saves()); }
+HLE(nn_save, SAVEFlushQuota) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, flush_saves());
+}
 HLE(nn_save, SAVEOpenFile) {
+    if (fs_errors::injected(c)) return;
     fs_result(c, open_file(save_path(arg(c, 2), mem::read_cstr(arg(c, 3))), mem::read_cstr(arg(c, 4)), arg(c, 5)));
 }
-HLE(nn_save, SAVEGetStat) { fs_result(c, stat_path(save_path(arg(c, 2), mem::read_cstr(arg(c, 3))), arg(c, 4))); }
+HLE(nn_save, SAVEGetStat) {
+    if (fs_errors::injected(c)) return;
+    fs_result(c, stat_path(save_path(arg(c, 2), mem::read_cstr(arg(c, 3))), arg(c, 4)));
+}
 HLE(nn_save, SAVEOpenDir) {
+    if (fs_errors::injected(c)) return;
     std::string gp = save_path(arg(c, 2), mem::read_cstr(arg(c, 3)));
     if (!gp.empty()) make_parent_dirs(host_path(gp) + "/");
     fs_result(c, open_dir(gp, arg(c, 4)));
 }
+#endif
 
 static void shared_path(Cpu* c, bool save) {
     char base[112];
@@ -804,18 +1308,18 @@ void fs_ss_save(ss::Writer& w) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     w.u32(g_next_handle);
     std::vector<uint32_t> keys;
-    for (auto& [h, f] : g_files) keys.push_back(h);
+    for (auto& [h, f] : g_files) if (!f.owner) keys.push_back(h);
     std::sort(keys.begin(), keys.end());
     w.u32((uint32_t)keys.size());
     for (uint32_t h : keys) {
-        OpenFile& f = g_files[h];
+        auto& f = g_files[h];
         w.u32(h);
         w.str(f.path);
         w.str(f.mode);
         w.u64((uint64_t)f.tell());
     }
     keys.clear();
-    for (auto& [h, d] : g_dirs) keys.push_back(h);
+    for (auto& [h, d] : g_dirs) if (!d.owner) keys.push_back(h);
     std::sort(keys.begin(), keys.end());
     w.u32((uint32_t)keys.size());
     for (uint32_t h : keys) {

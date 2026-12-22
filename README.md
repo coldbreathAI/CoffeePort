@@ -28,6 +28,10 @@ Tested games include **DuckTales Remastered**, **Disney Epic Mickey 2**, **Batma
 
 ## Development
 
+The `main` branch contains Desktop 0.4.35, runtime 0.4.34 and Launcher 1.4.1.
+The downloads above are the last published release. See [runtime coverage](docs/COMPATIBILITY.md#shared-runtime)
+and [open hardware checks](docs/COMPATIBILITY.md#tested-games) before building from source.
+
 The project includes the desktop app, native runtimes and launcher. Start with the [build guide](docs/BUILD.md) to run the app from source and prepare the development tools. The source checks can run without an SDK or game files; building a release requires the native toolchain and runtime kits described there.
 
 - **[Architecture](docs/ARCHITECTURE.md)** — code layout and the build pipeline.

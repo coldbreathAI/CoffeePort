@@ -5,6 +5,7 @@
 #include <array>
 #include <mutex>
 #include <atomic>
+#include <chrono>
 
 // The host owns the sensor handle. This state operates only on samples, so
 // switching a controller or returning from HOME never replays old sensor data.
@@ -17,11 +18,62 @@ struct Pair {
     float tolerance = 0.f;
     float sensitivity = 1.f;
 };
+struct CrossStick {
+    float rotation = 0, range = 45, radius = .5f;
+    bool configured = false;
+    bool set(float degrees, float spread, float neutral) {
+        if (!std::isfinite(degrees) || !(spread >= 0 && spread <= 90) ||
+            !(neutral >= 0 && neutral <= 1)) return false;
+        *this = {degrees, spread, neutral, true};
+        return true;
+    }
+    uint32_t directions(float x, float y, uint32_t left, uint32_t right,
+                        uint32_t down, uint32_t up) const {
+        if (!(std::hypot(x,y) > radius)) return 0;
+        const float angle = std::atan2(y,x) * (360.f/tau) - rotation;
+        auto at = [&](float axis) { return std::abs(std::remainder(angle-axis,360.f)) <= range; };
+        return (at(0) ? right : 0) | (at(90) ? up : 0) |
+               (at(180) ? left : 0) | (at(-90) ? down : 0);
+    }
+};
+struct Repeat {
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point next{};
+    uint32_t buttons = 0;
+    float delay = 0, pulse = 0;
+    void set(float wait, float interval) {
+        if (!(wait >= 0 && wait <= 3600 && interval >= 0 && interval <= 3600)) return;
+        delay = wait; pulse = interval; buttons = 0;
+    }
+    uint32_t flag(uint32_t held, Clock::time_point now = Clock::now()) {
+        auto after = [now](float seconds) {
+            return now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<float>(seconds));
+        };
+        if (held != buttons) {
+            buttons = held;
+            next = after(delay);
+            return 0;
+        }
+        if (!held || !pulse || now < next) return 0;
+        next = after(pulse);
+        return 0x80000000u;
+    }
+};
+struct Calibration {
+    uint16_t x = 92, y = 4096 - 3841;
+    float sx = 1280.f / 3883, sy = 720.f / 3694;
+};
 struct Motion {
     Pair acceleration, correction{.03f, .4f};
     uint32_t drift = 1;
     float zero_radius = 0, direction_weight = 0;
     float gain[3] = {1, 1, 1};
+    float direction_gain = 1;
+    Pair magnetic{};
+    bool tight = false, magnetic_requested = false;
+    bool tv_disabled = false, calibrate_acc = false;
+    bool sensor_bar = false;
+    Vec3 acc_bias{};
     bool zero_play = false, direction = false, gravity = false;
 };
 struct Basis {
@@ -76,7 +128,7 @@ struct Pose {
     }
     // Same HOS-to-controller axes as the reference port. Keep all three
     // body axes, rather than applying a game's two-axis aiming response.
-    bool update(uint64_t seq, uint64_t ns, Vec3 rate, Vec3 acc, const Motion& cfg) {
+    bool update(uint64_t seq, uint64_t ns, Vec3 rate, Vec3 acc, Motion& cfg) {
         if (started && seq <= last) return false;
         if (!(rate.length() < 100 && acc.length() < 100)) return false;
         const float dt = !started || !ns || ns > 50000000 ? 0.f : float(ns)*1.e-9f;
@@ -91,8 +143,23 @@ struct Pose {
         const auto gain = [&](int i){return std::clamp(cfg.gain[i],-100.f,100.f);};
         value.gyro = dt ? Vec3{-v.x*gain(0),-v.y*gain(1),v.z*gain(2)} : Vec3{};
         value.angle = value.angle + value.gyro*dt;
-        basis.rotate(value.gyro*(dt*tau));
-        const Vec3 force{-g.x,-g.y,g.z};
+        basis.rotate(value.gyro*(dt*tau*cfg.direction_gain));
+        Vec3 force{-g.x,-g.y,g.z};
+        // Estimate only the radial bias from a stable, near-1g reading.
+        // Never learn a vigorous motion as the resting pose.
+        if (cfg.calibrate_acc && dt && v.length()<.015f && std::abs(force.length()-1.f)<.15f) {
+            cfg.acc_bias=force*(1.f-1.f/force.length());
+            cfg.calibrate_acc=false;
+        }
+        force=force-cfg.acc_bias;
+        if (dt && cfg.acceleration.tolerance > 0) {
+            const Vec3 diff = force - value.acc;
+            const float length = diff.length();
+            if (length <= cfg.acceleration.tolerance) force = value.acc;
+            else if (!cfg.tight) force = value.acc + diff * (1.f - cfg.acceleration.tolerance/length);
+        }
+        if (dt && cfg.acceleration.sensitivity < 1.f)
+            force = value.acc + (force - value.acc) * cfg.acceleration.sensitivity;
         value.acc_variation = dt ? (value.acc-force).length() : 0.f;
         value.acc = force;
         value.acc_magnitude = force.length();
@@ -120,7 +187,34 @@ struct Sample {
     VpadMotion motion;
     uint16_t tx=92, ty=3841;
 };
+// Normalize guest thresholds against the signed stick range. A host sample
+// already has a radial dead zone. Keep its original curve until configured.
+struct Stick {
+    int32_t high=32767, low=0;
+    bool zero=true;
+    void apply(float& x,float& y,bool cross) const {
+        const float minimum = zero ? low/32767.f : 0.f;
+        const float maximum = high/32767.f;
+        if (cross) {
+            const float edge=std::max(.08f,minimum);
+            if (std::abs(x)<edge) x=0;
+            if (std::abs(y)<edge) y=0;
+        }
+        if (minimum==0 && maximum==1) return;
+        const float r=std::hypot(x,y);
+        if (!(r>minimum)) { x=y=0; return; }
+        const float scale=std::min(1.f,(r-minimum)/(maximum-minimum))/r;
+        x*=scale; y*=scale;
+    }
+};
 struct State {
+    Stick sticks[2];
+    CrossStick emulation[2];
+    Repeat repeat;
+    Calibration calibration;
+    uint32_t sampling_callback = 0;
+    uint8_t lcd = 0xff;
+    bool cross=false;
     Pose pose;
     input::PadState origin, latest;
     std::array<Sample,capacity> ring{};
@@ -136,6 +230,7 @@ struct State {
         pose.detach();
         latest=origin={};
         last=edge=0;
+        repeat.buttons=0;
     }
     void calibrate() {
         // Never learn a stick held over as the new centre.
@@ -148,7 +243,15 @@ struct State {
         auto center=[](float a,float b){ return std::clamp((a-b)/(1.f-(a>b ? b:-b)),-1.f,1.f); };
         p.lx=center(p.lx,origin.lx); p.ly=center(p.ly,origin.ly);
         p.rx=center(p.rx,origin.rx); p.ry=center(p.ry,origin.ry);
+        sticks[0].apply(p.lx,p.ly,cross);
+        sticks[1].apply(p.rx,p.ry,cross);
         uint32_t hold=nexo_pad::directions(p,previous);
+        if (emulation[0].configured)
+            hold = (hold & ~0x78000000u) | emulation[0].directions(p.lx,p.ly,
+                0x40000000u,0x20000000u,0x08000000u,0x10000000u);
+        if (emulation[1].configured)
+            hold = (hold & ~0x07800000u) | emulation[1].directions(p.rx,p.ry,
+                0x04000000u,0x02000000u,0x00800000u,0x01000000u);
         if (p.touch) {
             tx=uint16_t(std::lround(std::clamp(p.tx,0.f,1.f)*3883.f+92.f));
             ty=uint16_t(std::lround(3841.f-std::clamp(p.ty,0.f,1.f)*3694.f));
@@ -176,12 +279,20 @@ struct State {
             }
         }
         last=dest[0].hold;
+        if (repeat.pulse) dest[0].hold |= repeat.flag(last);
         flush();
         return n;
     }
 };
 inline std::mutex mutex;
 inline State state;
+// Emulated EEPROM is scoped to the guest process. Calibration survives
+// VPADShutdown/VPADInit without modifying host settings or user files.
+struct TouchMemory {
+    Calibration value{};
+    uint16_t panel[8]{};
+};
+inline TouchMemory touch_memory;
 inline Motion gamepad[2];
 inline std::atomic<bool> requested{false};
 unsigned consume(Sample* dest,unsigned count);

@@ -17,6 +17,7 @@ def extract(work):
     host = source("../tests/check_thread_services.cpp")
     thread = source("threads.cpp")
     worker = source("hle/coreinit_threads.inc")
+    terminator = source("hle/coreinit_deallocator.inc")
     fs = source("hle/fs.cpp")
     misc = source("hle/coreinit_misc.cpp")
     mem = source("hle/coreinit_mem.cpp")
@@ -30,7 +31,11 @@ def extract(work):
             "static HostThread* host_thread(",
             "// -------------------------------------------",
         )
-        + section(host, '#include "rpx_preinit.h"', "static bool fail_start;"),
+        + section(host, '#include "rpx_preinit.h"', "static bool fail_start;").replace(
+            "runtime_alloc(uint32_t, uint32_t) { std::abort(); }",
+            "runtime_alloc(uint32_t n, uint32_t) { static uint32_t p = kMem2Start + 0x1000; "
+            "p += n; assert(p <= kMem2End); return p - n; }",
+        ),
         encoding="utf-8",
     )
     (work / "thread.inc").write_text(
@@ -38,7 +43,12 @@ def extract(work):
         + section(
             worker, "HLE(coreinit, OSRunThread)", "HLE(coreinit, OSSuspendThread)"
         )
-        + section(thread, "HLE(coreinit, OSExitThread)", "HLE(coreinit, OSJoinThread)")
+        + section(thread, "HLE(coreinit, OSExitThread)", "HLE(coreinit, OSGetCurrentThread)")
+        + section(worker, "HLE(coreinit, OSDetachThread)", "HLE(coreinit, OSSetThreadPriority)")
+        + section(worker, "HLE(coreinit, OSGetDefaultThread)", "HLE(coreinit, OSGetSystemMessageQueue)")
+        + section(terminator, "namespace cafe_deallocation {", "static void worker()")
+        + "static void start() {} }\n"
+        + terminator[terminator.index("HLE(coreinit, OSSetThreadDeallocator)"):]
         + section(host, "static void* execute(", '#include "execute.inc"')
         + section(
             thread,
@@ -54,11 +64,19 @@ def extract(work):
         encoding="utf-8",
     )
     (work / "apis.inc").write_text(
-        section(fs, "HLE(coreinit, FSIsEof)", "#endif")
-        + section(misc, "static std::atomic<bool> home_menu_enabled", "#else")
+        section(fs, "namespace fs_errors {", "}  // namespace fs_errors")
+        + "}\n"
+        + section(fs, "HLE(coreinit, FSIsEof)", "#endif")
+        + source("hle/guest_menu.h") + "\n"
+        + section(misc, "HLE(coreinit, OSEnableHomeButtonMenu)", "#else")
         + section(lc, "namespace cafe_lc {", "static void copy(")
         + "}\n"
         + section(mem, "HLE(coreinit, LCGetMaxSize)", "// Cafe aligns")
+        + section(
+            source("gx2/generic_draw_api.inc"),
+            "namespace gx2::events {",
+            "HLE(gx2, GX2GetMainCoreId)",
+        )
         + section(gx2, "HLE(gx2, GX2WaitForFlip)", "HLE(gx2, GX2GetSwapInterval)"),
         encoding="utf-8",
     )
@@ -119,6 +137,9 @@ class CafeCompat(unittest.TestCase):
 
     def test_thread_cleanup(self):
         self.run_case("threads")
+
+    def test_thread_deallocation_after_join_and_detach(self):
+        self.run_case("deallocate")
 
     def test_flip_wait(self):
         self.run_case("flip")

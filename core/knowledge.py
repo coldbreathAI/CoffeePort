@@ -238,7 +238,10 @@ def snapshot(spec, kit):
     active = [
         k
         for k, e in items.items()
-        if e["scope"] in (engine, "all")
+        if (
+            e["scope"] in (engine, "all")
+            or ("shared_engine" in spec and e["scope"] == "auto" and e["kind"] == "improvement")
+        )
         and k not in scoped_out
         and (k != "scene_occlusion" or visibility.applies(spec))
         and version(since(e, engine)) <= version(spec["release"])

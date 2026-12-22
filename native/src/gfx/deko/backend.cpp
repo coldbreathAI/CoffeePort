@@ -40,6 +40,8 @@ extern "C" char* fake_heap_end;  // libnx: the end of the heap malloc grows into
 #include "gx2/gx2.h"
 #ifdef NEXO_GENERIC
 #include "gx2/generic_display.h"
+#include "../../coffee_return.h"
+#include "../../../../resources/es/return_ui.inc"
 #include "gx2/generic_gpu.h"
 #include <cstdio>
 #include <deque>
@@ -515,6 +517,20 @@ void refresh_overlay(std::vector<std::string>& lines, int mode, double fps) {
 }
 
 void draw_fps() {
+#ifdef NEXO_GENERIC
+    const auto hint = coffee_return::progress.load(std::memory_order_relaxed);
+    if (hint != coffee_return::Status::idle) {
+        static constexpr const char* messages[] = {"", "RETURN TO LIBRARY IN 3", "RETURN TO LIBRARY IN 2",
+            "RETURN TO LIBRARY IN 1", "WAITING FOR SD CARD", "SD BUSY. RELEASE AND RETRY",
+            "LAUNCHER UNAVAILABLE", "RETURNING TO LIBRARY"};
+        static_assert(std::size(messages) == std::size(coffee_return_es::messages));
+        static constexpr float fg[] = {1, 1, 1, 1}, bg[] = {0, 0.1f, 0.2f, 0.88f};
+        const auto* text = (coffee_return::es ? coffee_return_es::messages : messages)[int(hint)];
+        const int scale = std::max(2, int(g_winH) / 144);
+        const int left = (int(g_winW) - (4 * int(std::strlen(text)) + 1) * scale) / 2;
+        draw_text(std::max(0, left), scale * 5, scale, {text}, fg, bg);
+    }
+#endif
     static coffee_metrics::PresentationRate rate;
     static int previousMode=0;
     const int mode = overlay_mode();
@@ -613,6 +629,10 @@ bool draw_picture(const PresentSource& src, bool capture, const PadViewport& are
     PresentUbo p{{g.exposure, g.contrast, g.saturation, g.gamma}, {encode ? 1 : 0, src.srgb ? 1 : 0, fsr, 0}};
 #ifdef NEXO_GENERIC
     p.grade[3] = gx2::display::output_exponent(pad, g.gamma);
+    if (!(pad ? gx2::display::drc_enabled : gx2::display::tv_enabled).load()) {
+        p.grade[0] = 0.f;
+        p.grade[1] = 1.f;
+    }
 #endif
     memcpy(u.cpu, &p, sizeof p);
     static int encoded = -1;
@@ -1067,7 +1087,7 @@ void frame_stats() {
     if (now - lastAt < std::chrono::seconds(5)) return;
     const double secs = std::chrono::duration<double>(now - lastAt).count();
     lastAt = now;
-    const uint64_t frames = R.frame - lastFrame;
+    const uint64_t frames = R.frame + 1 - lastFrame;
     auto perFrame = [&](uint64_t n) { return frames ? double(n) / double(frames) : 0.0; };
     auto ms = [&](uint64_t ns) { return double(ns) / 1e6 / secs; };
     const Renderer::Counts c = R.counts;
@@ -1195,7 +1215,7 @@ void frame_stats() {
     overlayStats.draws = perFrame(c.draws - last.draws);
     g_times = {};
     last = c;
-    lastFrame = R.frame;
+    lastFrame = R.frame + 1;
     lastWait = wait;
     lastTicks = ticks;
     lastUnderrun = underrun;
@@ -1387,7 +1407,6 @@ void present() {
         check_queue("the submit (frame held)", frame);
         stream_copies_finish();  // (issue #145) the copy thread's bytes before the GPU can read them
         dkQueueSubmitCommands(R.queue, dkCmdBufFinishList(R.cmd));
-        frame_stats();
         latch_res_scale();
         return;
     }
@@ -1483,7 +1502,6 @@ void present() {
     if (g_capture) capture_present(g_swapImages[slot], g_winW, g_winH, src);
     g_times.acquireNs += t2 - t1;
     g_times.submitNs += t4 - t3;
-    frame_stats();
     dynamicRes.frame(now_ns(), gpuBehind, gpuPasses.lastIdleMs, gpuPasses.lastBusyMs, gpuPasses.collected);
     latch_res_scale();  // a new internal resolution from the next frame on
 }
@@ -1509,7 +1527,7 @@ void check_hitch(uint64_t now) {
     static uint64_t lastSwap = 0, lastDraws = 0, lastSkipped = 0, lastRenderWait = 0;
     static int logged = 0;
     const uint64_t renderWait = gx2::render_thread_wait_ns();
-    if (lastSwap) thread_sampler::mark_frame(armNsToTicks(lastSwap), armNsToTicks(now), R.frame);
+    if (lastSwap) thread_sampler::mark_frame(armNsToTicks(lastSwap), armNsToTicks(now), R.frame + 1);
     if (lastSwap && now - lastSwap > 55'000'000ull) {
         g_hitches++;
         if (logged < 300) {
@@ -1521,7 +1539,7 @@ void check_hitch(uint64_t now) {
             LOG("[hitch] frame %llu took %.0f ms: render thread busy %.0f ms, %llu draws (%.0f ms; %llu skipped), "
                 "shaders %.1f ms (%llu DKSH loads), texture uploads %llu (%.1f ms), clears/copies/invalidates/scans "
                 "%.1f ms, submits %llu (%.1f ms), present %.1f ms",
-                (unsigned long long)R.frame, frameMs, frameMs - ms(renderWait - lastRenderWait),
+                (unsigned long long)(R.frame + 1), frameMs, frameMs - ms(renderWait - lastRenderWait),
                 (unsigned long long)(R.drawCount - lastDraws), ms(p.drawNs - b.drawNs),
                 (unsigned long long)(R.skippedDraws - lastSkipped), ms(p.shaderNs - b.shaderNs),
                 (unsigned long long)(p.dkshLoads - b.dkshLoads), (unsigned long long)(p.uploads - b.uploads),
@@ -1537,16 +1555,20 @@ void check_hitch(uint64_t now) {
 }
 
 void swap() {
-    const uint64_t start = now_ns();
-    check_hitch(start);
 #ifdef NEXO_GENERIC
     gx2::extra::query_collect(false);
 #endif
     if (R.frame == 120) thread_sampler::start_flagged();  // (this fork) logs/hitch_profile.flag: the hitch mode
+    const uint64_t start = now_ns();
     present();
 
-    R.perf.presentNs += now_ns() - start;
-    g_times.presentNs += now_ns() - start;
+    // Sample at the end of the same swap on both the held and displayed paths.
+    // The five-second report can clear both sets of counters.
+    const uint64_t end = now_ns();
+    R.perf.presentNs += end - start;
+    g_times.presentNs += end - start;
+    check_hitch(end);
+    frame_stats();
     g_hitchBase = R.perf;
     R.completed = std::atomic_ref<uint64_t>(R.frame).fetch_add(1) + 1;
     if (g_captureRequested.exchange(false)) {

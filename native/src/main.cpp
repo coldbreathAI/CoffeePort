@@ -16,6 +16,7 @@
 #include "platform/host.h"
 #ifdef NEXO_GENERIC
 #include "automatic.h"
+#include "coffee_return.h"
 #include <atomic>
 #include <cstdio>
 // Only called by units selected by the linker's exact title, version,
@@ -65,6 +66,9 @@ static void index_game_functions() {
 
 int main(int argc,char** argv){
     main_switch::start();
+#ifdef NEXO_GENERIC
+    coffee_return::init(argc, argv);
+#endif
     main_switch::install_crash_handler();
     config::game_dir="game"; config::save_dir="save";
     crash_context::initialize();

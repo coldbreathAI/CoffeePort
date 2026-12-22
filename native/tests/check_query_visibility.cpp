@@ -129,13 +129,17 @@ int main() {
     const uint64_t visible = extra::stats.visible, zero = extra::stats.zero;
     extra::query_mark(a, 1, false);
     value += 1;
+    extra::software_primitives_written += 2;
     extra::query_mark(a, 1, true);
+    extra::software_primitives_written += 17; // after end, before retirement
     display::signal(7);
     complete = 7;
     gfxdk::R.frame = 150;
     extra::query_collect(false);
     assert(display::retired() == 7 && logged == 4);
     assert(extra::stats.visible == visible && extra::stats.zero == zero);
+    uint64_t generated, written;
+    assert(extra::primitives(mem::ptr(a), generated, written) && generated == 1 && written == 3);
 
     // The guest waits for the previous timestamp. Then it checks raw bytes
     // of the current query, skipping the API entirely when all 64 are zero.

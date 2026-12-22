@@ -6,6 +6,29 @@
 #include <cstdint>
 #include <cmath>
 
+// Latte PA_SC_AA_CONFIG. Preserve the guest sample count in display lists.
+// The current renderer resolves to a single-sample color attachment.
+HLE(gx2, GX2SetAAMode) {
+    const uint32_t samples=arg(c,0);
+    if(samples<=3) gx2::set_reg(0xa301,samples);
+}
+// A GX2HiStencilInfoReg contains two twelve-byte descriptors followed by
+// two encoded DB_SRESULTS_COMPARE_STATE words. Never dereference a partial block.
+HLE(gx2, GX2SetHiStencilInfo) {
+    const auto p=arg(c,0);
+    if((p&3) || !cafe_sync::mapped(p,32)) return;
+    gx2::set_reg(0xa34a,ld32(p+24));
+    gx2::set_reg(0xa34b,ld32(p+28));
+}
+HLE(gx2, GX2SetSpecialState) {
+    // Clear uses pre-transformed positions and DX depth. Copy has no
+    // register writes. Preserve the guest state for other unhandled modes.
+    if(arg(c,0)!=0) return;
+    const bool clear=arg(c,1)!=0;
+    gx2::set_reg(0xa206,clear?0x300u:0x43fu); // PA_CL_VTE_CNTL
+    gx2::set_reg(0xa204,clear?0x90000u:0x1000000u); // PA_CL_CLIP_CNTL
+}
+
 namespace coffee_regs {
 using U = uint32_t;
 inline U word(Cpu* c, unsigned i) {

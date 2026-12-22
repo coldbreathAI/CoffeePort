@@ -11,6 +11,8 @@ from tests.test_community_services import ROOT, WW
 HARNESS = r"""
 namespace coffee_metrics { inline void unresolved(bool) {} }
 #include <cassert>
+#include <algorithm>
+#include <vector>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -23,12 +25,18 @@ namespace coffee_metrics { inline void unresolved(bool) {} }
 #define LOG(...) do { std::printf(__VA_ARGS__); std::puts(""); } while (0)
 #define TRACE(...) ((void)0)
 #define HLE(lib, fn) void fn(Cpu* c)
-struct Cpu { uint32_t handle, data, result; };
+#define hle_impl_coreinit_OSDynLoad_AddNotifyCallback OSDynLoad_AddNotifyCallback
+struct Cpu { uint32_t handle, data, result, r[32]; };
+namespace cafe_sync { bool mapped(uint32_t p, uint32_t) { return p != 0; } }
+namespace threads { bool current_stack_bounds(const Cpu*, uint32_t&, uint32_t&) { return false; } }
+void st8(uint32_t, uint8_t) { assert(false); }
+void guest_call(Cpu*, uint32_t, std::initializer_list<uint32_t>) { assert(false); }
 static uint32_t output;
 uint32_t arg(Cpu* c, unsigned i) { return !i ? c->handle : i == 1 ? c->data : 1; }
 void st32(uint32_t, uint32_t value) { output = value; }
 void ret(Cpu* c, uint32_t value) { c->result = value; }
 namespace mem {
+    uint8_t* ptr(uint32_t) { std::abort(); }
     std::string symbol;
     std::string read_cstr(uint32_t) { return symbol; }
 }
@@ -38,6 +46,7 @@ PpcFunc hle_find(const char*, const char* name) {
     return std::strncmp(name,"Known",5) ? nullptr : service;
 }
 namespace dispatch {
+    PpcFunc lookup(uint32_t) { return nullptr; }
     uint32_t register_host(PpcFunc, char* name) {
         std::free(name);
         static uint32_t slot = 0x1000;
@@ -96,7 +105,7 @@ class DynamicTrace(unittest.TestCase):
             path.write_text(HARNESS + source[start:end] + MAIN, encoding="utf-8")
             exe = path.with_suffix(".exe")
             subprocess.run(
-                [compiler, "-std=c++20", "-static", path, "-o", exe],
+                [compiler, "-std=c++20", "-static", "-I", ROOT / "native/src/hle", path, "-o", exe],
                 cwd=work,
                 check=True,
                 timeout=60,

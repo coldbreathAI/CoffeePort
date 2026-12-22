@@ -85,6 +85,129 @@ def render(result, lang):
             spanish("reports", "census_report.unimplemented_call_observed"),
         ),
         "offline": ("Offline only", spanish("reports", "census_report.offline_only")),
+        "unavailable_system": (
+            "Raw hardware and system installation services are unavailable.",
+            spanish("reports", "census_report.unavailable_system"),
+        ),
+        "compression": (
+            "LZMA and LZMA2 can decode up to 32 streams at once. Each dictionary must fit in guest memory.",
+            spanish("reports", "census_report.compression"),
+        ),
+        "compression_encode": (
+            "LZMA and LZMA2 encoding uses one thread. The engine allows up to 32 open encoders and dictionaries up to 128 MiB.",
+            spanish("reports", "census_report.compression_encode"),
+        ),
+        "compression_finder": (
+            "LZMA supports up to 32 match finders. Each can search up to 128 MiB of previous input.",
+            spanish("reports", "census_report.compression_finder"),
+        ),
+        "daemons": (
+            "The game can pause and resume local services. Pauses can overlap. Resuming a service cannot restore a network connection.",
+            spanish("reports", "census_report.daemons"),
+        ),
+        "keyboard_queue": (
+            "The character queue supports direct 16-bit text in its default mode. Regional composition is unavailable.",
+            spanish("reports", "census_report.keyboard_queue"),
+        ),
+        "socket_pool": (
+            "Socket buffers are registered locally. The offline session uses no packet memory and sends no traffic.",
+            spanish("reports", "census_report.socket_pool"),
+        ),
+        "foreground_keyboard": (
+            "Keyboard input is available on channel 0 while the game is in the foreground. Text input uses a basic US layout.",
+            spanish("reports", "census_report.foreground_keyboard"),
+        ),
+        "registers": (
+            "The engine can resume a context or coroutine at a validated entry point or a saved return point that is still active.",
+            spanish("reports", "census_report.registers"),
+        ),
+        "local_diary": (
+            "The diary covers this session for the local player. Event and log history are unavailable.",
+            spanish("reports", "census_report.local_diary"),
+        ),
+        "monitor_cycles": (
+            "The monitor counts selected translated operations and estimates cycles. Hardware cache and bus events are unavailable.",
+            spanish("reports", "census_report.monitor_cycles"),
+        ),
+        "graphics_local": (
+            "GX2 tracks stalled frame swaps and applies the game's wait settings. It cannot reset the physical GPU.",
+            spanish("reports", "census_report.graphics_local"),
+        ),
+        "graphics_timestamps": (
+            "GX2 delivers timestamp callbacks when the game synchronizes with the renderer. The queue holds up to 4,096 events.",
+            spanish("reports", "census_report.graphics_timestamps"),
+        ),
+        "graphics_scan": (
+            "The game can use its configured TV and GamePad buffers. The renderer does not rotate through physical scan buffers.",
+            spanish("reports", "census_report.graphics_scan"),
+        ),
+        "graphics_gamma": (
+            "The secondary gamma value is available only after the game submits a secondary image. The renderer presents the primary image.",
+            spanish("reports", "census_report.graphics_gamma"),
+        ),
+        "graphics_capture": (
+            "GX2 reports frame and memory events to the game's debug client. The client cannot capture the raw PM4 command stream.",
+            spanish("reports", "census_report.graphics_capture"),
+        ),
+        "profiling": (
+            "Software markers are recorded locally. Hardware counters are unavailable.",
+            spanish("reports", "census_report.profiling"),
+        ),
+        "graphics_state": (
+            "The renderer tracks these settings in single-sample mode.",
+            spanish("reports", "census_report.graphics_state"),
+        ),
+        "fixed_memory": (
+            "The runtime has fixed mappings and no dynamic code generation.",
+            spanish("reports", "census_report.fixed_memory"),
+        ),
+        "foreground_only": (
+            "The session cannot open system overlays or launch Wii mode.",
+            spanish("reports", "census_report.foreground_only"),
+        ),
+        "restricted_filesystem": (
+            "This operation is unavailable on the isolated filesystem.",
+            spanish("reports", "census_report.restricted_filesystem"),
+        ),
+        "isolated_saves": (
+            "Saves from other titles appear as missing.",
+            spanish("reports", "census_report.isolated_saves"),
+        ),
+        "shared_audio": (
+            "Uses the shared AX or MIX renderer. Output depends on the selected audio device.",
+            spanish("reports", "census_report.shared_audio"),
+        ),
+        "acp_unavailable": (
+            "This system operation returns ACP_RESULT_UNSUPPORTED.",
+            spanish("reports", "census_report.acp_unavailable"),
+        ),
+        "mii_unsupported": (
+            "Mii conversion returns ACP_RESULT_UNSUPPORTED.",
+            spanish("reports", "census_report.mii_unsupported"),
+        ),
+        "stream_registers": (
+            (
+                "Point, line and triangle lists can export float32 and 8-bit attributes across instances, "
+                "up to 65,536 vertices in total. Shader arithmetic, branching, geometry and primitive restart are unsupported."
+            ),
+            spanish("reports", "census_report.stream_registers"),
+        ),
+        "unused_allocator": (
+            "WPAD ignores the legacy allocator.",
+            spanish("reports", "census_report.unused_allocator"),
+        ),
+        "capture_preference": (
+            "Stores the local permission setting. Screen capture is unavailable.",
+            spanish("reports", "census_report.capture_preference"),
+        ),
+        "stereo_mix": (
+            "Mono or stereo on the TV and first GamePad only.",
+            spanish("reports", "census_report.stereo_mix"),
+        ),
+        "host_mix_budget": (
+            "Estimates CPU load from the host mixing time per 3 ms frame.",
+            spanish("reports", "census_report.host_mix_budget"),
+        ),
         "disconnected": (
             "Disconnected",
             spanish("reports", "census_report.disconnected"),

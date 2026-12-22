@@ -1319,6 +1319,1125 @@
       "title": "Spanish translations for the desktop app",
       "detail": "CoffeePort reads Spanish messages from separate language files. Translators can update the interface and the change history without editing the application code.",
       "test": "tests.test_locales.LocaleTests.test_desktop_strings"
+    },
+    {
+      "id": "block_heap",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Block heaps",
+      "detail": "Allocate, align and release blocks using the application’s own tracking memory.",
+      "test": "tests.test_block_heap.BlockHeap.test_guest_block_allocator"
+    },
+    {
+      "id": "legacy_audio_mix",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Legacy audio mixing",
+      "detail": "Apply volume, pan, fades and auxiliary sends to stereo and mono playback on the TV and GamePad.",
+      "test": "tests.test_mix_audio.MixAudio.test_device_controls_aux_and_envelope"
+    },
+    {
+      "id": "guest_streams",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "GX2 stream-out buffers",
+      "detail": "Bind buffers and save or reload write offsets in command order. Deko cannot write the output vertices yet.",
+      "test": "tests.test_stream_output.StreamOutput.test_guest_commands"
+    },
+    {
+      "id": "offline_user_data",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Offline account and save queries",
+      "detail": "Report missing Miiverse content and unsupported Mii operations. Keep saves from other applications inaccessible.",
+      "test": "tests.test_offline_extensions.OfflineExtensions.test_guest_calls"
+    },
+    {
+      "id": "service_coverage",
+      "scope": "app",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Service compatibility reports",
+      "detail": "Identify limited graphics, audio and offline services even when the engine can link them.",
+      "test": "tests.test_census_extensions.CensusExtensions.test_service_coverage"
+    },
+    {
+      "id": "service_plan",
+      "scope": "app",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Shared service resolver",
+      "detail": "Check every import against the installed engine. Record which calls use a compatibility adapter in the build report.",
+      "test": "tests.test_compatibility.Compatibility.test_catalog_binding"
+    },
+    {
+      "id": "audio_bridges",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Shared audio services",
+      "detail": "Route matching sndcore2 and snduser2 calls through the same AX and MIX renderer for static and dynamic imports.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_static_and_dynamic_exports"
+    },
+    {
+      "id": "remote_accessories",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Accessory detection",
+      "detail": "Report unavailable Wii Remote extensions and HDMI control without sending requests to the host.",
+      "test": "tests.test_compatibility.Compatibility.test_device_contracts"
+    },
+    {
+      "id": "device_profiles",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Device availability",
+      "detail": "Handle probes for the camera, NFC reader and USB interfaces in disconnected mode.",
+      "test": "tests.test_peripheral_services.PeripheralServices.test_disconnected_devices"
+    },
+    {
+      "id": "offline_adapters",
+      "scope": "auto",
+      "since": "0.4.24",
+      "kind": "improvement",
+      "title": "Offline system services",
+      "detail": "Return the appropriate errors for offline network operations and unsupported system calls. Other applications’ saves remain isolated.",
+      "test": "tests.test_offline_adapters.OfflineAdapters.test_guest_failures"
+    },
+    {
+      "id": "archive_programs",
+      "scope": "app",
+      "since": "0.4.26",
+      "kind": "improvement",
+      "title": "Pixel shaders in archives",
+      "detail": "Prepare supported SHARCFB pixel programs on Windows, including those in SARC and Yaz0 containers. The console compiles unmatched variants on demand.",
+      "test": "tests.test_sharcfb.ShaderArchives.test_archive_to_verified_pixel_dksh"
+    },
+    {
+      "id": "vertex_outputs",
+      "scope": "app",
+      "since": "0.4.26",
+      "kind": "improvement",
+      "title": "Vertex shader compilation",
+      "detail": "Keep raster outputs and stream-out blocks in separate locations when compiling shaders for the console on Windows.",
+      "test": "tests.test_stream_outputs.StreamOutputs.test_compile_both_output_blocks"
+    },
+    {
+      "id": "draw_stages",
+      "scope": "auto",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Shader selection and layout",
+      "detail": "Load both stages of the current draw ahead of unrelated work. Resolve overlapping output locations without changing the fragment interface. Retry translation for invalid cached layouts.",
+      "test": "tests.test_stream_outputs.StreamOutputs.test_layout_and_limits"
+    },
+    {
+      "id": "shader_ranges",
+      "scope": "auto",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Draw cache checks",
+      "detail": "Read shader programs only when both stages are ready and their ranges fit in guest memory.",
+      "test": "tests.test_shader_program.ShaderProgramTests.test_draw_cache_only_reads_valid_programs"
+    },
+    {
+      "id": "index_ranges",
+      "scope": "auto",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Geometry limits",
+      "detail": "Check index ranges and the size of expanded geometry before allocating memory or reading the source data.",
+      "test": "tests.test_frame_work.FrameWork.test_linear_index_stream"
+    },
+    {
+      "id": "shader_writer",
+      "scope": "auto",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Background cache compression",
+      "detail": "Compress shader sources outside the render thread with a bounded queue. Frame timings now include presentation.",
+      "test": "tests.test_shader_cache_writer.ShaderCacheWriterTests.test_native_cache_and_hitches"
+    },
+    {
+      "id": "fault_record",
+      "scope": "auto",
+      "since": "0.4.25",
+      "kind": "improvement",
+      "title": "Early crash record",
+      "detail": "Write the exception and code offsets before attempting to walk the stack. Preserve logs across quick restarts.",
+      "test": "tests.test_crash_context.CrashContext.test_corrupt_frame_pointer"
+    },
+    {
+      "id": "cpu_context",
+      "scope": "app",
+      "since": "0.4.26",
+      "kind": "improvement",
+      "title": "Exception details",
+      "detail": "Show the CPU exception and relative code offsets in session reports when available. Exclude thread names and raw memory addresses from the summary.",
+      "test": "tests.test_crash_context.CrashContext.test_cpu_fault_context"
+    },
+    {
+      "id": "shared_link",
+      "scope": "app",
+      "since": "0.4.27",
+      "kind": "improvement",
+      "title": "Shared runtime checks",
+      "detail": "Verify the profile and its pinned runtime together. Use the same linker checks and shader preparation for both.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_shared_runtime"
+    },
+    {
+      "id": "profile_retry",
+      "scope": "app",
+      "since": "0.4.27",
+      "kind": "improvement",
+      "title": "Resume a saved build",
+      "detail": "Recheck the exact executable against the shared service list before offering to resume.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_exact_profile_and_retry"
+    },
+    {
+      "id": "shared_imports",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Shared Wii U services",
+      "detail": "Resolve the same system services in both profiles. Keep executable-specific fixes separate from the shared runtime.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_family_bindings"
+    },
+    {
+      "id": "guest_coroutines",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Coroutine switching",
+      "detail": "Preserve guest registers and translated call frames when a coroutine yields and resumes on the same thread.",
+      "test": "tests.test_coreinit_services.CafeServices.test_stackful_coroutines"
+    },
+    {
+      "id": "unit_allocator",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Fixed-size memory blocks",
+      "detail": "Support unit heaps and reject invalid free-list links.",
+      "test": "tests.test_coreinit_services.CafeServices.test_unit_heaps_and_allocators"
+    },
+    {
+      "id": "guest_save_queue",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Asynchronous save operations",
+      "detail": "Queue directory operations, positional writes and slot-specific quota requests. Keep other titles isolated.",
+      "test": "tests.test_async_blocks.AsyncBlocks.test_exclusion_callback_resubmit_and_result"
+    },
+    {
+      "id": "audio_devices",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Audio callbacks and compression",
+      "detail": "Share device callbacks and mixer controls across audio libraries. Compressor curves are approximate.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_device_callbacks_and_compression"
+    },
+    {
+      "id": "voice_ownership",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Audio voice updates",
+      "detail": "Protect related voice changes and adjust loop offsets during playback.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_voice_offsets_and_protection"
+    },
+    {
+      "id": "stick_thresholds",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Stick thresholds",
+      "detail": "Apply left and right stick thresholds separately and preserve profile-specific tilt controls.",
+      "test": "tests.test_vpad_services.VpadServices.test_gamepad"
+    },
+    {
+      "id": "local_accounts",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.26",
+        "mario": "0.4.26"
+      },
+      "kind": "improvement",
+      "title": "Offline account queries",
+      "detail": "Report a disconnected profile without reading host account details or sending play records.",
+      "test": "tests.test_local_compat.LocalCompat.test_local_identity"
+    },
+    {
+      "id": "service_scope",
+      "scope": "app",
+      "since": "0.4.28",
+      "kind": "improvement",
+      "title": "Service availability",
+      "detail": "Show when a build uses fixed memory, an isolated filesystem or a foreground-only service.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_common_extensions"
+    },
+    {
+      "id": "title_limits",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Local title catalog",
+      "detail": "Limit system queries to the running title and keep play history empty.",
+      "test": "tests.test_local_compat.LocalCompat.test_guest_catalog"
+    },
+    {
+      "id": "display_settings",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Display settings",
+      "detail": "Apply TV and GamePad changes for the current session and validate display modes.",
+      "test": "tests.test_local_compat.LocalCompat.test_video_settings"
+    },
+    {
+      "id": "task_batches",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Worker queues",
+      "detail": "Run batches of guest tasks with shared progress and completion tracking.",
+      "test": "tests.test_coreinit_mp.TaskQueue.test_concurrent_workers_and_wait"
+    },
+    {
+      "id": "stream_units",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Video boundaries",
+      "detail": "Detect H.264 stream starts, reference pictures and slices in bounded buffers.",
+      "test": "tests.test_local_compat.LocalCompat.test_stream_offsets"
+    },
+    {
+      "id": "guest_input",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Peripheral state",
+      "detail": "Isolate virtual controller settings and report unavailable USB accessories.",
+      "test": "tests.test_local_compat.LocalCompat.test_guest_devices"
+    },
+    {
+      "id": "ax_frames",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Audio timing",
+      "detail": "Handle voice delays across frames and both 32 and 48 kHz mixing rates.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_renderer_rate_delay_and_decoder"
+    },
+    {
+      "id": "idle_preferences",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Idle timers",
+      "detail": "Keep guest idle timers separate from the power settings of the host.",
+      "test": "tests.test_local_compat.LocalCompat.test_timers_and_policy"
+    },
+    {
+      "id": "temporary_volume",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.27",
+        "mario": "0.4.27"
+      },
+      "kind": "improvement",
+      "title": "Temporary files",
+      "detail": "Use a separate temporary volume with its own quota and guest file handles.",
+      "test": "tests.test_async_blocks.AsyncBlocks.test_exclusion_callback_resubmit_and_result"
+    },
+    {
+      "id": "build_evidence",
+      "scope": "app",
+      "since": "0.4.29",
+      "kind": "improvement",
+      "title": "Build checks",
+      "detail": "Review textures and previous console sessions for this executable in the build report.",
+      "test": "tests.test_build_review.BuildEvidence.test_only_exact_profile_and_executable_bindings_are_counted"
+    },
+    {
+      "id": "embedded_resources",
+      "scope": "app",
+      "since": "0.4.29",
+      "kind": "improvement",
+      "title": "Executable verification",
+      "detail": "Check the embedded shader data and file index before packaging.",
+      "test": "tests.test_build_review.ImageChecks.test_rejects_changed_embedded_bytes_in_each_span"
+    },
+    {
+      "id": "smaller_batches",
+      "scope": "app",
+      "since": "0.4.29",
+      "kind": "improvement",
+      "title": "Shader compilation",
+      "detail": "Retry a failed compiler batch in smaller groups and keep the programs that compile.",
+      "test": "tests.test_shader_native.ShaderNative.test_retry_failed_batch"
+    },
+    {
+      "id": "guest_screen",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Screen buffers",
+      "detail": "Draw guest text and pixels on separate TV and GamePad buffers.",
+      "test": "tests.test_osscreen.ScreenServices.test_guest_draw_and_flip"
+    },
+    {
+      "id": "guest_pages",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Virtual memory",
+      "detail": "Reserve and map pages in a bounded pool with one active mapping per physical page.",
+      "test": "tests.test_coreinit_services.CafeServices.test_virtual_pool_exhaustion_and_stale_reservation"
+    },
+    {
+      "id": "thread_teardown",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Thread cleanup",
+      "detail": "Run registered deallocation callbacks when thread resources are released.",
+      "test": "tests.test_cafe_compat.CafeCompat.test_thread_deallocation_after_join_and_detach"
+    },
+    {
+      "id": "guest_settings",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Session settings",
+      "detail": "Validate configuration requests and dispatch completion callbacks within the current process.",
+      "test": "tests.test_userconfig.UserConfig.test_guest_settings_bounds_types_handles_and_callbacks"
+    },
+    {
+      "id": "guest_profiles",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Offline network settings",
+      "detail": "Keep requested network profiles in memory for the session. Physical links stay offline.",
+      "test": "tests.test_local_compat.LocalCompat.test_offline_session"
+    },
+    {
+      "id": "guest_ipc",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Shared buffers",
+      "detail": "Track guest buffer allocations and check message boundaries. External devices remain unavailable.",
+      "test": "tests.test_local_compat.LocalCompat.test_guest_shared_buffers"
+    },
+    {
+      "id": "remote_audio",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Remote audio",
+      "detail": "Buffer mono samples independently for each virtual remote.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_remote_pcm_queue"
+    },
+    {
+      "id": "local_volumes",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.28",
+        "mario": "0.4.28"
+      },
+      "kind": "improvement",
+      "title": "Local volumes",
+      "detail": "Apply session permissions and check quotas on private temporary directories.",
+      "test": "tests.test_async_blocks.AsyncBlocks.test_exclusion_callback_resubmit_and_result"
+    },
+    {
+      "id": "service_intake",
+      "scope": "app",
+      "since": "0.4.30",
+      "kind": "improvement",
+      "title": "Service checks at build time",
+      "detail": "Recognize storage, local communication and tag reader imports. Keep device and network limits in the build report.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_local_service_policy"
+    },
+    {
+      "id": "virtual_station",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Controller settings",
+      "detail": "Keep controller settings in separate virtual slots and report an empty tag reader when there is no tag.",
+      "test": "tests.test_local_compat.LocalCompat.test_station_and_reader"
+    },
+    {
+      "id": "guest_handles",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Handle lifetime",
+      "detail": "Track guest references and reject stale handles after release.",
+      "test": "tests.test_coreinit_services.CafeServices.test_guest_handle_tables"
+    },
+    {
+      "id": "guest_social",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Offline community data",
+      "detail": "Read community records from game memory and complete offline requests without signing in.",
+      "test": "tests.test_local_compat.LocalCompat.test_local_profiles_and_completion"
+    },
+    {
+      "id": "radio_waits",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Local message queues",
+      "detail": "Release waiting threads during local message delivery, cancellation and shutdown. Wireless peers remain unavailable.",
+      "test": "tests.test_local_compat.LocalCompat.test_radio_waits_and_cancellation"
+    },
+    {
+      "id": "local_storage_info",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Virtual storage",
+      "detail": "List virtual storage volumes and validate mount requests inside the game sandbox.",
+      "test": "tests.test_async_blocks.AsyncBlocks.test_exclusion_callback_resubmit_and_result"
+    },
+    {
+      "id": "ax_effect_callbacks",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Audio effect callbacks",
+      "detail": "Share the guest allocation callbacks between both sound libraries. Delay buffers still use runtime storage.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_legacy_effect_aliases_share_delay_state"
+    },
+    {
+      "id": "guest_task_values",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Background task records",
+      "detail": "Read and copy task names, title identifiers and scheduling preferences in guest memory. Network jobs remain unavailable.",
+      "test": "tests.test_local_compat.LocalCompat.test_background_records"
+    },
+    {
+      "id": "audio_multivoice",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Multichannel voices",
+      "detail": "Reserve and mix grouped voices with per-channel offsets, playback state and device routing.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_multivoice_channels_and_registers"
+    },
+    {
+      "id": "community_fields",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Offline records",
+      "detail": "Read post and topic fields and prepare community parameters in memory. Online publishing remains unavailable.",
+      "test": "tests.test_community_services.CommunityServices.test_offline_guest_services"
+    },
+    {
+      "id": "ipv4_local",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.29",
+        "mario": "0.4.29"
+      },
+      "kind": "improvement",
+      "title": "Local IPv4 resolution",
+      "detail": "Format numeric addresses and resolve localhost without using the host network. Release address lists through the allocator that created them.",
+      "test": "tests.test_local_compat.LocalCompat.test_resolver_callbacks"
+    },
+    {
+      "id": "catalog_resolution",
+      "scope": "app",
+      "since": "0.4.31",
+      "kind": "improvement",
+      "title": "Build checks for additional libraries",
+      "detail": "Recognize local launch records and supported LZMA imports in both profiles. Missing compression services still stop the build.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_channel_update_imports"
+    },
+    {
+      "id": "compression_properties",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.30",
+        "mario": "0.4.30"
+      },
+      "kind": "improvement",
+      "title": "Raw LZMA buffers",
+      "detail": "Decode raw LZMA1 buffers and handle codec options and match history in guest memory. Streaming decoders and encoding remain unavailable.",
+      "test": "tests.test_local_compat.LocalCompat.test_lzma_guest_buffers"
+    },
+    {
+      "id": "launch_info_records",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.30",
+        "mario": "0.4.30"
+      },
+      "kind": "improvement",
+      "title": "Launch records",
+      "detail": "Track launch data and prepare local background task settings. Records last for the current process.",
+      "test": "tests.test_guest_records.GuestRecords.test_guest_value_objects"
+    },
+    {
+      "id": "device_mix_levels",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.30",
+        "mario": "0.4.30"
+      },
+      "kind": "improvement",
+      "title": "Device mix",
+      "detail": "Read the last audio frame and apply low-frequency mixing with six output channels.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_device_output_and_subwoofer_mix"
+    },
+    {
+      "id": "ppc_debug_services",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.30",
+        "mario": "0.4.30"
+      },
+      "kind": "improvement",
+      "title": "Instruction formatting",
+      "detail": "Format supported PowerPC instructions and follow the guest driver lifecycle. Unknown instructions are reported explicitly.",
+      "test": "tests.test_coreinit_services.CafeServices.test_runtime_modules"
+    },
+    {
+      "id": "revision_recovery",
+      "scope": "app",
+      "since": "0.4.32",
+      "kind": "improvement",
+      "title": "Project recovery",
+      "detail": "Move a revision to Deleted projects, start a fresh build or restore it later. Exported packages remain in place.",
+      "test": "tests.test_project_bin_ui.ProjectControls.test_confirm_cancel_delete_and_restore"
+    },
+    {
+      "id": "slow_compiler",
+      "scope": "app",
+      "since": "0.4.32",
+      "kind": "improvement",
+      "title": "Compiler activity",
+      "detail": "See which file is still compiling and how much time has elapsed during a long build.",
+      "test": "tests.test_compiler_progress.CompilerProgress.test_slow_last_unit"
+    },
+    {
+      "id": "rectangle_lists",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.31",
+        "mario": "0.4.31"
+      },
+      "kind": "improvement",
+      "title": "GX2 rectangle lists",
+      "detail": "Expand three corners into two triangles for screen passes and interface elements.",
+      "test": "tests.test_rectangles.Rectangles.test_stages"
+    },
+    {
+      "id": "launcher_return",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.31",
+        "mario": "0.4.31"
+      },
+      "kind": "improvement",
+      "title": "Return to the library",
+      "detail": "Hold L, R, Plus and Minus together for three seconds when playing an updated port from Launcher 1.4.1.",
+      "test": "tests.test_coffee_return.ReturnToLauncher.test_controller_protocol_and_launcher_validation"
+    },
+    {
+      "id": "transition_workers",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.31",
+        "mario": "0.4.31"
+      },
+      "kind": "improvement",
+      "title": "Scene transitions",
+      "detail": "Retire stale thread callbacks and release idle worker resources when scenes change.",
+      "test": "tests.test_ax_lifecycle.AxLifecycle.test_scene_transition_and_early_callback_exit"
+    },
+    {
+      "id": "optional_network",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.31",
+        "mario": "0.4.31"
+      },
+      "kind": "improvement",
+      "title": "Offline services",
+      "detail": "Handle additional network requests with local error responses. Online play remains unavailable.",
+      "test": "tests.test_local_compat.LocalCompat.test_optional_services"
+    },
+    {
+      "id": "profiling_markers",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.31",
+        "mario": "0.4.31"
+      },
+      "kind": "improvement",
+      "title": "Graphics markers",
+      "detail": "Track software markers locally. Hardware performance counters are unavailable.",
+      "test": "tests.test_graphics_profiling.GraphicsProfiling.test_marker_observer_and_unavailable_metrics"
+    },
+    {
+      "id": "indexed_stream_decode",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.32",
+        "mario": "0.4.32"
+      },
+      "kind": "improvement",
+      "title": "Streaming asset decompression",
+      "detail": "Decode LZMA and LZMA2 across input chunks or into a caller-supplied dictionary. Encoding is unavailable.",
+      "test": "tests.test_local_compat.LocalCompat.test_lzma_streams"
+    },
+    {
+      "id": "local_service_counts",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.32",
+        "mario": "0.4.32"
+      },
+      "kind": "improvement",
+      "title": "Background service lifecycle",
+      "detail": "Keep separate pause counts for local background services and report empty keyboard channels.",
+      "test": "tests.test_local_compat.LocalCompat.test_daemon_and_keyboard_lifecycle"
+    },
+    {
+      "id": "register_images",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.32",
+        "mario": "0.4.32"
+      },
+      "kind": "improvement",
+      "title": "Guest contexts",
+      "detail": "Save guest registers and coroutine state in memory. General context restoration remains unavailable.",
+      "test": "tests.test_coreinit_services.CafeServices.test_guest_register_images"
+    },
+    {
+      "id": "gx2_native_predicates",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.32",
+        "mario": "0.4.32"
+      },
+      "kind": "improvement",
+      "title": "Conditional rendering",
+      "detail": "Evaluate supported occlusion queries when drawing and apply shader patches to native display lists.",
+      "test": "tests.test_dma_services.DmaServicesTests.test_device_state_shader_patches_and_predication"
+    },
+    {
+      "id": "expanded_audio",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.32",
+        "mario": "0.4.32"
+      },
+      "kind": "improvement",
+      "title": "Delay and reverb",
+      "detail": "Process supported delay and reverb controls in the software mixer. Some expanded parameters have no software equivalent.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_expanded_effects"
+    },
+    {
+      "id": "service_scope_reports",
+      "scope": "app",
+      "since": "0.4.33",
+      "kind": "improvement",
+      "title": "Service limits in build reports",
+      "detail": "Show which imports use software decoding, virtual background tasks or limited graphics and register state.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_partial_services_across_profiles"
+    },
+    {
+      "id": "context_translation_cache",
+      "scope": "app",
+      "since": "0.4.34",
+      "kind": "improvement",
+      "title": "Translation revisions",
+      "detail": "Keep the previous project when a port needs new context or counter instructions.",
+      "test": "tests.test_jump_context.AdaptJump.test_pipeline_preserves_old_translation_and_revision_suffix"
+    },
+    {
+      "id": "encoder_streams",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "LZMA and LZMA2 encoding",
+      "detail": "Encode blocks and streams with guest callbacks, progress reports and cancellation.",
+      "test": "tests.test_lzma_encode.LzmaEncode.test_roundtrip"
+    },
+    {
+      "id": "decoder_records",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Decoder state",
+      "detail": "Mirror probability trees in guest memory and validate live decoder copies before resuming.",
+      "test": "tests.test_local_compat.LocalCompat.test_lzma_streams"
+    },
+    {
+      "id": "socket_memory",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Offline socket buffers",
+      "detail": "Register guest memory and wake waiting threads on initialization, cancellation or shutdown. Network access stays disabled.",
+      "test": "tests.test_local_compat.LocalCompat.test_socket_buffer_lifecycle"
+    },
+    {
+      "id": "foreground_keys",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Keyboard input",
+      "detail": "Read channel 0 while the game is in the foreground. Discard pending events when it loses focus.",
+      "test": "tests.test_local_compat.LocalCompat.test_foreground_keyboard"
+    },
+    {
+      "id": "background_holds",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Background scheduling",
+      "detail": "Keep independent pause requests active until each caller releases its own request.",
+      "test": "tests.test_local_compat.LocalCompat.test_nested_background_pauses"
+    },
+    {
+      "id": "guest_continuations",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Saved contexts",
+      "detail": "Resume live callers on the same thread for supported direct calls and expose virtual counters.",
+      "test": "tests.test_jump_context.AdaptJump.test_synthetic_imports_reach_the_worker_and_generated_callers"
+    },
+    {
+      "id": "direct_vertex_output",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Vertex output",
+      "detail": "Write direct float32 attributes to guest buffers for supported point, line and triangle lists.",
+      "test": "tests.test_stream_output.StreamOutput.test_guest_commands"
+    },
+    {
+      "id": "aux_audio_buses",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Auxiliary audio",
+      "detail": "Process callbacks on three auxiliary buses and keep channel routing separate.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_aux_bus_callbacks"
+    },
+    {
+      "id": "voice_boundaries",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.33",
+        "mario": "0.4.33"
+      },
+      "kind": "improvement",
+      "title": "Voice boundaries",
+      "detail": "Check source offsets before reading samples when a voice changes buffers.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_voice_source_boundaries"
+    },
+    {
+      "id": "runtime_import_checks",
+      "scope": "app",
+      "since": "0.4.35",
+      "kind": "improvement",
+      "title": "Import checks",
+      "detail": "Distinguish local session services from direct decoder and processor operations on both profiles.",
+      "test": "tests.test_shared_runtime.SharedRuntime.test_session_and_stream_bindings"
+    },
+    {
+      "id": "render_target_views",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Render targets",
+      "detail": "Match texture views to the correct color and depth subresources and refresh copies after a write.",
+      "test": "tests.test_texture_levels.TextureLevelTests.test_rendered_views_and_sampling"
+    },
+    {
+      "id": "instance_exports",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Instanced vertex data",
+      "detail": "Honor independent step rates and export supported 8-bit attributes alongside float32 values.",
+      "test": "tests.test_stream_output.StreamOutput.test_guest_commands"
+    },
+    {
+      "id": "worker_mutex_release",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Worker shutdown",
+      "detail": "Release owned mutexes when a worker finishes, including recursive locks.",
+      "test": "tests.test_thread_services.ThreadServices.test_worker_exit_unlocks_recursive_mutexes"
+    },
+    {
+      "id": "guest_settings_widths",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Setting types",
+      "detail": "Read one-byte switches and four-byte settings without overwriting adjacent values.",
+      "test": "tests.test_userconfig.UserConfig.test_guest_settings_bounds_types_handles_and_callbacks"
+    },
+    {
+      "id": "decoder_moves",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Decoder lifetime",
+      "detail": "Track moved records during initialization and release each allocation once.",
+      "test": "tests.test_local_compat.LocalCompat.test_lzma_streams"
+    },
+    {
+      "id": "dictionary_sizes",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Compression headers",
+      "detail": "Use SDK 9.20 dictionary rounding when writing stream properties.",
+      "test": "tests.test_lzma_encode.LzmaEncode.test_roundtrip"
+    },
+    {
+      "id": "voice_recycling",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Voice groups",
+      "detail": "Release reserved voices when a guest callback interrupts group allocation.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_multivoice_reservation_and_drop_callbacks"
+    },
+    {
+      "id": "effect_routes",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Audio routing",
+      "detail": "Discard stale samples when a game replaces a TV or GamePad effect.",
+      "test": "tests.test_audio_aliases.AudioAliases.test_aux_bus_callbacks"
+    },
+    {
+      "id": "keyboard_generation",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Keyboard reconnects",
+      "detail": "Keep input from a replacement keyboard session out of pending reads.",
+      "test": "tests.test_input_session.InputSession.test_keyboard_query_generation"
+    },
+    {
+      "id": "guest_activity",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Session activity",
+      "detail": "Report the current session to the local player without creating a persistent play history.",
+      "test": "tests.test_diary.Diary.test_session_records_and_lifecycle"
+    },
+    {
+      "id": "guest_instruction_counters",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Guest counters",
+      "detail": "Count selected operations in executed blocks of translated code.",
+      "test": "tests.test_coreinit_services.CafeServices.test_guest_counter_basic_blocks"
+    },
+    {
+      "id": "saved_call_bridges",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Context restores",
+      "detail": "Resume a live caller through a known import pointer or a direct tail wrapper on the same thread.",
+      "test": "tests.test_coreinit_services.CafeServices.test_indirect_context_calls_and_tail_wrapper"
+    },
+    {
+      "id": "offline_network_profile",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.34",
+        "mario": "0.4.34"
+      },
+      "kind": "improvement",
+      "title": "Local host settings",
+      "detail": "Keep the guest node name and validate both forms of the local network setup call.",
+      "test": "tests.test_radio_profile.RadioProfile.test_network_overload_and_beacon"
     }
   ]
 }

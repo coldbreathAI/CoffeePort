@@ -36,6 +36,8 @@
 #include "runtime.h"
 #ifdef NEXO_GENERIC
 #include "rpx_preinit.h"
+#include "rpx_tls.h"
+#include "service_callback.h"
 #endif
 #include "native_quiescence.h"
 #include "native_quiescence_audit.h"
@@ -50,6 +52,7 @@
 #include "platform/thread_sampler.h"
 #ifdef NEXO_GENERIC
 #include "hle/coreinit_generic_range.inc"
+#include "hle/coreinit_coroutine.inc"
 #endif
 
 static void wake_timed_events();
@@ -112,6 +115,7 @@ struct WorkerTicket {
 };
 #endif
 
+struct HMutex;
 struct HostThread {
     uint32_t guest = 0;  // OSThread*
     Cpu cpu{};
@@ -140,6 +144,8 @@ struct HostThread {
     // scheduling
 #ifdef NEXO_GENERIC
     std::atomic<int> prio{16};
+    int priority_band = 0;    // Relative to the ordinary application priority range.
+    bool parked_for_suspend = false;  // Protected by m.
     bool detached = false;    // guest joinability, protected by m
     bool joined = false;
     uint64_t run_id = 0;      // OSRunThread can recycle this object before a joiner is scheduled
@@ -147,8 +153,17 @@ struct HostThread {
     WorkerTicket* idle_worker = nullptr;  // protected by m, never a guest address
 #endif
     std::atomic<bool> cancelRequested{false};
+    std::atomic<bool> cancelDisabled{false};
+    uint32_t schedulerDepth = 0;
+    bool schedulerLocked = false;
+    uint32_t deallocator = 0;
+    bool deallocating = false;
+    std::atomic<uint32_t> quantumUs{500};
     std::atomic<bool> cleaning{false};  // Guest cancellation is masked inside the exit callback.
     std::atomic<bool> suspendRequested{false};
+    // Only the running owner edits this list. A zero address denotes a
+    // private C runtime lock with no guest OSMutex structure.
+    std::vector<std::pair<HMutex*,uint32_t>> owned_mutexes;
 #else
     int prio = 16;            // lower runs first; service threads (alarms, audio) use -1
 #endif
@@ -203,6 +218,103 @@ static thread_local HostThread* t_self = nullptr;
 static thread_local Cpu* t_cpu = nullptr;
 static uint32_t g_sda_base, g_sda2_base;
 static uint16_t g_next_id = 1;
+
+struct HMutex {
+    std::mutex m;
+    std::condition_variable cv;
+    const void* owner = nullptr;
+    int count = 0;
+    uint32_t waiters = 0;
+};
+#ifdef NEXO_GENERIC
+// Cafe drops both standard and fast mutexes at thread exit. Never traverse
+// guest links or take the registry lock while waking blocked owners.
+namespace cafe_owned {
+static void acquired(HMutex* mx, const void* self, uint32_t guest) {
+    if (t_self && self == t_self && !mx->owner)
+        t_self->owned_mutexes.emplace_back(mx, guest);
+}
+static void forget(HMutex* mx) {
+    if (!t_self || mx->owner != t_self) return;
+    auto& held = t_self->owned_mutexes;
+    for (auto i = held.size(); i; --i) {
+        if (held[i-1].first != mx) continue;
+        held[i-1] = held.back();
+        held.pop_back();
+        return;
+    }
+}
+static void release(HostThread* t) {
+    for (const auto& [mx, addr] : t->owned_mutexes) {
+        bool wake;
+        {
+            std::lock_guard<std::mutex> hold(mx->m);
+            // OSInitMutex may have recycled the address for another owner.
+            if (mx->owner != t) continue;
+            if (addr && cafe_sync::mapped(addr, 0x2c) &&
+                (ld32(addr) == 0x6d557458 || ld32(addr) == 0x664d7458) &&
+                ld32(addr + 0x1c) == t->guest) {
+                st32(addr + 0x1c, 0);
+                st32(addr + 0x20, 0);
+            }
+            mx->count = 0;
+            mx->owner = nullptr;
+            wake = mx->waiters != 0;
+        }
+        if (wake) mx->cv.notify_all();
+    }
+    t->owned_mutexes.clear();
+}
+}
+#endif
+
+#ifdef NEXO_GENERIC
+namespace cafe_deallocation {
+struct Task {
+    HostThread* target;
+    uint64_t run;
+    uint32_t thread, stack, core, fn;
+};
+static std::mutex gate;
+static std::condition_variable changed;
+static std::deque<Task> jobs;
+// Caller holds t->m. Queue once, after the last write to the guest thread.
+// The consumer must acquire t->m before using this record.
+static void enqueue(HostThread* t) {
+    if (!t->deallocator || t->deallocating) return;
+    const auto stack = t->stack_bounds_valid ? t->stack_bottom : ld32(t->guest + osthread::kStackEnd);
+    Task task{t, t->run_id, t->guest, stack, t->core, t->deallocator};
+    t->deallocator = 0;
+    t->deallocating = true;
+    {
+        std::lock_guard<std::mutex> hold(gate);
+        jobs.push_back(task);
+    }
+    changed.notify_one();
+}
+}
+// This guest-facing lock serializes explicit scheduler critical sections.
+// Never expose a host mutex across a call to translated code. Contending
+// guests park through the normal core handoff path.
+namespace cafe_scheduler {
+static std::mutex gate;
+static std::condition_variable changed;
+static HostThread* owner = nullptr;
+static uint32_t token;
+static bool release(HostThread* t) {
+    if (!t || !t->schedulerLocked) return false;
+    {
+        std::lock_guard<std::mutex> hold(gate);
+        if (owner != t) return false;
+        owner = nullptr;
+        t->schedulerLocked = false;
+        token = 0;
+    }
+    changed.notify_one();
+    return true;
+}
+}
+#endif
 
 // Guest names are borrowed pointers. A diagnostic may run after the guest
 // has reclaimed an OSThread, or while a name ends at a mapping boundary.
@@ -404,9 +516,16 @@ static void sched_tick_thread();
 static void wait_for_resume(HostThread* t) {
     if (!t->suspendRequested.load(std::memory_order_acquire)) return;
     std::unique_lock<std::mutex> guard(t->m);
+    // Only the owner can make a coherent snapshot of its live PPC registers.
+    // A peer may request suspension before this thread reaches its safe point.
+    if (t->suspend && !t->exited.load() && cafe_sync::mapped(t->guest,osthread::kSize)) {
+        st32(t->guest+0x0c,t->cpu.r[1]);
+        t->parked_for_suspend=true;
+    }
     t->cv.wait(guard, [t] {
         return !t->suspend || t->cancelRequested.load() || t->exited.load();
     });
+    t->parked_for_suspend=false;
 }
 // OSSuspendThread sets both the request and the preempt byte under t->m.
 // Check under the same lock *after* clearing the byte, outside the scheduler
@@ -548,7 +667,11 @@ static bool should_yield(CoreSched& k, HostThread* t) {  // k.m held
             k.grant = oldest;
         if (k.grant) return elapsed >= kSlice;
     }
-    return next->prio < t->prio || (next->prio == t->prio && now - t->acquired >= kSlice);
+    // Keep service priority and the starvation grant independent of an
+    // explicit application quantum. Zero disables equal-priority slicing.
+    const auto us = t->quantumUs.load(std::memory_order_relaxed);
+    return next->prio < t->prio ||
+           (next->prio == t->prio && us && now - t->acquired >= std::chrono::microseconds(us));
 #else
     if (next->prio < t->prio) return true;
     return next->prio == t->prio && std::chrono::steady_clock::now() - t->acquired >= kSlice;
@@ -566,6 +689,7 @@ extern "C" void ppc_preempt(Cpu* c) {
     if (__builtin_expect(g_entry_parks.load(std::memory_order_relaxed) != 0, 0) && t) try_entry_park(t, c);
     if (!t || !t->holds_core || t->irq_off) return;
 #ifdef NEXO_GENERIC
+    if (t->schedulerDepth || t->schedulerLocked) return;
     bool yield;
 #endif
     {
@@ -1049,6 +1173,15 @@ void service_begin() {
 }
 void service_end() {
     if (!t_self) return;
+#ifdef NEXO_GENERIC
+    // A callback that exits early cannot leave an idle service owning
+    // the global scheduler or carry masked interrupts into the next job.
+    if (t_self->service) {
+        cafe_scheduler::release(t_self);
+        t_self->schedulerDepth = 0;
+        t_self->irq_off = 0;
+    }
+#endif
     t_self->wait_kind = W_SERVICE;
     t_self->wst.store(kParked);
 }
@@ -1273,8 +1406,16 @@ static void* thread_main(void* p) {
             guest_call(&ht->cpu, cleanup, {ht->guest, ld32(ht->guest + osthread::kStackEnd)});
         } catch (const GuestExit&) {
             // Exiting again from cleanup must not recurse or lose the original result.
+            ht->cpu.r[1] = entry_sp;
         }
     }
+    cafe_tls::release(&ht->cpu);
+    cafe_owned::release(ht);
+    cafe_scheduler::release(ht);
+#endif
+#if defined(NEXO_GENERIC) && defined(__SWITCH__)
+    // A worker can take another guest entry without a pthread exit.
+    cafe_coroutine::reset();
 #endif
     core_release(ht);
     {
@@ -1290,6 +1431,7 @@ static void* thread_main(void* p) {
         st32(ht->guest + osthread::kExitValue, rv);
 #ifdef NEXO_GENERIC
         st8(ht->guest + osthread::kState, ht->detached ? osthread::NONE : osthread::MORIBUND);
+        if (ht->detached) cafe_deallocation::enqueue(ht);
 #else
         st8(ht->guest + osthread::kState, osthread::MORIBUND);
 #endif
@@ -1372,7 +1514,35 @@ static void init_cpu(Cpu& c, uint32_t stack_top) {
 }
 
 static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint32_t argv, uint32_t stack_top,
-                                 uint32_t stack_size, int prio, uint32_t attr, bool service = false) {
+                                 uint32_t stack_size, int prio, uint32_t attr, bool service = false,
+                                 uint32_t type = 2) {
+    // Protect both the guest OSThread and the registry publication. A second
+    // creator must not clear a live worker's stack bounds or cleanup callback.
+    std::unique_lock<std::mutex> registry(g_threads_mutex);
+#ifdef NEXO_GENERIC
+    std::unique_lock<std::mutex> previous;
+    if (auto it = g_threads.find(t); it != g_threads.end()) {
+        auto* old = it->second;
+        if (!old->exited.load(std::memory_order_acquire)) return nullptr;
+        registry.unlock();
+        previous = std::unique_lock<std::mutex>(old->m, std::defer_lock);
+        std::lock(registry, previous);
+        // A joiner may already have the old host pointer. Invalidate its
+        // run before overwriting the guest bytes, even at the same address.
+        auto current = g_threads.find(t);
+        if (current == g_threads.end() || current->second != old || !old->exited.load() ||
+            old->service || old->is_main || old->deallocating) return nullptr;
+        old->initialized = false;
+        old->joined = true;
+        ++old->run_id;
+#ifdef __SWITCH__
+        // Retire a cached worker immediately instead of retaining a 16 MiB
+        // stack for an OSThread that cannot claim this ticket any more.
+        old->idle_worker = nullptr;
+#endif
+        old->cv.notify_all();
+    }
+#endif
     auto* ht = new HostThread();
     ht->guest = t;ht->service=service;
     const uint64_t bottom=uint64_t(stack_top)-stack_size;
@@ -1408,6 +1578,12 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
     ht->cpu.core = ht->core;
     ht->prio = prio;
 #ifdef NEXO_GENERIC
+    // Keep OSGetThreadPriority in 0..31. Cafe ranks driver, I/O and
+    // application threads in separate bands, each with 32 priorities.
+    st32(t + 0x5bc, type);
+    st32(t + 0x0c, ht->cpu.r[1]);
+    ht->priority_band = 32 * (int(type) - 2);
+    ht->prio = prio + ht->priority_band;
     ht->detached = (attr & 8) != 0;
     if (!entry && !service) {
         // A null entry creates a reusable OSThread, with no pending first job.
@@ -1420,7 +1596,6 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
     // Publish normal construction before insertion. Service initialization
     // continues in make_service_cpu and remains visibly incomplete meanwhile.
     ht->initialized.store(!service, std::memory_order_release);
-    std::lock_guard<std::mutex> lk(g_threads_mutex);
     g_threads[t] = ht;
     return ht;
 }
@@ -1442,6 +1617,7 @@ void run_main(const LoadedModule& m, int argc, uint32_t argv) {
     uint32_t stack = mem::runtime_alloc(stack_size, 0x100);
     uint32_t t = mem::runtime_alloc(osthread::kSize, 8);
     HostThread* ht = create_thread(t, m.entry, argc, argv, stack + stack_size, stack_size, 16, 0x2 /* core 1 */);
+    if (!ht) fatal("Cannot initialize the main thread");
     ht->is_main = true;
     mem::write_cstr(mem::runtime_alloc(16), "{ Main thread }", 16);
 #ifdef NEXO_GENERIC
@@ -1462,7 +1638,8 @@ Cpu* make_service_cpu(const char* name, uint32_t stack_size) {
     uint32_t stack = mem::host_alloc(stack_size, 0x100);
     uint32_t t = mem::host_alloc(osthread::kSize, 8);
     HostThread* ht = create_thread(t, 0, 0, 0, stack + stack_size, stack_size, 0, 0x7, true);
-    ht->prio = -1;  // interrupt-like: preempts guest threads
+    if (!ht) fatal("Cannot initialize a service thread");
+    ht->prio = -65;  // interrupt-like: preempts all three guest priority bands
     uint32_t nm = mem::host_alloc((uint32_t)strlen(name) + 1);
     mem::write_cstr(nm, name, (uint32_t)strlen(name) + 1);
     st32(t + osthread::kName, nm);
@@ -1484,17 +1661,42 @@ HLE(coreinit, OSCreateThread) {
     TRACE("[thread] OSCreateThread(%08X, entry=%08X, stack=%08X+%X, prio=%d, attr=%X)", t, entry, stack, stack_size,
           prio, attr);
 #ifdef NEXO_GENERIC
-    if (!cafe_sync::mapped(t, osthread::kSize) || stack_size < 0x70 || stack_size > stack ||
+    if ((t & 3) || !cafe_sync::mapped(t, osthread::kSize) || stack_size < 0x70 || stack_size > stack ||
         !cafe_sync::mapped(stack - stack_size, stack_size) || (entry & 3)) {
         ret(c, 0);
         return;
     }
 #endif
-    create_thread(t, entry, argc, argv, stack, stack_size, (int)prio, attr);
-    ret(c, 1);
+    ret(c, create_thread(t, entry, argc, argv, stack, stack_size, (int)prio, attr) != nullptr);
 }
 
-HLE(coreinit, OSResumeThread) {
+#ifdef NEXO_GENERIC
+static void create_typed_thread(Cpu* c, bool driver_allowed) {
+    // The ninth 32-bit argument follows the PPC stack linkage area.
+    const auto sp = c->r[1], t = arg(c, 0), entry = arg(c, 1);
+    const auto top = arg(c, 4), size = arg(c, 5), priority = arg(c, 6);
+    if ((sp & 3) || !cafe_sync::mapped(sp, 12)) return ret(c, 0);
+    const auto type = ld32(sp + 8);
+    if (type > 2 || (!type && !driver_allowed) || priority > 31 ||
+        (t & 3) || !cafe_sync::mapped(t, osthread::kSize) || (entry & 3) ||
+        size < 0x70 || size > top || !cafe_sync::mapped(top - size, size)) return ret(c, 0);
+    ret(c, create_thread(t, entry, arg(c, 2), arg(c, 3), top, size, int(priority), arg(c, 7), false, type) != nullptr);
+}
+HLE(coreinit, OSCreateThreadType) { create_typed_thread(c, false); }
+HLE(coreinit, __OSCreateThreadType) { create_typed_thread(c, true); }
+HLE(coreinit, OSGetUserStackPointer) {
+    const auto p = arg(c, 0);
+    auto* thread = host_thread(p);
+    if (!thread || !cafe_sync::mapped(p, osthread::kSize)) return ret(c, 0);
+    std::lock_guard<std::mutex> hold(thread->m);
+    if (thread->exited.load() || thread->suspend <= 0) return ret(c, 0);
+    const auto user = ld32(p + 0x5c8);
+    if (user) return ret(c,user);
+    ret(c, !thread->started.load() || thread->parked_for_suspend ? ld32(p+0x0c) : 0);
+}
+#endif
+
+static void resume_thread(Cpu* c, bool all) {
     HostThread* ht = host_thread(arg(c, 0));
     if (!ht) { ret(c, 0); return; }
     int prev;
@@ -1505,7 +1707,7 @@ HLE(coreinit, OSResumeThread) {
 #ifdef NEXO_GENERIC
         if (ht->exited.load() || ht->service) { ret(c, 0); return; }
 #endif
-        if (ht->suspend > 0 && --ht->suspend == 0 && !ht->started) {
+        if (ht->suspend > 0 && (ht->suspend = all ? 0 : ht->suspend - 1) == 0 && !ht->started) {
             ht->started = true;
             start = true;
         }
@@ -1539,6 +1741,10 @@ HLE(coreinit, OSResumeThread) {
     ret(c, prev);
 }
 
+HLE(coreinit, OSResumeThread) { resume_thread(c, false); }
+#ifdef NEXO_GENERIC
+HLE(coreinit, OSContinueThread) { resume_thread(c, true); }
+#endif
 HLE(coreinit, OSExitThread) {
     throw GuestExit{arg(c, 0)};
 }
@@ -1556,6 +1762,7 @@ HLE(coreinit, OSJoinThread) {
         if (ht->detached || ht->joined || ht->run_id != id) { ret(c, 0); return; }
         ht->joined = true;
         st8(ht->guest + osthread::kState, osthread::NONE);
+        cafe_deallocation::enqueue(ht);
 #else
         park_wait(lk, ht->cv, [&] { return ht->exited.load(); }, W_JOIN, arg(c, 0));
 #endif
@@ -1600,10 +1807,18 @@ HLE(coreinit, OSSetThreadAffinity) {
     ret(c, 1);
 }
 HLE(coreinit, OSGetThreadPriority) { ret(c, ld32(arg(c, 0) + osthread::kBasePrio)); }
-HLE(coreinit, OSSetThreadSpecific) { st32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0), arg(c, 1)); }
-HLE(coreinit, OSGetThreadSpecific) { ret(c, ld32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0))); }
+// The sixteen per-thread words end just before the type field. Reject
+// invalid keys before multiplying, so they cannot wrap to an unrelated slot.
+HLE(coreinit, OSSetThreadSpecific) {
+    if (t_self && arg(c, 0) < 16) st32(t_self->guest + osthread::kSpecific + 4 * arg(c, 0), arg(c, 1));
+}
+HLE(coreinit, OSGetThreadSpecific) {
+    ret(c, t_self && arg(c, 0) < 16 ? ld32(t_self->guest + osthread::kSpecific + 4 * arg(c, 0)) : 0);
+}
 HLE(coreinit, OSBlockThreadsOnExit) {}
+#ifndef NEXO_GENERIC
 HLE(coreinit, OSSetExceptionCallback) { ret(c, 0); }
+#endif
 // interrupts off = no rescheduling on this core
 HLE(coreinit, OSDisableInterrupts) {
     int prev = t_self ? (t_self->irq_off ? 0 : 1) : 1;
@@ -1674,13 +1889,6 @@ struct ObjTable {
 };
 
 // OSMutex: recursive, owned by a thread
-struct HMutex {
-    std::mutex m;
-    std::condition_variable cv;
-    const void* owner = nullptr;
-    int count = 0;
-    uint32_t waiters = 0;
-};
 static ObjTable<HMutex> g_mutexes;
 
 static inline const void* mutex_self(const Cpu* c) { return c->thread ? c->thread : (const void*)c; }
@@ -1705,6 +1913,9 @@ static void mutex_lock(Cpu* c, uint32_t addr, bool guest = false, int depth = 1)
         park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
         mx->waiters--;
     }
+#ifdef NEXO_GENERIC
+    cafe_owned::acquired(mx, self, guest ? addr : 0);
+#endif
     mx->owner = self;
     mx->count += depth;
     if (guest) mutex_publish(addr, *mx);
@@ -1714,6 +1925,9 @@ static bool mutex_trylock(Cpu* c, uint32_t addr, bool guest = false) {
     const void* self = mutex_self(c);
     std::lock_guard<std::mutex> lk(mx->m);
     if (mx->owner && mx->owner != self) return false;
+#ifdef NEXO_GENERIC
+    cafe_owned::acquired(mx, self, guest ? addr : 0);
+#endif
     mx->owner = self;
     ++mx->count;
     if (guest) mutex_publish(addr, *mx);
@@ -1730,6 +1944,9 @@ static void mutex_unlock(uint32_t addr, Cpu* guest = nullptr) {
         if (mx->count > 0) --mx->count;
         if (guest) mutex_publish(addr, *mx);
         if (mx->count) return;
+#ifdef NEXO_GENERIC
+        cafe_owned::forget(mx);
+#endif
         mx->owner = nullptr;
         wake = mx->waiters != 0;
     }
@@ -1745,6 +1962,9 @@ HLE(coreinit, OSInitMutex) {
     HMutex* mx = g_mutexes.get(addr);
     {
         std::lock_guard<std::mutex> lk(mx->m);
+#ifdef NEXO_GENERIC
+        cafe_owned::forget(mx);
+#endif
         mx->owner = nullptr;
         mx->count = 0;
 #ifdef NEXO_GENERIC
@@ -2438,6 +2658,9 @@ static std::mutex g_alarm_mutex;
 static std::condition_variable g_alarm_cv;
 static std::multimap<uint64_t, Alarm> g_alarm_queue;
 static std::unordered_map<uint32_t, uint64_t> g_alarm_serial;  // alarm -> active serial (0 = cancelled)
+#ifdef NEXO_GENERIC
+static std::unordered_map<uint32_t, uint64_t> g_alarm_fired;
+#endif
 static uint64_t g_next_serial = 1;
 static bool g_alarm_thread_started = false;
 
@@ -2454,6 +2677,13 @@ void timebase::set_clock_rate(unsigned rate) {
 }
 
 
+#ifdef NEXO_GENERIC
+namespace cafe_alarms {
+static bool expire(uint32_t);
+static bool unlink_alarm(uint32_t, uint32_t);
+static bool valid(uint32_t);
+}
+#endif
 static void alarm_thread() {
     Cpu* c = threads::make_service_cpu("alarm", 0x20000);
     host::set_thread_name("alarm");
@@ -2485,25 +2715,48 @@ static void alarm_thread() {
         Alarm a = it->second;
         g_alarm_queue.erase(it);
         if (g_alarm_serial[a.guest] != a.serial) { threads::service_end(); continue; }  // cancelled or re-armed
+#ifdef NEXO_GENERIC
+        if (cafe_alarms::expire(a.guest)) { threads::service_end(); continue; }
+#endif
         if (a.period) {
             a.when += a.period;
             if (a.when < now) a.when = now + a.period;
             g_alarm_queue.emplace(a.when, a);
-        } else {
-            g_alarm_serial[a.guest] = 0;
         }
+#ifdef NEXO_GENERIC
+        if (!a.period && !a.callback) g_alarm_serial[a.guest] = 0;
+        ++g_alarm_fired[a.guest];
+        g_alarm_cv.notify_all();
+        if (!a.callback) { threads::service_end(); continue; }
+#else
+        if (!a.period) g_alarm_serial[a.guest] = 0;
+#endif
         lk.unlock();
         threads::set_service_core(a.core);
         bool took = threads::ensure_core();
+#ifdef NEXO_GENERIC
+        // The alarm may have been cancelled or the same address reused
+        // while we were waiting for a core. A newly armed generation owns
+        // its own deadline and must not receive the previous callback.
+        lk.lock();
+        const bool current = g_alarm_serial[a.guest] == a.serial &&
+            cafe_alarms::valid(a.guest) && ld32(a.guest + 0x0c) == a.callback;
+        if (g_alarm_serial[a.guest] == a.serial && (!a.period || !current)) {
+            g_alarm_serial[a.guest] = 0;
+            g_alarm_cv.notify_all();
+        }
+        lk.unlock();
+        if (current) cafe_service::invoke(c, a.callback, {a.guest, 0});
+#else
         guest_call(c, a.callback, {a.guest, 0});
+#endif
         if (took) threads::release_core();
         threads::service_end();
         lk.lock();
     }
 }
 
-static void arm_alarm(uint32_t alarm, uint64_t when, uint64_t period, uint32_t cb) {
-    std::lock_guard<std::mutex> lk(g_alarm_mutex);
+static void arm_alarm_locked(uint32_t alarm, uint64_t when, uint64_t period, uint32_t cb) {
     if (!g_alarm_thread_started) {
         g_alarm_thread_started = true;
         host::start_thread(alarm_thread, 4 << 20);
@@ -2515,20 +2768,50 @@ static void arm_alarm(uint32_t alarm, uint64_t when, uint64_t period, uint32_t c
     g_tick.notify();
 }
 
+static void arm_alarm(uint32_t alarm, uint64_t when, uint64_t period, uint32_t cb) {
+    std::lock_guard<std::mutex> lk(g_alarm_mutex);
+#ifdef NEXO_GENERIC
+    if (cafe_alarms::valid(alarm) && ld32(alarm + 0x50)) {
+        if (ld32(alarm + 0x3c) == 2 && !cafe_alarms::unlink_alarm(alarm, ld32(alarm + 0x50))) return;
+        st32(alarm + 0x50, 0);
+        st32(alarm + 0x3c, 0);
+    }
+#endif
+    arm_alarm_locked(alarm, when, period, cb);
+}
 // OSAlarm layout (Cemu): +0x04 name, +0x0C callback, +0x10 tag, +0x18 nextFire, +0x28 period, +0x30 tick, +0x38 userData
 HLE(coreinit, OSCreateAlarm) {
+#ifdef NEXO_GENERIC
+    const auto p = arg(c, 0);
+    if (!cafe_sync::mapped(p, 0x58)) return;
+    std::lock_guard<std::mutex> hold(g_alarm_mutex);
+    if (cafe_alarms::valid(p) && ld32(p + 0x3c) == 2 && ld32(p + 0x50))
+        cafe_alarms::unlink_alarm(p, ld32(p + 0x50));
+    if (g_alarm_serial.erase(p)) {
+        g_alarm_cv.notify_all();
+        g_tick.notify();
+    }
+#endif
     memset(mem::ptr(arg(c, 0)), 0, 0x58);
     st32(arg(c, 0), 0x614C724D);  // "aLrM"
 }
 HLE(coreinit, OSSetAlarm) {
     uint32_t alarm = arg(c, 0), cb = c->r[7];
     uint64_t delay = arg64(c, 5);
+#ifdef NEXO_GENERIC
+    if (!cafe_alarms::valid(alarm) || delay > INT64_MAX ||
+        (cb && ((cb & 3) || !dispatch::lookup(cb)))) return ret(c, 0);
+#endif
     st32(alarm + 0x0C, cb);
     arm_alarm(alarm, timebase::simulation_now() + delay, 0, cb);
     ret(c, 1);
 }
 HLE(coreinit, OSSetPeriodicAlarm) {
     uint32_t alarm = arg(c, 0), cb = c->r[9];
+#ifdef NEXO_GENERIC
+    if (!cafe_alarms::valid(alarm) || !arg64(c, 7) || arg64(c, 7) > INT64_MAX ||
+        (cb && ((cb & 3) || !dispatch::lookup(cb)))) return ret(c, 0);
+#endif
     // the start is an OSTime (the game passes OSGetTime() + ..., JUTXfb 028A22D8)
     uint64_t start = timebase::to_host(os_time::to_guest(arg64(c, 5))), period = arg64(c, 7);
     st32(alarm + 0x0C, cb);
@@ -2540,6 +2823,14 @@ HLE(coreinit, OSSetPeriodicAlarm) {
 }
 HLE(coreinit, OSCancelAlarm) {
     std::lock_guard<std::mutex> lk(g_alarm_mutex);
+#ifdef NEXO_GENERIC
+    const auto p = arg(c, 0);
+    if (cafe_alarms::valid(p) && ld32(p + 0x50)) {
+        if (ld32(p + 0x3c) == 2 && !cafe_alarms::unlink_alarm(p, ld32(p + 0x50))) { ret(c, 0); return; }
+        st32(p + 0x50, 0);
+        st32(p + 0x3c, 0);
+    }
+#endif
     g_alarm_serial[arg(c, 0)] = 0;
     g_alarm_cv.notify_all();
     g_tick.notify();
@@ -2573,16 +2864,30 @@ int64_t bias() {
 void set_bias(int64_t b) {
     init_bias();
     const int64_t before = g_bias.exchange(b, std::memory_order_relaxed);
-    if (b != before) LOG("[time] save state: the calendar clock continues %+.0f s from this run's", double(b - before) / kTicksPerSec);
+    if (b != before) LOG("[time] save state: the calendar clock continues %+.0f s from this run's", (double(b) - double(before)) / kTicksPerSec);
 }
 uint64_t now() { return timebase::guest_now() + (uint64_t)bias(); }
 uint64_t to_guest(uint64_t os_ticks) {
     // a time from OSGetSystemTime (far below the bias) is already guest time
-    return os_ticks >= (uint64_t)bias() ? os_ticks - (uint64_t)bias() : os_ticks;
+    const auto offset = bias();
+    return offset < 0 || os_ticks >= uint64_t(offset) ? os_ticks - uint64_t(offset) : os_ticks;
 }
 }  // namespace os_time
 
 HLE(coreinit, OSGetTime) { ret64(c, os_time::now()); }
+#ifdef NEXO_GENERIC
+// Adjust only the guest calendar. The host clock, monotonic ticks and
+// already scheduled relative waits must be unaffected.
+HLE(coreinit, __OSSetAbsoluteSystemTime) {
+    const uint64_t requested = arg64(c, 3);
+    if (requested > INT64_MAX) { ret(c, 0); return; }
+    os_time::init_bias();
+    const uint64_t ticks = timebase::guest_now();
+    if (ticks > INT64_MAX) { ret(c, 0); return; }
+    os_time::g_bias.store(int64_t(requested) - int64_t(ticks), std::memory_order_relaxed);
+    ret(c, 1);
+}
+#endif
 HLE(coreinit, OSGetSystemTime) { ret64(c, timebase::guest_now()); }
 HLE(coreinit, OSGetTick) { ret(c, (uint32_t)timebase::guest_now()); }
 
@@ -2597,6 +2902,12 @@ HLE(coreinit, OSTicksToCalendarTime) {
 
 #ifdef NEXO_GENERIC
 #include "hle/coreinit_threads.inc"
+#include "hle/coreinit_services.inc"
+#include "hle/coreinit_context.inc"
+#include "hle/coreinit_alarms.inc"
+#include "hle/coreinit_interrupts.inc"
+#include "hle/coreinit_control.inc"
+#include "hle/coreinit_deallocator.inc"
 #endif
 
 // ---------------------------------------------------------------- save states

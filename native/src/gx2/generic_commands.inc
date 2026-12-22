@@ -1,4 +1,22 @@
 // Included in execute_op. Runs in stream order, including display-list replay.
+case OP_CONDITIONAL:
+    predicate::execute(p, n);
+    break;
+case OP_USER_STAMP:
+    user_stamp::execute(p, n);
+    break;
+case OP_DRAW_STREAM:
+    if (predicate::draw_enabled) {
+        const uint32_t count = streamout::draw_count(p, n, apply_regs);
+        if (count) {
+            render::draw(g_regs, p[0], count, 0, 0, 0, 1);
+            capture_exports(p[0], count, 0, 1);
+        }
+    }
+    break;
+case OP_STREAM_CONTEXT:
+    streamout::execute(p, n, g_regs, apply_regs);
+    break;
 case OP_SEMAPHORE: {
     if (n == 2) dma::execute_semaphore(p[0], p[1]);
     break;
@@ -8,6 +26,7 @@ case OP_DMA_DIRTY: {
     break;
 }
 case OP_DRAW_IMMEDIATE: {
+    if (!predicate::draw_enabled) break;
     if (n <= 5 || n - 5 > extra::max_inline / 4) break;
     const uint32_t width = p[2] == 0 || p[2] == 4 ? 2 : p[2] == 1 || p[2] == 9 ? 4 : 0;
     if (!width || uint64_t(p[1]) * width > (n - 5) * 4) break;
@@ -17,6 +36,8 @@ case OP_DRAW_IMMEDIATE: {
     memcpy(mem::ptr(scratch), p + 5, (n - 5) * 4);
     render::invalidate(1, scratch, (n - 5) * 4);
     render::draw(g_regs, p[0], p[1], p[2], scratch, p[3], p[4]);
+    // Immediate indices are renderer-owned scratch, not a guest buffer.
+    // Do not hand its address to the guest stream exporter.
     break;
 }
 case OP_COPY_REGION: {
@@ -41,7 +62,9 @@ case OP_QUERY_MARK: {
 #else
     // A headless test backend does not rasterize any samples.
     if (p[2] != 1) extra::clear_query(mem::ptr(p[0]));
-    extra::publish(mem::ptr(p[0]) + (p[2] == 1 ? 8 : 0), 0);
+    const auto words = (p[1] & 1) ? 2u : 1u;
+    auto* first = mem::ptr(p[0]) + (p[2] == 1 ? words * 8 : 0);
+    for (unsigned i = 0; i < words; ++i) extra::publish(first + i * 8, 0);
 #endif
     break;
 }
@@ -62,14 +85,16 @@ case OP_GPU_FENCE: {
     if (ready()) break;
     render::guest_flush();
     if (!g_render_thread) break;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(display::timeout_ms);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(display::wait_budget_ms());
     while (!ready()) {
+        if (display::stop_waiting()) break;
         {
             std::lock_guard<std::mutex> guard(g_q_mutex);
             // The producer is waiting for us to consume this very queue.
             if (g_fence_issued > g_fence_done) break;
         }
         if (std::chrono::steady_clock::now() >= end) {
+            display::misc[0] = 1;
             LOG("[gx2] GPU fence timed out at %08X mask=%08X op=%u reference=%08X", p[0], p[1], p[2], p[3]);
             break;
         }

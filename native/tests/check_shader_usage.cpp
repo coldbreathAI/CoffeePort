@@ -10,6 +10,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include "../src/gfx/deko/shader_safety.h"
+namespace shader_safety = gfxdk::shader_safety;
+
 struct ConvertedBindings {};
 struct DkShader {};
 #include "queue_types.inc"

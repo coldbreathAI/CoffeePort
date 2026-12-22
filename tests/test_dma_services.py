@@ -52,6 +52,7 @@ class DmaServicesTests(unittest.TestCase):
                 *(arg for d in inc for arg in ("-I", d)),
                 ROOT / "native/tests/check_dma_services.cpp",
                 cemu / "gx2_surface_calc.cpp",
+                cemu / "gx2_texture_regs.cpp",
                 addr / "LatteAddrLib.cpp",
                 addr / "LatteAddrLib_Coord.cpp",
                 "-o",
@@ -67,3 +68,6 @@ class DmaServicesTests(unittest.TestCase):
 
     def test_streaming_residency(self):
         subprocess.run([self.exe, "stream"], cwd=self.exe.parent, check=True, timeout=15)
+
+    def test_device_state_shader_patches_and_predication(self):
+        subprocess.run([self.exe, "device"], cwd=self.exe.parent, check=True, timeout=15)

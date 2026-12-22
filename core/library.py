@@ -7,18 +7,18 @@ from pathlib import Path
 from core.locales import spanish
 
 from .build import read, store, write
+from .catalog import linked
+from .project_bin import active_manifests
 from .report import _KINDS, _STYLE, _downloads, _port_version, _size, port_summary
 
 
 def update(output: Path):
     groups = {}
-    for f in sorted((output / "Proyectos").glob("*/manifest.json")):
-        if not re.fullmatch(
-            r"(?:[0-9A-F]{16}|Modulo)-v(?:x|\d+)-[a-f0-9]{12}(?:-port02(?:-r[a-f0-9]{12})?)?",
-            f.parent.name,
+    for f in sorted(path for _, path in active_manifests(output)):
+        if (
+            linked(f.parent / "Informe.html")
+            or not (f.parent / "Informe.html").is_file()
         ):
-            continue
-        if not (f.parent / "Informe.html").is_file():
             continue
         try:
             meta = read(f)
@@ -87,6 +87,7 @@ def update(output: Path):
             KeyError,
             AttributeError,
             OverflowError,
+            RecursionError,
         ):
             continue
     for group in groups.values():

@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MPL-2.0
+// Exact WUT C++ entry points for the local guest services.
+HLE(nn_nfp, CreateApplicationArea__Q2_2nn3nfpFRCQ3_2nn3nfp25ApplicationAreaCreateInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, DeleteApplicationArea__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, DeleteNfpRegisterInfo__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, Finalize__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Finish)); }
+HLE(nn_nfp, Flush__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, Format__Q2_2nn3nfpFPCUci) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, GetNfpAdminInfo__Q2_2nn3nfpFPQ3_2nn3nfp9AdminInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, GetNfpCommonInfo__Q2_2nn3nfpFPQ3_2nn3nfp10CommonInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, GetNfpReadOnlyInfo__Q2_2nn3nfpFPQ3_2nn3nfp12ReadOnlyInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, GetNfpRegisterInfo__Q2_2nn3nfpFPQ3_2nn3nfp12RegisterInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, GetNfpRomInfo__Q2_2nn3nfpFPQ3_2nn3nfp7RomInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, GetNfpState__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::State)); }
+HLE(nn_nfp, GetTagInfo__Q2_2nn3nfpFPQ3_2nn3nfp7TagInfo) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, Initialize__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Start)); }
+HLE(nn_nfp, MountReadOnly__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, MountRom__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, Mount__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, OpenApplicationArea__Q2_2nn3nfpFUi) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, ReadApplicationArea__Q2_2nn3nfpFPvUi) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, Restore__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, SetActivateEvent__Q2_2nn3nfpFP7OSEvent) { ret(c, cafe_reader::request(c, cafe_reader::Op::Activate)); }
+HLE(nn_nfp, SetDeactivateEvent__Q2_2nn3nfpFP7OSEvent) { ret(c, cafe_reader::request(c, cafe_reader::Op::Deactivate)); }
+HLE(nn_nfp, SetNfpRegisterInfo__Q2_2nn3nfpFRCQ3_2nn3nfp15RegisterInfoSet) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, StartDetection__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Search)); }
+HLE(nn_nfp, StopDetection__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Stop)); }
+HLE(nn_nfp, Unmount__Q2_2nn3nfpFv) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }
+HLE(nn_nfp, WriteApplicationArea__Q2_2nn3nfpFPCvUiRCQ3_2nn3nfp5TagId) { ret(c, cafe_reader::request(c, cafe_reader::Op::Data)); }

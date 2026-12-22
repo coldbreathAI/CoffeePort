@@ -28,10 +28,15 @@
 #include "dk_capture.h"
 #include "dk_shaders.h"
 #include "dk_surfaces.h"
+#include "shader_program.h"
 #include "../../coffee_image.h"
 #ifdef NEXO_GENERIC
 #include "gfx/texture_levels.h"
+#include "gfx/texture_views.h"
+#include "../../coffee_launch.h"
+#include "gx2/generic_display.h"
 #include "index_stream.h"
+#include "coffee_rectangles.inc"
 #endif
 #include "dk_sync.h"
 #include "vertex_commands.h"
@@ -191,7 +196,7 @@ struct StateCache {
     bool srgbViews[kMaxColor]{};  // (color_target)
     Surface* depth = nullptr;
     uint32_t depthSlice = 0;
-    const DkShader *vs = nullptr, *ps = nullptr;
+    const DkShader *vs = nullptr, *ps = nullptr, *geometry = nullptr;
     bool rasterKnown = false, depthStencilKnown = false, colorKnown = false, colorWriteKnown = false;
     DkRasterizerState raster;
     DkDepthStencilState depthStencil;
@@ -343,6 +348,12 @@ struct ResourcePerf {
     // attribute and buffer states found bound by layout identity (WWHD_DK_VTX_IDENTITY)
     uint64_t targetChecksSkipped = 0, fixedRasterHits = 0, fixedDepthHits = 0, fixedColorHits = 0;
     uint64_t attribSame = 0, bufferStateSame = 0;
+#ifdef NEXO_GENERIC
+    // Render-thread counters only. Do not retain texture contents or pointers.
+    uint64_t nullReads = 0, depthReads = 0, shadowReads = 0, colorReads = 0;
+    uint64_t swizzledReads = 0, viewReads = 0, colorFeedback = 0, depthFeedback = 0;
+    uint64_t screenDraws = 0, screenFromImage = 0;
+#endif
 } g_res;
 
 // the draw's stage timer: lap() adds the time since the last mark to a stage total; sub() to one part of the
@@ -475,6 +486,9 @@ bool prepare_stage(const uint32_t* r, Shader* sh, const std::array<Surface*, 8>&
             bool unique = false;
             s = sampled_texture(words, compare, &unique);
             if (!s) {  // nothing there: transparent black
+#ifdef NEXO_GENERIC
+                if (coffee_launch::cfg.diag) ++g_res.nullReads;
+#endif
                 out.tex[slot] = dkMakeTextureHandle(null_image_id(), sampler_id(samplerWords, compare, false));
                 out.texMask |= 1u << slot;
                 cached.epoch = 0;
@@ -485,7 +499,8 @@ bool prepare_stage(const uint32_t* r, Shader* sh, const std::array<Surface*, 8>&
 #ifdef NEXO_GENERIC
             uint32_t resident[3];
             const auto* sampling = samplerWords;
-            if (!s->addr && s->mipAddr && s->mips > 1) {
+            if (!s->addr && s->mipAddr && s->mips > 1 &&
+                gfx::texture_views::select(words, s->mips, s->img.layers).first == 0) {
                 gfx::texture_levels::resident_sampler(samplerWords, resident);
                 sampling = resident;
             }
@@ -546,6 +561,18 @@ bool prepare_stage(const uint32_t* r, Shader* sh, const std::array<Surface*, 8>&
                 aliases = true;
         }
         if (g_capture) capture_note_texture(s, sh->vertex, unit, words, samplerWords, compare, aliases);
+#ifdef NEXO_GENERIC
+        if (coffee_launch::cfg.diag && s->gpuWritten) {
+            if (s->isDepth)
+                ++(compare ? g_res.shadowReads : g_res.depthReads);
+            else
+                ++g_res.colorReads;
+            g_res.swizzledReads += s->swizzle != 0;
+            if (aliases) ++(s->isDepth ? g_res.depthFeedback : g_res.colorFeedback);
+            if (s->mips > 1 || s->img.layers > 1)
+                g_res.viewReads += !gfx::texture_views::select(words, s->mips, s->img.layers).whole(s->mips, s->img.layers);
+        }
+#endif
         if (aliases) {  // sampling a bound render target is undefined: a snapshot
             s = feedback_copy(s);
             view = sampled_view_id(s, words);
@@ -630,6 +657,23 @@ struct IndexList {
     uint32_t minIndex = 0, maxIndex = 0;  // the vertices the list reads (restart index excluded)
 };
 
+constexpr bool valid_index_range(uint32_t address, uint32_t count, uint32_t type) {
+    if (!address) return true;  // generated indices do not read guest memory
+    const uint64_t width = type == 0 || type == 4 ? 2 : type == 1 || type == 9 ? 4 : 0;
+    return width && uint64_t(address) + uint64_t(count) * width <= (1ull << 32);
+}
+
+constexpr uint64_t converted_index_count(uint32_t count, uint32_t prim) {
+    const uint64_t n = count;
+    switch (prim) {
+    case 5: return n > 2 ? (n - 2) * 3 : 0;
+    case 0x13: return (n / 4) * 6;
+    case 0x14: return n >= 4 ? ((n - 2) / 2) * 6 : 0;
+    case 0x12: return n ? n + 1 : 0;
+    default: return n;
+    }
+}
+
 template <int Type, class Out>
 void build_indices(const uint8_t* src, uint32_t count, uint32_t prim, bool restart, uint32_t restartIndex,
                    std::vector<Out>& out, uint32_t& minIndex, uint32_t& maxIndex) {
@@ -642,9 +686,9 @@ void build_indices(const uint8_t* src, uint32_t count, uint32_t prim, bool resta
         lo = std::min(lo, v);
         return Out(v);
     };
+    out.resize(size_t(converted_index_count(count, prim)));
     switch (prim) {
     case 5:  // triangle fan
-        out.resize(count > 2 ? size_t(count - 2) * 3 : 0);
         for (uint32_t i = 1, o = 0; i + 1 < count; i++, o += 3) {
             out[o] = get(0);
             out[o + 1] = get(i);
@@ -652,26 +696,22 @@ void build_indices(const uint8_t* src, uint32_t count, uint32_t prim, bool resta
         }
         break;
     case 0x13:  // quad list
-        out.resize(size_t(count / 4) * 6);
         for (uint32_t i = 0, o = 0; i + 3 < count; i += 4, o += 6) {
             Out a = get(i), b = get(i + 1), c = get(i + 2), d = get(i + 3);
             out[o] = a; out[o + 1] = b; out[o + 2] = c; out[o + 3] = a; out[o + 4] = c; out[o + 5] = d;
         }
         break;
     case 0x14:  // quad strip
-        out.resize(count >= 4 ? size_t((count - 2) / 2) * 6 : 0);
         for (uint32_t i = 0, o = 0; i + 3 < count; i += 2, o += 6) {
             Out a = get(i), b = get(i + 1), c = get(i + 2), d = get(i + 3);
             out[o] = a; out[o + 1] = b; out[o + 2] = c; out[o + 3] = b; out[o + 4] = d; out[o + 5] = c;
         }
         break;
     case 0x12:  // line loop
-        out.resize(size_t(count) + 1);
         for (uint32_t i = 0; i < count; i++) out[i] = get(i);
         out[count] = get(0);
         break;
     default:
-        out.resize(count);
         if (!restart) {
             for (uint32_t i = 0; i < count; i++) {
                 uint32_t v = read_index<Type>(src, i);
@@ -717,6 +757,16 @@ template <int Type> IndexList convert_typed(const uint8_t* src, uint32_t count, 
     }
 #endif
     const bool narrow = (Type < 0 ? count < 0xFFFF : source16 && (!restart || restartIndex == 0xFFFF));
+    // Expanded fans, strips and restart lists can exceed the frame slice even
+    // when the original input fits. Check before resizing a persistent vector.
+    const uint64_t outputCount = converted_index_count(count, prim);
+    if (!outputCount) return list;
+    if (outputCount > kStreamSliceSize / (narrow ? 2u : 4u)) {
+        list.count = count;  // nonzero count without a slice follows the stream-full path
+        list.format = narrow ? DkIdxFormat_Uint16 : DkIdxFormat_Uint32;
+        R.perf.indexBytes += outputCount * (narrow ? 2u : 4u);
+        return list;
+    }
     if (narrow) {
         static std::vector<uint16_t> out;
         build_indices<Type>(src, count, prim, restart, restartIndex, out, list.minIndex, list.maxIndex);
@@ -781,6 +831,7 @@ IndexList index_list(uint32_t prim, uint32_t count, uint32_t indexType, uint32_t
     g_lookup.conversions++;
     g_lookup.convertedIndices += count;
     SampledTime convertTimer{g_lookup.convertNs, R.timedDraw};
+    if (!valid_index_range(indexAddr, count, indexType)) return {};
     const uint8_t* src = indexAddr ? mem::ptr(indexAddr) : nullptr;
     IndexList list;
     switch (indexAddr ? indexType : ~0u) {
@@ -980,6 +1031,15 @@ void log_resource_stats(uint64_t executed, uint64_t frames) {
     auto perDraw = [&](uint64_t n) { return executed ? double(n) / double(executed) : 0.0; };
     auto perFrame = [&](uint64_t n) { return frames ? double(n) / double(frames) : 0.0; };
     auto pct = [](uint64_t a, uint64_t b) { return b ? 100.0 * double(a) / double(b) : 0.0; };
+#ifdef NEXO_GENERIC
+    if (coffee_launch::cfg.diag)
+        LOG("[scene] per frame: draws to last TV target %.1f (%.1f sampling rendered images), "
+            "rendered bindings color %.1f depth %.1f comparison %.1f swizzled %.1f subviews %.1f, "
+            "feedback bindings color %.1f depth %.1f, missing textures %.1f",
+            perFrame(p.screenDraws), perFrame(p.screenFromImage), perFrame(p.colorReads),
+            perFrame(p.depthReads), perFrame(p.shadowReads), perFrame(p.swizzledReads),
+            perFrame(p.viewReads), perFrame(p.colorFeedback), perFrame(p.depthFeedback), perFrame(p.nullReads));
+#endif
     LOG("[dk] resources us per draw: targets %.2f + uniform blocks %.2f + textures %.2f (misses %.2f: %.1f/frame, "
         "%.2f us each; table %.0f%% of %.0f/frame) + ufBlock %.2f + descriptors %.2f; binds (in state) %.2f us: "
         "textures %.2f calls %.2f handles of %.2f slots, uniform blocks %.2f calls %.2f buffers of %.2f slots; guest "
@@ -1101,9 +1161,22 @@ struct VertexLayout {
     struct Group {
         uint32_t index;         // the attribute buffer (vertex buffer slot)
         uint32_t attributeEnd;  // bytes of a vertex the attributes read
-        bool instance;          // read per instance
+        uint32_t divisor;       // zero for vertex data, positive for instance data
     } groups[kVtxBuffers];
     int groupCount = 0;
+    // Deko attaches the stepping rate to a buffer, GX2 to an attribute.
+    // Several rates can therefore use distinct slots for one guest buffer.
+    int bind(uint32_t index, uint32_t end, uint32_t divisor) {
+        for (int i = 0; i < groupCount; ++i) {
+            if (groups[i].index == index && groups[i].divisor == divisor) {
+                groups[i].attributeEnd = std::max(groups[i].attributeEnd, end);
+                return i;
+            }
+        }
+        if (groupCount == kVtxBuffers) return -1;
+        groups[groupCount] = {index, end, divisor};
+        return groupCount++;
+    }
     uint64_t build = 0;  // which build this is (unique over all layouts): draws compare it, not the attributes
 };
 namespace {
@@ -1111,7 +1184,8 @@ const VertexLayout& vertex_layout(const uint32_t* r, LatteFetchShader* fs, Shade
     uint64_t bound = 0;
     const size_t groupTotal = fs->bufferGroups.size();
     for (size_t j = 0; j < groupTotal && j < 64; j++)
-        if (r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + fs->bufferGroups[j].attributeBufferIndex * 7]) bound |= 1ull << j;
+        if (fs->bufferGroups[j].attributeBufferIndex < kVtxBuffers &&
+            r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + fs->bufferGroups[j].attributeBufferIndex * 7]) bound |= 1ull << j;
     const bool cacheable = groupTotal <= 64 && g_vtxLayoutCache.load(std::memory_order_relaxed);
     if (cacheable && vs->vtx && vs->vtx->fs == fs && vs->vtx->bound == bound) return *vs->vtx;
     static VertexLayout scratch;  // (the cache off)
@@ -1129,14 +1203,12 @@ const VertexLayout& vertex_layout(const uint32_t* r, LatteFetchShader* fs, Shade
     L.groupCount = 0;
     for (size_t j = 0; j < groupTotal; j++) {
         const auto& g = fs->bufferGroups[j];
-        if (j < 64 ? !(bound >> j & 1) : !r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7]) continue;
         if (g.attributeBufferIndex >= kVtxBuffers) {
             log_once(0xB0F00000u | g.attributeBufferIndex, "[dk] vertex buffer %s is past deko3d's 16: not fetched",
                      std::to_string(g.attributeBufferIndex));
             continue;
         }
-        bool instance = false;
-        uint32_t attributeEnd = 0;
+        if (j < 64 ? !(bound >> j & 1) : !r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7]) continue;
         for (int k = 0; k < g.attribCount; k++) {
             auto& a = g.attrib[k];
             if (a.semanticId >= std::size(vs->mapping.attributeMapping)) continue;
@@ -1154,8 +1226,15 @@ const VertexLayout& vertex_layout(const uint32_t* r, LatteFetchShader* fs, Shade
                          std::to_string(a.offset));
                 continue;
             }
+            const uint32_t divisor = a.fetchType == LatteConst::VertexFetchType2::INSTANCE_DATA
+                                         ? uint32_t(std::max(a.aluDivisor, 1)) : 0u;
+            const int slot = L.bind(g.attributeBufferIndex, uint32_t(a.offset) + bytes, divisor);
+            if (slot < 0) {
+                log_once(0xB0F10000u, "[dk] vertex input needs more than %s buffer rates", std::to_string(kVtxBuffers));
+                continue;
+            }
             DkVtxAttribState v = zeroed<DkVtxAttribState>();
-            v.bufferId = g.attributeBufferIndex;
+            v.bufferId = uint32_t(slot);
             v.isFixed = 0;
             v.offset = a.offset;
             v.size = asize;
@@ -1168,18 +1247,6 @@ const VertexLayout& vertex_layout(const uint32_t* r, LatteFetchShader* fs, Shade
                 L.attribs[L.attribCount++] = fixed;
             }
             L.attribs[loc] = v;
-            attributeEnd = std::max<uint32_t>(attributeEnd, uint32_t(a.offset) + bytes);
-            if (a.fetchType == LatteConst::VertexFetchType2::INSTANCE_DATA) instance = true;
-        }
-        // Different fetch groups can reference the same GX2 buffer. Keep the
-        // largest requested range and never exceed the number of GPU slots.
-        int group = 0;
-        while (group < L.groupCount && L.groups[group].index != g.attributeBufferIndex) ++group;
-        if (group == L.groupCount)
-            L.groups[L.groupCount++] = {g.attributeBufferIndex, attributeEnd, instance};
-        else {
-            L.groups[group].attributeEnd = std::max(L.groups[group].attributeEnd, attributeEnd);
-            L.groups[group].instance = instance;
         }
     }
     return L;
@@ -1282,6 +1349,11 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
     SampledTime timer{R.perf.drawNs, timed};
     if (!count || !instances || ((prim == 0x13 || prim == 0x14) && count < 4)) return;
     if (r[REGADDR::PA_CL_CLIP_CNTL] & (1 << 22)) return;  // rasterization disabled
+    const bool rectangles = prim == 0x11;
+    if (rectangles) {
+        count -= count % 3;
+        if (!count) return;
+    }
     shaders_draw_seen();
     Lap lap{timed, timed ? now_ns() : 0};
     const uint64_t drawStart = lap.at;
@@ -1402,20 +1474,20 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
             c.ps = ps;
             const uint32_t vsAddr = programs[2] << 8, vsSize = programs[3] << 3, psAddr = programs[4] << 8,
                            psSize = programs[5] << 3;
-            const bool hashable = vsAddr && vsSize && psAddr && psSize;
+            // A rejected or unfinished stage cannot be reused. In particular,
+            // never read a program again after translation rejected its range.
+            const bool hashable = fs && vs && ps && vs->ready() && ps->ready() &&
+                                  valid_shader_program(vsAddr, vsSize) && valid_shader_program(psAddr, psSize);
             c.vsRef = hashable ? program_hash_ref(vsAddr, vsSize) : nullptr;
             c.psRef = hashable ? program_hash_ref(psAddr, psSize) : nullptr;
             c.vsHash = hashable ? program_hash_of(c.vsRef, vsAddr, vsSize, frame) : 0;
             c.psHash = hashable ? program_hash_of(c.psRef, psAddr, psSize, frame) : 0;
             c.fsRef = nullptr;
-            if (fs && fetch_shader_range(r, c.fsAddr, c.fsSize)) {
+            if (hashable && fetch_shader_range(r, c.fsAddr, c.fsSize)) {
                 c.fsRef = program_hash_ref(c.fsAddr, c.fsSize);
                 c.fsKey = fsKey;
             }
-            if (!(vs && ps && vs->ready() && ps->ready())) {  // looked up again next time
-                c.frame = ~0ull;
-                c.vsRef = c.psRef = nullptr;
-            }
+            if (!hashable) c.frame = ~0ull;  // Look it up again on the next draw.
         }
         memo = {g_shader_state_gen, frame, R.shaderEpoch, primKey, fs, vs, ps, g_shader_regs_gen};
     }
@@ -1504,6 +1576,9 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
     case 1: mode = DkPrimitive_Points; break;
     case 2: mode = DkPrimitive_Lines; break;
     case 3: case 0x12: mode = DkPrimitive_LineStrip; break;
+#ifdef NEXO_GENERIC
+    case 0x11: mode = DkPrimitive_Triangles; break; // 3 guest corners, geometry stage emits 4
+#endif
     case 4: case 5: case 0x13: case 0x14: mode = DkPrimitive_Triangles; break;
     case 6: mode = DkPrimitive_TriangleStrip; break;
     default:
@@ -1511,6 +1586,43 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
         skip(g_drawSkips.unsupported);
         return;
     }
+    const DkShader* geometry = nullptr;
+    DkBufExtents rectControl{};
+#ifdef NEXO_GENERIC
+    if (rectangles) {
+        const uint32_t inputs = r[mmSPI_PS_IN_CONTROL_0] & 63;
+        if (inputs >= std::size(rect_programs::slots)) {
+            log_once(0xDB320000u | inputs, "[dk] invalid rectangle varying count %s", std::to_string(inputs));
+            skip(g_drawSkips.unsupported);
+            return;
+        }
+        static DkShader programs[32]{};
+        static uint32_t loaded = 0;
+        if (!(loaded & (1u << inputs))) {
+            const auto mod = rect_programs::slots[inputs];
+            if (!code_load_rectangle(programs[inputs], mod.data, mod.size)) {
+                skip(g_drawSkips.shaderFailed);
+                return;
+            }
+            loaded |= 1u << inputs;
+            LOG("[dk] rectangle list enabled, %u varying slots", inputs);
+        }
+        geometry = &programs[inputs];
+        if (inputs) {
+            uint32_t mask = 0;
+            for (uint32_t slot = 0; slot < inputs; ++slot)
+                mask |= ((r[mmSPI_PS_INPUT_CNTL_0 + slot] >> 10) & 1u) << slot;
+            const uint32_t control[] = {mask, provoking_vertex(r) == DkProvokingVertex_Last ? 2u : 0u, 0, 0};
+            const auto u = stream_upload(control, sizeof(control), 256, 256 - sizeof(control));
+            if (!u) {
+                R.perf.streamFullSkips++;
+                skip(g_drawSkips.streamFull);
+                return;
+            }
+            rectControl = {u.gpu, u.size};
+        }
+    }
+#endif
     bool generated = prim == 5 || prim == 0x12 || prim == 0x13 || prim == 0x14;
     if (generated && native_primitive(r, prim, mode)) generated = false;  // (P4, native_primitive)
     else if (generated) g_lookup.convertedPrims++;
@@ -1928,12 +2040,18 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
     rprof::mark(rprof::kPass);
     // ---- shaders, textures, uniform blocks
     const DkShader* const fsh = depthOnly ? depthOnlyFs : &ps->dk;
-    if (gs.vs != &vs->dk || gs.ps != fsh) {
-        const DkShader* shaders[] = {&vs->dk, fsh};
-        dkCmdBufBindShaders(R.cmd, DkStageFlag_Vertex | DkStageFlag_Fragment, shaders, 2);
+    if (gs.vs != &vs->dk || gs.ps != fsh || gs.geometry != geometry) {
+        const DkShader* shaders[] = {&vs->dk, fsh, geometry};
+        // Include geometry in the mask even after a command/state reset. Its
+        // absence from the array explicitly unbinds the previous expander.
+        dkCmdBufBindShaders(R.cmd, DkStageFlag_Vertex | DkStageFlag_Fragment | DkStageFlag_Geometry,
+                            shaders, geometry ? 3 : 2);
         gs.vs = &vs->dk;
         gs.ps = fsh;
+        gs.geometry = geometry;
     }
+    if (geometry && rectControl.size)
+        dkCmdBufBindUniformBuffers(R.cmd, DkStage_Geometry, 0, &rectControl, 1);
     {
         const uint64_t bindStart = timed ? now_ns() : 0;
         bind_stage(kVertexStage, stages[kVertexStage]);
@@ -2014,7 +2132,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
         const bool points = prim == 1;
         const RasterKey rk = {{r[REGADDR::PA_SU_SC_MODE_CNTL], r[REGADDR::PA_CL_CLIP_CNTL],
                                r[REGADDR::PA_SU_POLY_OFFSET_FRONT_OFFSET], r[REGADDR::PA_SU_POLY_OFFSET_FRONT_SCALE]},
-                              points, points ? r[REGADDR::PA_SU_POINT_SIZE] : 0u, points ? g_drawScale : 0.0f};
+                              rectangles ? 2u : unsigned(points), points ? r[REGADDR::PA_SU_POINT_SIZE] : 0u, points ? g_drawScale : 0.0f};
         const DepthKey dk = {{r[REGADDR::DB_DEPTH_CONTROL], r[REGADDR::DB_STENCILREFMASK], r[REGADDR::DB_STENCILREFMASK_BF]},
                              depth ? (depth->fmt.stencil ? 3u : 1u) : 0u};
         ColorKey ck;
@@ -2059,7 +2177,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
         fk.colorMask = colorMask;
         fk.floatMask = floatMask;
         fk.stencilFmt = depth && depth->fmt.stencil;
-        fk.points = prim == 1;
+        fk.points = rectangles ? 2u : unsigned(prim == 1);
         fk.scale = g_drawScale;
     }
     const bool fixedSame = fixedSkipOn && lastFixedEpoch == gs.epoch && gs.rasterKnown && gs.depthStencilKnown &&
@@ -2080,7 +2198,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
         // drops near clipping, as GL's did before gfx/gl added its clip distance (P3)
         rs.depthClampEnable = clip.get_ZCLIP_FAR_DISABLE();
         const bool cullFront = pm.get_CULL_FRONT(), cullBack = pm.get_CULL_BACK();
-        rs.cullMode = cullFront && cullBack ? DkFace_FrontAndBack : cullFront ? DkFace_Front : cullBack ? DkFace_Back : DkFace_None;
+        rs.cullMode = rectangles ? DkFace_None : cullFront && cullBack ? DkFace_FrontAndBack : cullFront ? DkFace_Front : cullBack ? DkFace_Back : DkFace_None;
         const bool ccw = pm.get_FRONT_FACE() == LATTE_PA_SU_SC_MODE_CNTL::E_FRONTFACE::CCW;
         rs.frontFace = ccw ? DkFrontFace_CCW : DkFrontFace_CW;  // (set_viewport: Latte's facing)
         // flat varyings' vertex: the last, as gfx/gl (it never calls glProvokingVertex: GL's default
@@ -2231,7 +2349,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
     // model's parts share one vertex buffer and each draws its own range)
     struct Group {
         uint32_t index, addr, size, stride;
-        bool instance;
+        uint32_t divisor;
         uint64_t copied;
     };
     Group groups[kVtxBuffers];
@@ -2245,10 +2363,14 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
         const VertexLayout::Group& g = layout.groups[i];
         const uint32_t base = mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.index * 7;
         const uint32_t addr = r[base], size = r[base + 1] + 1, stride = (r[base + 2] >> 11) & 0xFFFF;
-        const uint64_t last = g.instance ? instances - 1 : maxVertex;
+#ifdef NEXO_GENERIC
+        const uint64_t last = g.divisor ? uint64_t(gx2::display::first_instance) + (instances - 1) / g.divisor : maxVertex;
+#else
+        const uint64_t last = g.divisor ? (instances - 1) / g.divisor : maxVertex;
+#endif
         const uint64_t copied = std::min<uint64_t>(size, last * stride + std::max<uint64_t>(g.attributeEnd, stride));
-        if (!g.instance && stride && firstVertex * stride >= copied) trimmable = false;
-        groups[groupCount++] = {g.index, addr, size, stride, g.instance, copied};
+        if (!g.divisor && stride && firstVertex * stride >= copied) trimmable = false;
+        groups[groupCount++] = {uint32_t(i), addr, size, stride, g.divisor, copied};
     }
     const uint32_t trim = trimmable ? uint32_t(firstVertex) : 0;  // vertices left out of every per-vertex stream
     DkVtxBufferState bufferStates[kVtxBuffers];
@@ -2256,7 +2378,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
     uint32_t bufferCount = 0, vtxMask = 0;
     for (int i = 0; i < groupCount; i++) {
         const Group& g = groups[i];
-        const uint64_t skipBytes = g.instance ? 0 : uint64_t(trim) * g.stride;
+        const uint64_t skipBytes = g.divisor ? 0 : uint64_t(trim) * g.stride;
         rprof::UploadKind kind(rprof::kUpVertex);
         const StreamSlice slice =
             stream_guest_vertices(g.addr + uint32_t(skipBytes), uint32_t(std::max<uint64_t>(g.copied - skipBytes, 4)), 16);
@@ -2270,7 +2392,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
             char t[48];
             snprintf(t, sizeof t, " vb%u@%08X stride %u:", g.index, g.addr, g.stride);
             g_traceVertices += t;
-            const uint64_t first = g.instance ? 0 : firstVertex * g.stride;
+            const uint64_t first = g.divisor ? 0 : firstVertex * g.stride;
             for (uint64_t b = first; b < std::min<uint64_t>(first + 2ull * g.stride, g.size); b++) {
                 snprintf(t, sizeof t, "%s%02X", (b - first) % g.stride ? "" : " ",
                          *static_cast<const uint8_t*>(ppc_ptr(g.addr + uint32_t(b))));
@@ -2278,7 +2400,7 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
             }
         }
         while (bufferCount <= g.index) bufferStates[bufferCount++] = {0, 0};
-        bufferStates[g.index] = {g.stride, g.instance ? 1u : 0u};
+        bufferStates[g.index] = {g.stride, g.divisor};
         vtx[g.index] = {slice.gpu, slice.size};
         vtxMask |= 1u << g.index;
     }
@@ -2335,9 +2457,15 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
             gs.indexAddr = indices.slice.gpu;
             gs.indexFormat = indices.format;
         }
+#ifdef NEXO_GENERIC
+        dkCmdBufDrawIndexed(R.cmd, mode, indices.count, instances, 0, int32_t(baseVertex) - int32_t(trim), gx2::display::first_instance);
+    } else
+        dkCmdBufDraw(R.cmd, mode, count, instances, baseVertex - trim, gx2::display::first_instance);
+#else
         dkCmdBufDrawIndexed(R.cmd, mode, indices.count, instances, 0, int32_t(baseVertex) - int32_t(trim), 0);
     } else
         dkCmdBufDraw(R.cmd, mode, count, instances, baseVertex - trim, 0);
+#endif
     lap(R.perf.submitNs);
     rprof::mark(rprof::kRecord);
 
@@ -2352,6 +2480,12 @@ void draw_impl(const uint32_t* r, uint32_t prim, uint32_t count, uint32_t indexT
         if (c) {
             mark_gpu_written(c);
             tally(c);
+#ifdef NEXO_GENERIC
+            if (coffee_launch::cfg.diag && c == S.tvSource) {
+                ++g_res.screenDraws;
+                g_res.screenFromImage += g_drawSamplesRendered;
+            }
+#endif
         }
     if (depth) {
         // A read-only depth test still participates in this pass. It must not

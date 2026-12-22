@@ -104,6 +104,7 @@ HLE(coreinit, OSWaitCond) {
         std::lock_guard<std::mutex> hold(mx->m);
         if (mx->owner != mutex_self(c) || mx->count <= 0) return;
         depth = mx->count;
+        cafe_owned::forget(mx);
         mx->owner = nullptr;
         mx->count = 0;
         mutex_publish(mutex, *mx);
@@ -138,7 +139,7 @@ HLE(coreinit, OSRunThread) {
         std::unique_lock<std::mutex> hold(ht->m);
         // A suspended first job is still live. Only inactive or finished
         // workers can run again. Keep the name, priority, affinity and stack.
-        if (!ht->exited.load()) { ret(c, 0); return; }
+        if (!ht->initialized.load() || !ht->exited.load() || ht->deallocating) { ret(c, 0); return; }
         const uint32_t top = ld32(t + osthread::kStackBase), bottom = ld32(t + osthread::kStackEnd);
         if (top <= bottom || top - bottom < 0x70 || !cafe_sync::mapped(bottom, top - bottom) ||
             (ht->stack_bounds_valid && (top != ht->stack_top || bottom != ht->stack_bottom))) {
@@ -159,12 +160,16 @@ HLE(coreinit, OSRunThread) {
         ht->wait_obj = 0;
         ht->woken = ht->has_target = false;
         ht->cancelRequested = false;
+        ht->cancelDisabled = false;
+        ht->schedulerDepth = 0;
+        st32(t + 0x5d4, 0);
         ht->suspendRequested = false;
         ht->suspend = 0;
         ht->started = true;
         ht->exited = false;
         st32(t + osthread::kEntry, entry);
         st32(t + osthread::kCleanup, 0);  // Per run, even on a reused host worker.
+        st32(t + 0x5d0, ht->deallocator);
         st32(t + osthread::kSuspend, 0);
         st32(t + osthread::kExitValue, 0);
         st8(t + osthread::kState, osthread::READY);
@@ -214,13 +219,15 @@ HLE(coreinit, OSSetThreadCleanupCallback) {
     auto* ht = host_thread(t);
     if (!ht || !cafe_sync::mapped(t, osthread::kSize)) { ret(c, 0); return; }
     std::lock_guard<std::mutex> hold(ht->m);
+    if (!ht->initialized.load()) return ret(c, 0);
     const auto old = ld32(t + osthread::kCleanup);
     if (!fn || (!(fn & 3) && dispatch::lookup(fn))) st32(t + osthread::kCleanup, fn);
     ret(c, old);
 }
 
 HLE(coreinit, OSTestThreadCancel) {
-    if (t_self && !t_self->service && !t_self->cleaning.load() && t_self->cancelRequested.load())
+    if (t_self && !t_self->service && !t_self->cleaning.load() &&
+        !t_self->cancelDisabled.load() && t_self->cancelRequested.load())
         throw GuestExit{UINT32_MAX};
 }
 
@@ -239,10 +246,11 @@ HLE(coreinit, OSCancelThread) {
             st32(ht->guest + osthread::kExitValue, ht->exit_value);
             st8(ht->guest + osthread::kState, ht->detached ? osthread::NONE : osthread::MORIBUND);
             ht->exited.store(true, std::memory_order_release);
+            if (ht->detached) cafe_deallocation::enqueue(ht);
         }
     }
     ht->cv.notify_all();
-    if (ht == t_self) throw GuestExit{UINT32_MAX};
+    if (ht == t_self && !ht->cancelDisabled.load()) throw GuestExit{UINT32_MAX};
 }
 
 HLE(coreinit, OSSuspendThread) {
@@ -262,8 +270,21 @@ HLE(coreinit, OSSuspendThread) {
     if (ht == t_self) {
         core_release(ht);
         core_acquire(ht);
-        if (ht->cancelRequested.load()) throw GuestExit{UINT32_MAX};
+        if (ht->cancelRequested.load() && !ht->cancelDisabled.load()) throw GuestExit{UINT32_MAX};
     }
+}
+
+// The caller owns the guest scheduler lock. Only request suspension here.
+// The preempt hook runs after the caller releases the lock, so suspending
+// oneself cannot leave the scheduler locked while waiting for a resumer.
+HLE(coreinit, __OSSuspendThreadNolock) {
+    auto* ht = host_thread(arg(c, 0));
+    if (!ht || ht->service) return;
+    std::lock_guard<std::mutex> guard(ht->m);
+    if (ht->exited.load() || ht->cancelRequested.load() || ht->suspend == INT32_MAX) return;
+    st32(ht->guest + osthread::kSuspend, ++ht->suspend);
+    ht->suspendRequested.store(true, std::memory_order_release);
+    __atomic_store_n(&ht->cpu.preempt, 1, __ATOMIC_RELAXED);
 }
 
 HLE(coreinit, OSDetachThread) {
@@ -274,7 +295,10 @@ HLE(coreinit, OSDetachThread) {
         if (ht->joined || ht->detached) return;
         ht->detached = true;
         st8(ht->guest + osthread::kAttr, ld8(ht->guest + osthread::kAttr) | 8);
-        if (ht->exited.load()) st8(ht->guest + osthread::kState, osthread::NONE);
+        if (ht->exited.load()) {
+            st8(ht->guest + osthread::kState, osthread::NONE);
+            cafe_deallocation::enqueue(ht);
+        }
     }
     ht->cv.notify_all();
 }
@@ -286,7 +310,7 @@ HLE(coreinit, OSSetThreadPriority) {
     {
         std::lock_guard<std::mutex> hold(ht->m);
         if (ht->exited.load()) { ret(c, 0); return; }
-        ht->prio = int(priority);
+        ht->prio = int(priority) + ht->priority_band;
         st32(ht->guest + osthread::kBasePrio, priority);
         st32(ht->guest + osthread::kEffPrio, priority);
     }
@@ -301,6 +325,33 @@ HLE(coreinit, OSSetThreadPriority) {
             __atomic_store_n(&core.owner->cpu.preempt, 1, __ATOMIC_RELAXED);
     }
     ret(c, 1);
+}
+
+HLE(coreinit, OSGetDefaultThread) {
+    const auto core = arg(c, 0);
+    if (core >= 3) { ret(c, 0); return; }
+    // The title runs on the main core's default thread. Secondary default
+    // threads are idle until explicitly passed to OSRunThread. Create a
+    // real reusable OSThread and stack only when requested.
+    if (core == 1) {
+        std::lock_guard<std::mutex> hold(g_threads_mutex);
+        for (auto [addr, thread] : g_threads) {
+            if (thread->is_main) { ret(c, addr); return; }
+        }
+        ret(c, 0);
+        return;
+    }
+    static std::mutex gate;
+    static uint32_t defaults[3]{};
+    std::lock_guard<std::mutex> hold(gate);
+    auto& p = defaults[core];
+    if (!p) {
+        constexpr uint32_t bytes = 0x4000;
+        const auto stack = mem::runtime_alloc(bytes + osthread::kSize, 16);
+        p = stack + bytes;
+        if (!create_thread(p, 0, 0, 0, p, bytes, 16, 1u << core)) p = 0;
+    }
+    ret(c, p);
 }
 
 HLE(coreinit, OSGetSystemMessageQueue) {
@@ -327,6 +378,28 @@ HLE(coreinit, OSGetSystemMessageQueue) {
     ret(c, address);
 }
 
+HLE(coreinit, OSGetDefaultAppIOQueue) {
+    // Each core owns a separate queue. Applications may use the returned
+    // handle with the same send, peek and receive functions as other queues.
+    static std::mutex gate;
+    static uint32_t queues[3]{};
+    const auto core = threads::current_core();
+    if (core < 0 || core >= 3) { ret(c, 0); return; }
+    std::lock_guard<std::mutex> hold(gate);
+    auto& q = queues[core];
+    if (!q) {
+        constexpr uint32_t capacity = 256;
+        const auto p = mem::runtime_alloc(0x40 + 16 * capacity, 16);
+        Cpu input{};
+        input.r[3] = p;
+        input.r[4] = p + 0x40;
+        input.r[5] = capacity;
+        init_message_queue(&input, 0);
+        q = p;
+    }
+    ret(c, q);
+}
+
 HLE(coreinit, OSCancelAlarms) {
     const uint32_t group = arg(c, 0);
     std::lock_guard<std::mutex> hold(g_alarm_mutex);
@@ -344,9 +417,8 @@ HLE(coreinit, OSCancelAlarms) {
     g_tick.notify();
 }
 
-HLE(coreinit, OSCalendarTimeToTicks) {
-    const uint32_t p = arg(c, 0);
-    if (!cafe_sync::mapped(p, 40)) { ret64(c, 0); return; }
+namespace cafe_calendar {
+static int64_t seconds_from_2000(uint32_t p) {
     const auto field = [p](unsigned i) { return int64_t(int32_t(ld32(p + i * 4))); };
     // Calendar fields are local time since 2000, with a zero-based month.
     // Allow normalisation across year and day boundaries without a host TZ.
@@ -354,8 +426,21 @@ HLE(coreinit, OSCalendarTimeToTicks) {
     const int64_t yearDelta = month / 12 - (month % 12 < 0);
     const int64_t days = os_time::days_from_2000(field(5) + yearDelta, int(month - 12 * yearDelta + 1), 1)
                        + field(3) - 1;
-    const __int128 seconds = days * os_time::kSecondsPerDay + field(2) * 3600 + field(1) * 60 + field(0);
-    const __int128 micros = field(8) * 1000 + field(9);
+    return days * os_time::kSecondsPerDay + field(2) * 3600 + field(1) * 60 + field(0);
+}
+}
+// Cafe returns unsigned 32-bit seconds since 1970. Use the broken-down
+// date directly, ignoring the host time zone and the redundant day fields.
+HLE(coreinit, __OSCalendarTimeToPOSIXTime) {
+    const uint32_t p = arg(c, 0);
+    if (!cafe_sync::mapped(p, 40)) return ret(c, 0);
+    ret(c, uint32_t(cafe_calendar::seconds_from_2000(p) + os_time::kUnixTo2000));
+}
+HLE(coreinit, OSCalendarTimeToTicks) {
+    const uint32_t p = arg(c, 0);
+    if (!cafe_sync::mapped(p, 40)) { ret64(c, 0); return; }
+    const __int128 seconds = cafe_calendar::seconds_from_2000(p);
+    const __int128 micros = int64_t(int32_t(ld32(p + 32))) * 1000 + int32_t(ld32(p + 36));
     const __int128 ticks = seconds * os_time::kTicksPerSec + micros * os_time::kTicksPerSec / 1000000;
     ret64(c, uint64_t(std::clamp<__int128>(ticks, INT64_MIN, INT64_MAX)));
 }

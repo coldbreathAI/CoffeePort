@@ -5,15 +5,17 @@ namespace {
 void legacy_mix(Cpu* c, bool pad) {
     ax_stat(10);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
-    Voice* v = voice(arg(c, 0));
+    Voice* v = writable_voice(c);
     if (!v) { ret(c, uint32_t(-4)); return; }
     const uint32_t p = arg(c, 1);
-    const bool stereo = audio::channels() == 2;
+    const auto mode = tv_mode();
+    const bool stereo = mode == 0 || mode == 5;
     const int channels = pad ? 2 : stereo ? 2 : 4;
     const int buses = pad ? 2 : stereo ? kBuses : 3;
     if ((p & 1) || !cafe_sync::mapped(p, 4 * channels * buses)) { ret(c, uint32_t(-3)); return; }
 
     auto* dest = pad ? g_drc.mix[v - g_voices] : v->tv;
+    g_edits[v - g_voices].mix.device[pad ? 1 : 0].pending = 0;
     // The original snd_core GamePad interface exposes the first feed of
     // each pair (main, auxiliary). Never address the modern 4x4 input array.
     const int feeds = pad ? 1 : channels;

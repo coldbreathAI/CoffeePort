@@ -4,16 +4,18 @@ from zipfile import ZipFile,ZIP_DEFLATED
 import hashlib,re,struct,shutil,tempfile
 project=Path(__file__).resolve().parents[2]
 qa=project/'local/qa64'
-out=project.parent/'outputs/CoffeePort-Launcher-1.3.1'
+out=project.parent/'outputs/CoffeePort-Launcher-1.4.1'
 out.mkdir(parents=True,exist_ok=True)
 data=(qa/'CoffeePort.nro').read_bytes()
 assert b'NRO0'==data[16:20]
+if b'sdmc:/switch/CoffeePort/updates/' in data:
+    raise ValueError("A local launcher must never be distributed as the portable release")
 base=struct.unpack_from('<I',data,24)[0]
 assert data[base:base+4]==b'ASET'
 off,length,meta,n=struct.unpack_from('<QQQQ',data,base+8)
 assert data[base+off:base+off+length]==(qa/"CoffeePort.jpg").read_bytes()
 def field(i,n):return data[base+meta+i:base+meta+i+n].split(b'\0')[0].decode()
-assert field(0,512)=='CoffeePort Launcher' and field(0x200,256)=='CoffeePort' and field(0x3060,16)=='1.3.1'
+assert field(0,512)=='CoffeePort Launcher' and field(0x200,256)=='CoffeePort' and field(0x3060,16)=='1.4.1'
 # Only the old on-disk prefix and build marker are needed to identify moved ports.
 assert b'nexo' not in data.lower().replace(b'sdmc:/switch/nexo-',b'').replace(b', nexo ',b'')
 normalized = data.lower().replace(b'\\', b'/')
@@ -36,7 +38,7 @@ artwork = {
 for source in artwork.values():
     if not source.is_file() or not source.stat().st_size:
         raise ValueError(f'Missing or empty artwork file: {source.name}')
-z=out/'CoffeePort-Launcher-1.3.1.zip'
+z=out/'CoffeePort-Launcher-1.4.1.zip'
 with ZipFile(z,'w',ZIP_DEFLATED,compresslevel=7) as f:
     f.writestr(nro,data)
     f.mkdir(games)
@@ -58,5 +60,6 @@ with ZipFile(z) as f,tempfile.TemporaryDirectory(dir=qa) as tmp:
     assert root.is_dir() and not list(root.iterdir())
     assert len(list(Path(tmp).rglob('*.nro')))==1
     print(f.namelist())
-shutil.copyfile(qa/'frame2.png',out/'Biblioteca.png')
+for screen in ('light', 'dark', 'profile'):
+    shutil.copyfile(qa/(screen+'.png'), out/(screen+'.png'))
 print(z.resolve(),z.stat().st_size,hashlib.sha256(z.read_bytes()).hexdigest())

@@ -153,6 +153,16 @@ constexpr uint32_t base = mem::kMem2Start, entry = 0x02001000;
 namespace dispatch { static bool lookup(uint32_t pc) { return pc == entry || pc == entry + 4; } }
 static std::atomic<bool> hold_guest{};
 static std::atomic<unsigned> calls{};
+// This fixture extracts the worker without the coroutine backend. Observe
+// cleanup once per guest job even if the native worker runs many jobs.
+namespace cafe_coroutine {
+static std::atomic<unsigned> resets{};
+static void reset() { ++resets; }
+}
+namespace cafe_tls {
+static std::atomic<unsigned> releases{};
+static void release(Cpu* c) { assert(c->thread == t_self && t_self->holds_core); ++releases; }
+}
 static uint32_t guest_call(Cpu* c, uint32_t pc, std::initializer_list<uint32_t> args) {
     assert(t_self == c->thread && t_self->holds_core && dispatch::lookup(pc));
     assert(c->r[31] == 0 && c->r[1] == t_self->stack_top - 0x20 && c->core == t_self->core);
@@ -193,7 +203,8 @@ static void queued_suspend() {
     });
     until([&] { return queued(blocked); });
     assert(call(OSSuspendThread, {blocked->guest}).r[3] == 0);
-    assert(call(OSSuspendThread, {blocked->guest}).r[3] == 1);
+    call(__OSSuspendThreadNolock, {blocked->guest});
+    assert(blocked->suspend == 2 && blocked->suspendRequested);
     std::thread second([&] {
         t_self = next;
         core_acquire(next);
@@ -299,6 +310,8 @@ static void drain() {
     });
     assert(!committed && !stats().idle && !stats().active);
     assert(stats().finished == stats().starts && stats().starts == calls);
+    assert(cafe_coroutine::resets == calls);
+    assert(cafe_tls::releases == calls);
 }
 static void bounded_worker_reuse() {
     auto* ht = reusable();

@@ -3,6 +3,7 @@
 #include "uam_api.h"
 #include "shader_files.h"
 #include "shader_limits.h"
+#include "stream_outputs.h"
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -59,7 +60,8 @@ int main() {
     for (const auto& s : sources) {
         if (s.hash != key(s) || s.glsl.find('\0') != std::string::npos) continue;
         ConvertedBindings b;
-        const auto glsl = glsl_to_deko(s.glsl, s.vertex, &b, DekoGlsl::Vulkan);
+        auto glsl = glsl_to_deko(s.glsl, s.vertex, &b, DekoGlsl::Vulkan);
+        if (s.vertex) separate_stream_outputs(glsl);
         if (glsl.empty()) continue;
         const auto stage = s.vertex ? uam::Stage::Vertex : uam::Stage::Fragment;
         auto r = uam::compile(stage, glsl.c_str());

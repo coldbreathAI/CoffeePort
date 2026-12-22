@@ -58,12 +58,31 @@ inline bool samples(uint8_t* data, uint64_t& delta) {
     delta = (last - first) & ~marker;
     return true;
 }
+// A stream-out report is two pairs, one at the beginning and one at
+// the end. Count overflow only when all four words have been published.
+// The final word is published last and invalidated first on reuse.
+inline bool primitives(uint8_t* data, uint64_t& generated, uint64_t& written) {
+    auto* words = reinterpret_cast<const uint64_t*>(data);
+    const auto last_written = __atomic_load_n(words + 3, __ATOMIC_ACQUIRE);
+    if (!(last_written & marker)) return false;
+    const auto last_generated = __atomic_load_n(words + 2, __ATOMIC_ACQUIRE);
+    const auto first_written = __atomic_load_n(words + 1, __ATOMIC_ACQUIRE);
+    const auto first_generated = __atomic_load_n(words, __ATOMIC_ACQUIRE);
+    if (!(first_generated & first_written & last_generated & marker) ||
+        last_written != __atomic_load_n(words + 3, __ATOMIC_ACQUIRE)) return false;
+    generated = (last_generated - first_generated) & ~marker;
+    written = (last_written - first_written) & ~marker;
+    return true;
+}
 // API reads differ from GPU reports: a game may ignore a result, read it
 // twice, or poll guest memory directly before invoking the API.
 struct QueryReads {
     std::atomic<uint64_t> visible{0}, zero{0}, deferred{0}, unresolved{0}, invalid{0};
 };
 inline QueryReads query_reads;
+// Renderer-owned running total. Snapshot at query emission rather than
+// retirement, as the guest may submit additional draws before waiting.
+inline uint64_t software_primitives_written = 0;
 inline bool read_samples(uint8_t* data, uint64_t& delta, bool retry) {
     if (!samples(data, delta)) {
         (retry ? query_reads.unresolved : query_reads.deferred).fetch_add(1, std::memory_order_relaxed);
