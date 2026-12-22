@@ -4,7 +4,7 @@ CoffeePort builds Wii U game ports for Switch 2 from a Windows PC. It translates
 
 ## Downloads
 
-**[Desktop 0.4.24](https://github.com/coldbreathAI/CoffeePort/releases/download/v0.4.24/CoffeePort-Setup-0.4.24.exe)** · **[Launcher 1.3.1](https://github.com/coldbreathAI/CoffeePort/releases/download/v0.4.24/CoffeePort-Launcher-1.3.1.zip)** · [Release notes and checksums](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.24)
+**[Desktop 0.4.35](https://github.com/coldbreathAI/CoffeePort/releases/download/v0.4.35/CoffeePort-Setup-0.4.35.exe)** · **[Launcher 1.4.1](https://github.com/coldbreathAI/CoffeePort/releases/download/v0.4.35/CoffeePort-Launcher-1.4.1.zip)** · [Release notes and checksums](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.35)
 
 | Windows desktop | Switch 2 launcher |
 |:---:|:---:|
@@ -28,9 +28,7 @@ Tested games include **DuckTales Remastered**, **Disney Epic Mickey 2**, **Batma
 
 ## Development
 
-The `main` branch contains Desktop 0.4.35, runtime 0.4.34 and Launcher 1.4.1.
-The downloads above are the last published release. See [runtime coverage](docs/COMPATIBILITY.md#shared-runtime)
-and [open hardware checks](docs/COMPATIBILITY.md#tested-games) before building from source.
+Both profiles use runtime 0.4.34. See [runtime coverage](docs/COMPATIBILITY.md#shared-runtime) and [open hardware checks](docs/COMPATIBILITY.md#tested-games).
 
 The project includes the desktop app, native runtimes and launcher. Start with the [build guide](docs/BUILD.md) to run the app from source and prepare the development tools. The source checks can run without an SDK or game files; building a release requires the native toolchain and runtime kits described there.
 

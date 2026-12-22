@@ -2,7 +2,7 @@
 
 [Project](README.md) · [Compatibility reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md)
 
-## Unreleased · Desktop 0.4.35 and Launcher 1.4.1
+## [Desktop 0.4.35 and Launcher 1.4.1](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.35) · 22 December 2026
 
 - Desktop can move projects out of the library, restore them or start a fresh build. The launcher adds a channel grid, light and dark themes and a [return shortcut](docs/START.md#returning-to-the-library).
 - The compiler checks imports for both profiles against one shared runtime. Build reports separate missing functions from limited services.
