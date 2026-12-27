@@ -1,8 +1,8 @@
-CoffeePort 0.4.35  ·  Windows x64
+CoffeePort 0.4.36  ·  Windows x64
 
 CREAR TU PRIMER PORT
 
-Abre CoffeePort-Setup-0.4.35.exe, pulsa ES y elige Instalar. El programa
+Abre CoffeePort-Setup-0.4.36.exe, pulsa ES y elige Instalar. El programa
 incluye el compilador y los lectores de archivos. Un espacio de trabajo
 nuevo empieza vacío. No se incluyen juegos, proyectos ni registros.
 La aplicación se abre en inglés. En Settings, pulsa el botón de Language
@@ -38,7 +38,7 @@ Descomprime el ZIP en el PC y combina su carpeta switch con la de la raíz
 de la microSD. Conserva las demás aplicaciones. Si dos ediciones comparten
 el mismo nombre de carpeta, mantenlas separadas.
 
-CoffeePort Launcher 1.3.1 se descarga aparte y viene con la biblioteca
+CoffeePort Launcher 1.4.2 se descarga aparte y viene con la biblioteca
 vacía. Descomprímelo y combina su carpeta switch con la de la microSD.
 
   switch/CoffeePort/CoffeePort.nro
@@ -52,6 +52,12 @@ y A para jugar. Si NextLoad no está disponible, abre el NRO del juego
 en modo aplicación. Si la lista aparece vacía, comprueba si hay otra
 carpeta switch dentro de games, un ZIP sin extraer, un NRO suelto o
 una copia de Wii U sin convertir.
+
+Para volver al launcher 1.4.2 desde un juego con el motor 0.4.36, guarda
+la partida y espera a que termine el guardado. Mantén pulsados Más y Menos
+a la vez en el mismo mando durante dos segundos. Suelta antes para cancelar.
+El launcher muestra el atajo de cada port compatible. Actualiza el motor de
+cada juego anterior para usar el atajo corto.
 
 «Necesita actualización» indica que el ejecutable antiguo usa otra ruta.
 Genera una actualización de la misma edición en el PC. Tras hacer una
@@ -196,7 +202,7 @@ El análisis agrupa los símbolos por módulo, nombre y tipo. Da prioridad a
 los bloqueos confirmados aunque solo afecten a un título. Una búsqueda
 dinámica resuelta no demuestra que se haya llamado a la función. Para
 actualizar la evidencia, abre un registro de la consola en Diagnóstico
-con Solo analizar y repite el análisis. El motor automático 0.4.34 recoge
+con Solo analizar y repite el análisis. El motor automático 0.4.36 recoge
 hasta 256 consultas resueltas y 128 fallidas diferentes por ejecución.
 Los ports antiguos conservan el registro de su motor original.
 

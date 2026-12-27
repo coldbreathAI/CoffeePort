@@ -15,7 +15,7 @@ in the [build guide](../../docs/BUILD.md). Run this command from the project roo
 
 The command stages `CoffeePort.exe` and its complete `_internal` folder in
 `local\candidateCoffee\dist\CoffeePort`. It writes one installer to
-`local\candidateCoffee\CoffeePort-Setup-0.4.35.exe` and refuses to overwrite an existing installer.
+`local\candidateCoffee\CoffeePort-Setup-0.4.36.exe` and refuses to overwrite an existing installer.
 
 The [icon source](../../coffee_assets/brand/CoffeePort.svg) embeds the original banner textures. See the [artwork notice](../../resources/artwork/NOTICE.txt). The app, installer and uninstaller share
 the 16–256 px variants. Run `tools/pack.py --icon-only` to refresh the ICO
@@ -48,8 +48,8 @@ Neither test makes changes to the user's Installed apps or desktop.
 
 The installer opens in English. Select **ES** for Spanish. Under **Application folder**,
 use **Browse…** or enter the full path of a new or empty local folder. **Default**
-restores `%LOCALAPPDATA%\Programs\CoffeePort\0.4.35`. Windows resolves that path for the
-current account. Selecting a drive root in the picker adds `CoffeePort\0.4.35`.
+restores `%LOCALAPPDATA%\Programs\CoffeePort\0.4.36`. Windows resolves that path for the
+current account. Selecting a drive root in the picker adds `CoffeePort\0.4.36`.
 
 Setup needs write access to the folder and its parent. It rejects network paths, links,
 paths too long for the bundled tools and folders containing unrelated files.
@@ -70,7 +70,7 @@ without installing. Both commands return 0 on success and 1 on failure. An
 unsupported argument combination returns 2.
 
 ~~~powershell
-$setup = (Resolve-Path -LiteralPath '.\local\candidateCoffee\CoffeePort-Setup-0.4.35.exe').Path
+$setup = (Resolve-Path -LiteralPath '.\local\candidateCoffee\CoffeePort-Setup-0.4.36.exe').Path
 $process = Start-Process -FilePath $setup -ArgumentList '--install' -WindowStyle Hidden -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }
 ~~~

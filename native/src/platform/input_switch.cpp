@@ -354,13 +354,13 @@ void update() {
 #ifdef NEXO_GENERIC
     if (coffee_return::enabled) {
         static coffee_return::Gesture gesture;
-        constexpr u64 chord = HidNpadButton_Plus | HidNpadButton_Minus | HidNpadButton_L | HidNpadButton_R;
-        // Never combine partial button sets from two physical controllers.
-        const unsigned device = padGetButtons(&hh) == chord ? 1 : padGetButtons(&p1) == chord ? 2 : 0;
-        const auto status = gesture.poll(armTicksToNs(armGetSystemTick()), focused, !(held & chord),
-            device, [] { return coffee_return::schedule(return_to_library); });
+        constexpr u64 pair = HidNpadButton_Plus | HidNpadButton_Minus;
+        constexpr u64 shoulders = HidNpadButton_L | HidNpadButton_R;
+        const auto status = gesture.buttons(armTicksToNs(armGetSystemTick()), focused,
+            padGetButtons(&hh), padGetButtons(&p1), pair, shoulders,
+            [] { return coffee_return::schedule(return_to_library); });
         coffee_return::progress.store(status, std::memory_order_relaxed);
-        if (gesture.consumed) held &= ~chord;
+        if (gesture.consumed) held &= ~(gesture.legacy ? pair | shoulders : pair);
         if (status == coffee_return::Status::leaving) {
             LOG("[launch] returning to CoffeePort Launcher");
             hostui::quit();

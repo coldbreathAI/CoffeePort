@@ -68,6 +68,6 @@ maps = [
     for prefix in sorted(prefixes, key=lambda value: (len(value), value))
 ]
 run(port.PFX+"g++.exe",*maps,*extra,"-std=c++20","-O2","-mcpu=cortex-a78c+crypto","-mtp=soft","-fPIE","-D__SWITCH__","-D__SWITCH2__","-isystem",str(stb),"-I"+str(sdk/"include"),"-I"+str(out),"-L"+str(sdk/"lib"),"-specs="+str(sdk/"switch.specs"),"-Wall","-Wextra","-Wno-missing-field-initializers",src/"main.cpp","-o","CoffeePort.elf","-lounce","-lm")
-run(tools/"nacptool.exe","--create","CoffeePort Launcher","CoffeePort","1.4.1","CoffeePort.nacp")
+run(tools/"nacptool.exe","--create","CoffeePort Launcher","CoffeePort","1.4.2","CoffeePort.nacp")
 run("pwsh.exe","-NoProfile","-NonInteractive","-File",src/"package_icon.ps1",out/"CoffeePort.jpg")
 run(tools/"elf2nro.exe","CoffeePort.elf","CoffeePort.nro","--icon="+str(out/"CoffeePort.jpg"),"--nacp=CoffeePort.nacp")

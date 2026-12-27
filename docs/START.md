@@ -69,9 +69,16 @@ See [startup and performance](COMPATIBILITY.md#startup-and-performance) for load
 
 ## Returning to the library
 
-Launch a port built with engine 0.4.31 or newer through Launcher 1.4.1.
-Finish saving, then hold **L + R + Plus + Minus** on one controller for three seconds.
-Release early to cancel. Progress since the last save will be lost.
+Save in the game and wait for the save indicator to disappear. Hold the buttons on one controller. Release early to cancel. The launcher reopens with the same game selected. Any unsaved progress is lost.
+
+| Runtime in the game | Shortcut |
+| --- | --- |
+| 0.4.36 | Hold **Plus and Minus** for **2 seconds** |
+| 0.4.31–0.4.34 | Hold **L, R, Plus and Minus** for **3 seconds** |
+
+Launcher 1.4.2 shows the shortcut supported by the selected game. The four-button shortcut still works on the new runtime. To use the shorter shortcut on an older port, install a matching [game update](#updating-a-port).
+
+Start the game through the launcher with NextLoad available. Starting the game directly keeps its original controls. If the microSD is busy, release the buttons and try again once saving finishes.
 
 ## Starting over
 

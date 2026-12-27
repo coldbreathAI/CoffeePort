@@ -40,25 +40,25 @@ static void controller() {
     for (int i = 0; i < 50; ++i) assert(sample(1) == Status::idle); // held during startup
     assert(sample(0, true) == Status::idle);
     for (int i = 0; i < 40; ++i) assert(sample(0) == Status::idle && !g.consumed); // individual buttons
-    assert(sample(1) == Status::three && g.consumed);
+    assert(sample(1) == Status::two && g.consumed);
     assert(sample(2) == Status::idle); // alternate controller
     for (int i = 0; i < 40; ++i) assert(sample(2) == Status::idle);
     assert(sample(0, true) == Status::idle && !g.consumed);
-    assert(sample(2) == Status::three);
+    assert(sample(2) == Status::two);
     now += Gesture::second * 10;
     assert(sample(2) == Status::idle);
     sample(0, true);
-    assert(sample(1) == Status::three);
+    assert(sample(1) == Status::two);
     assert(sample(1, false, false) == Status::idle);
     assert(sample(1) == Status::idle);
     sample(0, true);
-    assert(sample(1) == Status::three);
+    assert(sample(1) == Status::two);
     assert(sample(0) == Status::idle && g.consumed);
     sample(0, true);
 
     auto countdown = [&] {
         assert(sample(0, true) == Status::idle);
-        for (auto stage : {Status::three, Status::two, Status::one})
+        for (auto stage : {Status::two, Status::one})
             for (int i = 0; i < 10; ++i) assert(sample(1) == stage);
     };
     countdown();
@@ -77,6 +77,54 @@ static void controller() {
     countdown();
     assert(g.poll(now += tick, true, false, 1, [] { return Status::leaving; }) == Status::leaving);
     assert(sample(1) == Status::leaving); // schedule only once
+}
+
+static void input_masks() {
+    constexpr uint64_t plus = 1, minus = 2, pair = plus | minus, shoulders = 12;
+    constexpr auto tick = Gesture::second / 10;
+    auto never = [] { assert(false); return Status::unavailable; };
+    for (bool portable : {true,false}) {
+        Gesture g;
+        uint64_t now = 0;
+        auto sample = [&](uint64_t pad, uint64_t other = 0) {
+            return g.buttons(now += tick, true, portable ? pad : other, portable ? other : pad, pair, shoulders, never);
+        };
+        // A held button on start and split gestures across pads never arm.
+        for (int i = 0; i < 40; ++i) assert(sample(pair) == Status::idle && !g.consumed);
+        sample(0);
+        for (auto mask : {plus, minus, pair | 16}) {
+            for (int i = 0; i < 40; ++i) assert(sample(mask) == Status::idle && !g.consumed);
+        }
+        for (int i = 0; i < 40; ++i) assert(sample(plus, minus) == Status::idle && !g.consumed);
+        assert(sample(0) == Status::idle);
+        for (int i=0; i<20; ++i) assert(sample(pair) == (i<10 ? Status::two : Status::one));
+        assert(sample(minus) == Status::idle && g.consumed);
+        assert(sample(0) == Status::idle && !g.consumed);
+        // The last tick must be held too. It must schedule exactly one exit.
+        Gesture shortOnly;
+        int exits = 0;
+        auto shortcut = [&](uint64_t t, uint64_t pad) {
+            return shortOnly.buttons(t, true, portable ? pad : 0, portable ? 0 : pad,
+                                     pair, shoulders, [&] { ++exits; return Status::leaving; });
+        };
+        assert(shortcut(0, 0) == Status::idle);
+        for (int i = 0; i < 20; ++i)
+            assert(shortcut((i + 1) * tick, pair) == (i < 10 ? Status::two : Status::one));
+        assert(shortcut(21 * tick - 1, pair) == Status::one && exits == 0);
+        assert(shortcut(21 * tick, pair) == Status::leaving && exits == 1);
+        assert(shortcut(22 * tick, pair) == Status::leaving && exits == 1);
+
+        // Releasing just the shoulders cannot shorten a legacy countdown.
+        for (int i=0; i<24; ++i) sample(pair | shoulders);
+        assert(sample(pair)==Status::idle);
+        for (int i=0; i<30; ++i) assert(sample(pair)==Status::idle);
+        sample(0);
+        for (int i=0; i<30; ++i)
+            assert(sample(pair | shoulders)==(i<10 ? Status::three : i<20 ? Status::two : Status::one));
+        auto leave=[] {return Status::leaving;};
+        const auto all=pair | shoulders;
+        assert(g.buttons(now+tick,true,portable ? all : 0,portable ? 0 : all,pair,shoulders,leave)==Status::leaving);
+    }
 }
 
 static void identity() {
@@ -107,5 +155,6 @@ static void identity() {
 int main() {
     protocol();
     controller();
+    input_masks();
     identity();
 }

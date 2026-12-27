@@ -254,7 +254,7 @@ static void cover(Game& game,bool dock){
         !game.ready()?string(tr("Check folder",launcher_es::check_folder)):
         tr("Engine  ",launcher_es::engine_prefix)+game.engine;
     menu::center(251,401,368,text,19,muted);
-    menu::center(251,498,376,"CoffeePort Launcher  1.4.1",17,muted);
+    menu::center(251,498,376,"CoffeePort Launcher  1.4.2",17,muted);
 }
 static void draw_profile(const Game& game,int tab,int row,bool editDock,bool dock){
     box(473,117,1,489,panel);
@@ -534,7 +534,10 @@ int main(int argc,char** argv){
                 if(!games.empty() && games[sel].ready() && games[sel].supportsReturn &&
                    returnInstalled && envHasNextLoad()){
                     const int center=games.size()>channels::capacity?275:640;
-                    menu::center(center,565,480,tr("In game, hold L + R + Plus + Minus for 3 s to return",launcher_es::return_hint),17,blue);
+                    const auto hint=games[sel].shortReturn
+                        ? tr("In game, hold Plus and Minus for 2 s to return",launcher_es::short_return_hint)
+                        : tr("In game, hold L + R + Plus + Minus for 3 s to return",launcher_es::return_hint);
+                    menu::center(center,565,480,hint,17,blue);
                 }
             }
             else menu::center(640,565,1090,statusLine,18,blue);

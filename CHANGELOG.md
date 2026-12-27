@@ -2,6 +2,12 @@
 
 [Project](README.md) · [Compatibility reports](docs/COMPATIBILITY.md) · [Build guide](docs/BUILD.md)
 
+## [Desktop 0.4.36 and Launcher 1.4.2](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.36) · 27 December 2026
+
+- Hold **Plus and Minus** on one controller for two seconds to return to the library. Release either button to cancel. The launcher shows the shortcut supported by the selected game.
+- The four-button shortcut still works. To use the shorter shortcut with an existing game, [update its runtime](docs/START.md#updating-a-port).
+- Both runtime profiles passed the host tests. The new shortcut still needs a check on Switch 2.
+
 ## [Desktop 0.4.35 and Launcher 1.4.1](https://github.com/coldbreathAI/CoffeePort/releases/tag/v0.4.35) · 22 December 2026
 
 - Desktop can move projects out of the library, restore them or start a fresh build. The launcher adds a channel grid, light and dark themes and a [return shortcut](docs/START.md#returning-to-the-library).

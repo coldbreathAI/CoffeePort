@@ -2438,6 +2438,18 @@
       "title": "Local host settings",
       "detail": "Keep the guest node name and validate both forms of the local network setup call.",
       "test": "tests.test_radio_profile.RadioProfile.test_network_overload_and_beacon"
+    },
+    {
+      "id": "launcher_short_return",
+      "scope": "all",
+      "since": {
+        "auto": "0.4.36",
+        "mario": "0.4.36"
+      },
+      "kind": "improvement",
+      "title": "Two-button return to the library",
+      "detail": "Save first, then hold Plus and Minus on one controller for two seconds. Release early to cancel. Launcher 1.4.2 shows the shortcut for each supported game.",
+      "test": "tests.test_coffee_return.ReturnToLauncher.test_controller_protocol_and_launcher_validation"
     }
   ]
 }

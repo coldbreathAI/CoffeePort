@@ -170,6 +170,7 @@ inline constexpr char report_back[] = "ZL / ZR   Pestañas         B   Volver";
 inline constexpr char verify_engines[] = "Verificando actualizaciones del motor";
 inline constexpr char reading_library[] = "Leyendo la biblioteca";
 inline constexpr char update_unavailable[] = "Actualización no disponible. Revisa la versión instalada antes de iniciar.";
+inline constexpr char short_return_hint[] = "En el juego, mantén Más y Menos 2 s para volver";
 inline constexpr char return_hint[] = "En el juego, mantén L + R + Más + Menos 3 s para volver";
 inline constexpr char back[] = "B   Volver";
 inline constexpr const char* days[] = {"Dom","Lun","Mar","Mié","Jue","Vie","Sáb"};

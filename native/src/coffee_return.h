@@ -11,6 +11,8 @@ namespace coffee_return {
 // The launcher only opts in executables advertising this protocol in their
 // build string. Old launchers and direct starts retain all original controls.
 inline constexpr char marker[] = ", build %s %s, CP_RETURN_V1";
+// Keep the V1 prefix so earlier launchers still opt into the safe handoff.
+inline constexpr char short_marker[] = ", build %s %s, CP_RETURN_V1, CP_SHORT_EXIT";
 inline constexpr char launcher[] = "sdmc:/switch/CoffeePort/CoffeePort.nro";
 inline constexpr char english[] = "--coffee-return-v1-en";
 inline constexpr char spanish[] = "--coffee-return-v1-es";
@@ -81,13 +83,14 @@ struct Gesture {
     static constexpr uint64_t second = 1000000000;
     uint64_t started = 0, last = 0;
     unsigned source = 0;
+    bool legacy = false;
     bool wait_release = true, consumed = false;
     Status status = Status::idle;
 
     // 'device' is nonzero only for a complete chord on one controller.
     // Missing focus, changing pads or a suspended input loop cancels a hold.
     template<class Next>
-    Status poll(uint64_t now, bool focused, bool released, unsigned device, Next next) {
+    Status poll(uint64_t now, bool focused, bool released, unsigned device, Next next, bool four = false) {
         if (status == Status::leaving) return status;
         if (!focused || released) {
             source = 0;
@@ -96,27 +99,40 @@ struct Gesture {
             return status = Status::idle;
         }
         if (wait_release) return status;
-        if (source && (device != source || now < last || now - last > second / 3)) {
+        if (source && (device != source || four != legacy || now < last || now - last > second / 3)) {
             wait_release = true;
             return status = Status::idle;
         }
         if (!device) return status = Status::idle;
         if (!source) {
             source = device;
+            legacy = four;
             started = now;
             consumed = true;
         }
         last = now;
         const auto elapsed = now - started;
-        if (elapsed < second) return status = Status::three;
-        if (elapsed < 2 * second) return status = Status::two;
-        if (elapsed < 3 * second) return status = Status::one;
+        const auto hold = (legacy ? 3 : 2) * second;
+        if (elapsed + 2 * second < hold) return status = Status::three;
+        if (elapsed + second < hold) return status = Status::two;
+        if (elapsed < hold) return status = Status::one;
         // Never start later on a timer after release. Accommodate brief SD
         // reads while held but force a fresh gesture for a longer operation.
-        if (elapsed >= 5 * second) status = Status::retry;
+        if (elapsed >= hold + 2 * second) status = Status::retry;
         else status = next();
         if (status != Status::busy) wait_release = true;
         return status;
+    }
+
+    // Inspect each physical pad independently. Never join buttons from
+    // different controllers, and preserve the original four-button shortcut.
+    template<class Next>
+    Status buttons(uint64_t now, bool focused, uint64_t handheld, uint64_t player,
+                   uint64_t pair, uint64_t shoulders, Next next) {
+        const auto complete = [=](uint64_t pad) { return pad == pair || pad == (pair | shoulders); };
+        const unsigned device = complete(handheld) ? 1 : complete(player) ? 2 : 0;
+        const bool four = (device == 1 ? handheld : player) == (pair | shoulders);
+        return poll(now, focused, !((handheld | player) & pair), device, next, four);
     }
 };
 } // namespace coffee_return

@@ -1,12 +1,11 @@
-CoffeePort Launcher 1.4.1   /   Switch 2
-Perfiles avanzados con CoffeePort 0.4.32 para Windows
+CoffeePort Launcher 1.4.2   /   Switch 2
 
 INSTALACIÓN
 Copia la carpeta switch del ZIP a la raíz de la microSD.
 CoffeePort se instala en switch/CoffeePort/CoffeePort.nro. El launcher
 incluye una carpeta games vacía y la vuelve a crear si falta.
 
-Para añadir juegos usa el ZIP completo que genera CoffeePort 0.4.32 para PC.
+Para añadir juegos usa el ZIP completo que genera CoffeePort para PC.
 Combina su carpeta switch con la de la microSD. Si copias el port a mano,
 mantén su carpeta completa y el nombre que le dio el programa.
 
@@ -26,15 +25,16 @@ comprueba el nombre de carpeta que muestra el launcher. En ambos casos
 queda bloqueado el inicio para evitar usar las partidas de otra copia.
 El launcher no cambia el nombre de ninguna carpeta.
 
-ACTUALIZAR UN PORT ANTERIOR
-Los ejecutables de versiones anteriores utilizaban otra ruta. Para
-conservar las partidas, guarda una copia de la carpeta completa del port.
-Genera su actualización en CoffeePort 0.4.32 para PC. Mueve la carpeta
-anterior entera a switch/CoffeePort/games/. Cámbiale el nombre para que
-coincida con el de la carpeta del ZIP nuevo. Después aplica la actualización.
-Conserva game, save, logs y las cachés. Arranca el nuevo ejecutable y guarda
-el ejecutable antiguo con la copia de respaldo, fuera de la biblioteca.
-El launcher nunca mueve tus juegos ni borra tus partidas.
+ACTUALIZAR UN PORT
+Guarda una copia de la carpeta completa del port fuera de la biblioteca.
+Genera el ZIP de actualización para la misma edición del juego en el PC.
+Combina su carpeta switch con la de la microSD y sustituye el ejecutable.
+Conserva las carpetas game, save y logs, además de las cachés.
+
+Si aparece «Necesita actualización», antes de aplicar el ZIP mueve la
+carpeta antigua entera a switch/CoffeePort/games/. Cámbiale el nombre
+para que coincida con el de la carpeta del ZIP. El launcher nunca mueve
+tus juegos ni borra tus partidas.
 
 Usa la cruceta o la palanca izquierda para seleccionar un canal. L y R
 cambian de página. Cada página contiene hasta doce canales. Pulsa L3
@@ -52,15 +52,22 @@ Si NextLoad no está disponible, abre el juego desde homebrew.
 
 VOLVER A LA BIBLIOTECA
 Guarda la partida y espera a que desaparezca el indicador de guardado.
-Mantén pulsados L, R, Más y Menos a la vez en un mismo mando durante tres
-segundos. Suelta antes para cancelar. El launcher se abre con el mismo
-juego seleccionado. Si la microSD sigue ocupada, suelta los botones e
-inténtalo de nuevo cuando termine el guardado. El atajo cierra el juego
-sin guardar el progreso pendiente.
+Consulta el atajo que aparece al seleccionar el juego. Mantén pulsados
+los botones a la vez en un mismo mando.
 
-El atajo se indica en los ports compatibles iniciados aquí con NextLoad.
-Mantén el launcher en switch/CoffeePort/CoffeePort.nro y actualiza los
-ports anteriores con CoffeePort 0.4.32 para Windows. Si inicias el juego
+  Motor 0.4.36          Más y Menos durante 2 segundos.
+  Del 0.4.31 al 0.4.34  L, R, Más y Menos durante 3 segundos.
+
+Suelta antes para cancelar. Al volver, el juego seguirá seleccionado.
+Se pierde el progreso que no hayas guardado. Si la microSD está ocupada,
+suelta los botones y vuelve a intentarlo cuando termine el guardado.
+
+El atajo de cuatro botones sigue funcionando con el motor 0.4.36.
+Para usar el atajo corto en ports anteriores, actualiza el motor de cada
+juego. Cambiar solo el launcher deja intactos los motores instalados.
+
+Mantén el launcher en switch/CoffeePort/CoffeePort.nro e inicia el juego
+desde la biblioteca con NextLoad disponible. Si lo abres directamente
 desde el menú de homebrew se conservan los controles originales.
 
 INICIO

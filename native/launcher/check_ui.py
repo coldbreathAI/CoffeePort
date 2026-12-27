@@ -196,15 +196,19 @@ void framebufferClose(Framebuffer*){assert(step==total);}
 
     # Re-enter the actual menu with the shortcut still down. The capability
     # crosses a scanner block boundary, while the path and title contain spaces.
+    legacy_code=b"sdmc:/switch/CoffeePort/games/Tile 10\0, CoffeePort 0.4.34, build %s %s, CP_RETURN_V1\0"
+    struct.pack_into("<II",data,40,128,len(legacy_code))
+    struct.pack_into("<I",data,24,128+len(legacy_code))
+    (root.parent/"Tile 10/Sample Title.nro").write_bytes(data+legacy_code+ase+icon+b"Tile 10".ljust(0x4000,b'\0'))
     target=root.parent/"Tile 12/Sample Title.nro"
-    stamp=b", CoffeePort 0.4.31, build %s %s, CP_RETURN_V1\0"
+    stamp=b", CoffeePort 0.4.36, build %s %s, CP_RETURN_V1, CP_SHORT_EXIT\0"
     code=b"sdmc:/switch/CoffeePort/games/Tile 12\0"
     code=code.ljust(256*1024-len(stamp)+6,b"\0")+stamp
     struct.pack_into("<II",data,40,128,len(code))
     struct.pack_into("<I",data,24,128+len(code))
     target.write_bytes(data+code+ase+icon+b"Tile 12".ljust(0x4000,b'\0'))
     shutil.copyfile(qa/"CoffeePort.nro", t/"launcher.nro")
-    held="HidNpadButton_Plus|HidNpadButton_Minus|HidNpadButton_L|HidNpadButton_R"
+    held="HidNpadButton_Plus|HidNpadButton_Minus"
     header=base_header.replace(",".join(map(str,seq)),f"{held},4,0,8,1")
     header=header.replace("int padGetButtons(PadState*){return 0;}",
                           "int padGetButtons(PadState*){return seq[step-1];}")
@@ -217,9 +221,10 @@ void framebufferClose(Framebuffer*){assert(step==total);}
     probe=probe.replace("channels::readSettings();","channels::readSettings();es=true;")
     probe=probe.replace("bool current=appletGetOperationMode()", """
         assert(sel==13);
-        assert(games[sel].supportsReturn);
+        assert(games[sel].supportsReturn && games[sel].shortReturn);
         assert(es==(::step<4));
-        assert(!games[12].supportsReturn);
+        assert(games[11].supportsReturn && !games[11].shortReturn);
+        assert(!games[12].supportsReturn && !games[12].shortReturn);
         bool current=appletGetOperationMode()""")
     (t/"probe.cpp").write_text(probe,encoding="utf-8")
     subprocess.run(command,cwd=t,check=True)

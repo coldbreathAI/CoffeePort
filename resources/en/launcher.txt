@@ -1,8 +1,8 @@
-CoffeePort Launcher 1.4.1   /   Switch 2
+CoffeePort Launcher 1.4.2   /   Switch 2
 
 Merge the switch directory into the microSD root. This package contains an
 empty switch/CoffeePort/games folder. CoffeePort creates it again if needed.
-Extract full ports made in CoffeePort for Windows 0.4.32 to the SD root.
+Extract the Full package from CoffeePort for Windows to the SD root.
 Keep the original title folder and its matching NRO, game/code and game/content
 together. The launcher scans only this folder at startup. Press R3 to rescan.
 Unconverted Wii U files, ZIPs and standalone game executables are insufficient.
@@ -11,9 +11,11 @@ Earlier ports show “Update needed”. If you see “Check folder”, use the n
 shown by the launcher. Launching is disabled while paths disagree to keep
 different installations and saves separate. No folders are renamed automatically.
 
-For previous installations back up the complete port folder and generate an
-update in CoffeePort for Windows. Move the entire old folder into games and
-rename it to match the new folder in the update ZIP before applying it.
+To update the runtime, back up the complete port folder and create an
+Update package for the same edition in CoffeePort for Windows. Merge its
+switch folder into the microSD root. For ports marked “Update needed”,
+first move the entire older folder into games and match its name to the
+folder in the update ZIP.
 Keep game data, saves, logs and caches. Keep your older executable with your
 backup. Never merge different editions with identical folder names.
 
@@ -30,16 +32,23 @@ actual operation mode at launch. If NextLoad is unavailable, start from
 homebrew. For older ports, X shows installation details.
 
 Return to the library
-Save in the game and wait for the save indicator to disappear. On one
-controller, hold L, R, Plus and Minus together for three seconds. Release
-early to cancel. The launcher reopens with the same game selected. If the
-SD card stays busy, release the buttons and try again after saving finishes.
-This shortcut closes the game without saving any unsaved progress.
+Save in the game and wait for the save indicator to disappear. Use the
+shortcut shown for the selected game. Hold the buttons on one controller.
 
-The shortcut appears for compatible ports started here with NextLoad.
-Use the standard switch/CoffeePort/CoffeePort.nro location and update
-older ports with CoffeePort for Windows 0.4.32. Opening a game directly
-from the homebrew menu keeps its original controls.
+  Engine 0.4.36          Hold Plus and Minus for 2 seconds.
+  Engines 0.4.31–0.4.34  Hold L, R, Plus and Minus for 3 seconds.
+
+Release early to cancel. The launcher reopens with the same game selected.
+Unsaved progress is lost. If the microSD is busy, release the buttons and
+try again when the game has finished saving.
+
+The four-button shortcut still works with engine 0.4.36. Install a matching
+game update for each older port to use the shorter shortcut. Updating the
+launcher alone leaves the engine in each game unchanged.
+
+Keep the launcher in switch/CoffeePort/CoffeePort.nro and launch the game
+from the library with NextLoad available. Starting a game directly from the
+homebrew menu keeps its original controls.
 
 To use Max preload press X, go to Startup > Load, move right from Balanced
 and press A to save. The game prepares known shaders and caches as much

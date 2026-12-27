@@ -92,7 +92,7 @@ class Library(unittest.TestCase):
             releases.add(spec["release"])
             for name in ("ACTUALIZAR.txt", "LEEME.txt"):
                 doc = (folder / name).read_text("utf-8")
-                self.assertIn("CoffeePort Launcher 1.3.0", doc)
+                self.assertIn("CoffeePort Launcher 1.4.2", doc)
                 self.assertIn("Max preload", doc)
                 self.assertIn(ES["maximum_preload"], doc)
                 if spec.get("shared_engine"):

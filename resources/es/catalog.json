@@ -965,6 +965,10 @@
     "offline_network_profile": {
       "title": "Configuración de red local",
       "detail": "Conserva el nombre del nodo del juego y comprueba las dos variantes de la configuración de red local."
+    },
+    "launcher_short_return": {
+      "title": "Volver a la biblioteca con dos botones",
+      "detail": "Guarda la partida y mantén pulsados Más y Menos en el mismo mando durante dos segundos. Suelta antes para cancelar. El launcher 1.4.2 muestra el atajo de cada juego compatible."
     }
   }
 }

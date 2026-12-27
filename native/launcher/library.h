@@ -37,7 +37,7 @@ inline bool isDirectory(const string& path){
 }
 struct Game {
     string folder,file,title,id,version,engine,expected;
-    bool legacy=false, supportsReturn=false;
+    bool legacy=false, supportsReturn=false, shortReturn=false;
 #ifdef COFFEE_LOCAL_UPDATES
     string replacement;
     const string& executable()const {return replacement.empty()?file:replacement;}
@@ -161,6 +161,7 @@ inline bool metadata(Game& g,FILE* f){
                 // A custom NACP version cannot confer the shortcut on old ports.
                 if (offset+count<limit && data.find('\0',last)==string::npos) continue;
                 g.supportsReturn=!legacy && data.compare(last,sizeof(coffee_return::marker)-1,coffee_return::marker)==0;
+                g.shortReturn=g.supportsReturn && data.compare(last,sizeof(coffee_return::short_marker)-1,coffee_return::short_marker)==0;
                 g.engine=version;
                 oldTag=legacy;
                 if(!legacy){

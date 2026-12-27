@@ -1,4 +1,4 @@
-CoffeePort 0.4.35  ·  Wii U inputs
+CoffeePort 0.4.36  ·  Wii U inputs
 
 
 START WITH YOUR COPY

@@ -1,8 +1,8 @@
-CoffeePort 0.4.35  ·  Windows x64
+CoffeePort 0.4.36  ·  Windows x64
 
 CREATE YOUR FIRST PORT
 
-Run CoffeePort-Setup-0.4.35.exe and choose Install. The compiler and archive
+Run CoffeePort-Setup-0.4.36.exe and choose Install. The compiler and archive
 readers are included. A fresh workspace starts empty. No games, projects
 or session logs are bundled. To change the language, open Settings and
 choose Language. The app starts in English.
@@ -37,7 +37,7 @@ ZIP on your PC, then merge its switch folder into the root of your
 microSD. Keep other applications intact. Never merge different editions
 with the same folder name.
 
-CoffeePort Launcher 1.3.1 is a separate download with an empty library.
+CoffeePort Launcher 1.4.2 is a separate download with an empty library.
 Extract and merge its switch folder into the same microSD root.
 
   switch/CoffeePort/CoffeePort.nro
@@ -50,6 +50,11 @@ Open CoffeePort from homebrew. Press R3 to rescan and A to launch. If
 NextLoad is unavailable, open the game's own NRO in application mode.
 If the library is empty, check for an extra switch folder inside games,
 an unextracted ZIP, a loose NRO or an unconverted Wii U game.
+
+To return to Launcher 1.4.2 from a game built with engine 0.4.36, save
+first and wait for saving to finish. Hold Plus and Minus on one controller
+for two seconds. Release early to cancel. The launcher shows the shortcut
+for each supported port. Update each older game to use the shorter shortcut.
 
 Update needed means the old executable uses another path. Generate an
 update for that edition on Windows. After backing up the game, move its
@@ -177,7 +182,7 @@ game data and preferences.
 The inventory groups symbols by module, name and type. Confirmed blockers
 come first, even for one title. A resolved lookup does not prove a call.
 Use Read only in Diagnostics to import a console log and run Scan again.
-Automatic engine 0.4.34 records up to 256 distinct successful lookups
+Automatic engine 0.4.36 records up to 256 distinct successful lookups
 and 128 failed ones per run. Existing ports keep their original logging.
 
 Project recovery

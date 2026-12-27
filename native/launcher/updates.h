@@ -121,6 +121,7 @@ inline bool use(Game& g, const Pair& pair, const string& path, Progress* progres
     g.engine = update.engine;
     g.level = update.level;
     g.supportsReturn = update.supportsReturn;
+    g.shortReturn = update.shortReturn;
     return true;
 }
 
@@ -157,6 +158,7 @@ inline bool recheck(Game& g, Progress* progress = nullptr) {
     g.level = original.level;
     g.expected = original.expected;
     g.supportsReturn = original.supportsReturn;
+    g.shortReturn = original.shortReturn;
     return false;
 }
 } // namespace local_updates

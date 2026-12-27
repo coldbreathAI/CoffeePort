@@ -269,7 +269,7 @@ void main_switch::start(){
         fatal("No se pudo acceder a %s/save",base);
     host::place_thread(0);
 #ifdef NEXO_GENERIC
-    LOG("[coffeeport] %s, CoffeePort " NEXO_AUTOMATIC_RELEASE ", build %s %s, CP_RETURN_V1", nexo_edition, __DATE__,__TIME__);
+    LOG("[coffeeport] %s, CoffeePort " NEXO_AUTOMATIC_RELEASE ", build %s %s, CP_RETURN_V1, CP_SHORT_EXIT", nexo_edition, __DATE__,__TIME__);
 #else
     LOG("[coffeeport] New Super Mario Bros. U + New Super Luigi U EUR v0, CoffeePort " NEXO_PORT_VERSION ", build %s %s",__DATE__,__TIME__);
 #endif

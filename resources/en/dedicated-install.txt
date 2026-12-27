@@ -1,4 +1,4 @@
-COFFEEPORT 0.4.34    /    FULL INSTALLATION    /    EUROPE v0
+COFFEEPORT 0.4.36    /    FULL INSTALLATION    /    EUROPE v0
 
 Keep this private package on your own devices. It includes your game.
 Extract the ZIP on your PC. Merge switch into the root of your microSD.

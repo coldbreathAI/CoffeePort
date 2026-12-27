@@ -64,7 +64,7 @@ int main() {
     scan(games,&progress);
     assert(seen.front()==0 && seen.back()==100 && std::is_sorted(seen.begin(),seen.end()));
     assert(progress.done==progress.total && seen.size()>2 && !progress.stopped);
-    assert(g.replacement==path && g.engine=="0.4.31" && g.supportsReturn && g.level==3);
+    assert(g.replacement==path && g.engine=="0.4.36" && g.supportsReturn && g.shortReturn && g.level==3);
     assert(g.folder==installed.folder && g.file==installed.file && g.executable()==path);
     seen.clear();
     assert(recheck(g,&progress));
@@ -73,9 +73,9 @@ int main() {
     Progress stop{[](const string&,unsigned pct){return pct<1;}};
     assert(!recheck(cancelled,&stop) && stop.stopped && cancelled.replacement.empty());
     auto bad=installed;
-    bad.engine="0.4.31";
+    bad.engine="0.4.36";
     assert(!use(bad,pair,path));
-    bad.engine="0.4.32";
+    bad.engine="0.4.37";
     assert(!use(bad,pair,path));
     bad=installed;
     bad.id=bad.expected="Another folder";
@@ -91,7 +91,7 @@ int main() {
     }
     std::ofstream(path,std::ios::binary|std::ios::app).put('x');
     assert(!recheck(g) && g.replacement.empty() && g.engine==installed.engine);
-    assert(g.executable()==installed.file && !g.supportsReturn);
+    assert(g.executable()==installed.file && !g.supportsReturn && !g.shortReturn);
     assert(!std::remove(path.c_str()));
     scan(games);
     assert(recheck(g) && g.executable()==installed.file);
@@ -102,7 +102,7 @@ int main() {
 def nro(version, guest=None):
     ro = f"sdmc:/switch/CoffeePort/games/Sample Title\0, CoffeePort {version}, build %s %s".encode()
     if guest:
-        ro += b", CP_RETURN_V1\0"
+        ro += b", CP_RETURN_V1, CP_SHORT_EXIT\0"
         ro = ro.ljust(128 * 1024 - 128 - 10, b"\0") + guest.encode()
     ro += b"\0"
     header = bytearray(128)
@@ -125,7 +125,7 @@ class LauncherUpdates(unittest.TestCase):
             (game / "save/item").write_bytes(b"untouched")
             guest = hashlib.sha256(b"fixture").hexdigest()
             (game / "game/code/test.rpx").write_bytes(b"fixture")
-            original, update = nro("0.4.22"), nro("0.4.31", guest)
+            original, update = nro("0.4.22"), nro("0.4.36", guest)
             (game / "game.nro").write_bytes(original)
             new = folder / "updates/00050000DEADBEEF"
             new.mkdir(parents=True)

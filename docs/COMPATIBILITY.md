@@ -6,18 +6,17 @@
 
 ## Tested games
 
-These games are working on Switch 2:
+The following games ran on Switch 2 in earlier tests. These are historical results. Each runtime and game edition needs its own check.
 
 | Game | Status |
 | --- | --- |
+| New Super Mario Bros. U | Working |
 | DuckTales Remastered | Working |
 | Disney Epic Mickey 2 | Working |
 | Batman: Arkham Origins | Working |
 | Deus Ex: Human Revolution – Director's Cut | Working |
 
-Results can vary by game edition and runtime version.
-
-Two issues reported with runtime 0.4.32 still need a console retest on 0.4.34.
+Two issues reported with runtime 0.4.32 still need a console retest.
 
 | Game | Retest |
 | --- | --- |
@@ -79,7 +78,7 @@ To compare modes, use the same scene and console mode. Enable **Session report**
 
 ## Shared runtime
 
-Desktop 0.4.35 links the same 0.4.34 runtime, service registry and shader compiler for every profile. The European combo edition also loads a small module for its exact executable checksum. Its existing content mapping and save directories stay in place. A new desktop installation leaves existing console binaries unchanged.
+Desktop links the same runtime, service registry and shader compiler for every profile. The European combo edition also loads a small module for its exact executable checksum. Its existing content mapping and save directories stay in place. A new desktop installation leaves existing console binaries unchanged.
 
 For an earlier **Missing functions** result, open **Library**, refresh the project and choose **Resume port** when available. Builds still validate the translated archive, dependencies and symbols before creating a package.
 
